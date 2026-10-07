@@ -1,0 +1,52 @@
+name: SushiKeys
+options:
+  bundleIdPrefix: com.zhiyeeteh
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: NO
+targets:
+  SushiKeys:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - target: SushiKeysKeyboard
+    entitlements:
+      path: App/SushiKeys.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.zhiyeeteh.sushikeys]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: SushiKeys
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zhiyeeteh.sushikeys
+  SushiKeysKeyboard:
+    type: app-extension
+    platform: iOS
+    sources: [Keyboard, Shared]
+    entitlements:
+      path: Keyboard/SushiKeysKeyboard.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.zhiyeeteh.sushikeys]
+    info:
+      path: Keyboard/Info.plist
+      properties:
+        CFBundleDisplayName: SushiKeys
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: true
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-US
+            RequestsOpenAccess: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zhiyeeteh.sushikeys.keyboard

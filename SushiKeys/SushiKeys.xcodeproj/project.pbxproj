@@ -1,0 +1,447 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		08FB14A911BC5D1C38A3FD54 /* KeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C241B07599FE6B6C74970C03 /* KeyboardView.swift */; };
+		11266CB5BE6717AD12A9057D /* KeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C241B07599FE6B6C74970C03 /* KeyboardView.swift */; };
+		127AFC29700C3A35FA18C82E /* KeyboardLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CAFA5B676606B783796380E /* KeyboardLayout.swift */; };
+		142ED38447D08E945F853410 /* SkinGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EBDCEDCBBB038AAB504B4F7 /* SkinGenerator.swift */; };
+		176CC8BD81AC355DA37AB5B2 /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53406568CE590F43061AFAAE /* KeyboardViewController.swift */; };
+		3722E2BE836654382CBD41B7 /* SushiKeysKeyboard.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C268AA11A6D185F33CF7323C /* SushiKeysKeyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		61F527E071A98FF1C95479FB /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0B480516AAB5CB1E92A7D3F /* ContentView.swift */; };
+		6E90F5CE295F50EED2CC07F1 /* SushiKeysApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCB3C5E1FC04EA71A1A96BA4 /* SushiKeysApp.swift */; };
+		73F07D2B14DBCD7718AC9AB8 /* KeyboardLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CAFA5B676606B783796380E /* KeyboardLayout.swift */; };
+		776DE31A13AF10AA016E0313 /* SkinStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 366976DFEBB11309C02B0B81 /* SkinStore.swift */; };
+		8EEA54C8165ACD7836ED560F /* SkinStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 366976DFEBB11309C02B0B81 /* SkinStore.swift */; };
+		E1A4273EE8DAD432508D4CFE /* Skin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 646F406CDFD6AA5229F91829 /* Skin.swift */; };
+		F92C9E5E1420540A59069A6F /* Skin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 646F406CDFD6AA5229F91829 /* Skin.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		95F628C814A3F779544D10ED /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C468B6443BC8988EBA1F9E8B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6570FE0B6985F8427B849443;
+			remoteInfo = SushiKeysKeyboard;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		90E8421D776F4B897D947747 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				3722E2BE836654382CBD41B7 /* SushiKeysKeyboard.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0EBDCEDCBBB038AAB504B4F7 /* SkinGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkinGenerator.swift; sourceTree = "<group>"; };
+		366976DFEBB11309C02B0B81 /* SkinStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkinStore.swift; sourceTree = "<group>"; };
+		53406568CE590F43061AFAAE /* KeyboardViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
+		64220C9CB2285D0D3207F85C /* SushiKeys.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SushiKeys.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		646F406CDFD6AA5229F91829 /* Skin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Skin.swift; sourceTree = "<group>"; };
+		7CB24CBA217297B425F6D042 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		8CAFA5B676606B783796380E /* KeyboardLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardLayout.swift; sourceTree = "<group>"; };
+		C0B480516AAB5CB1E92A7D3F /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		C241B07599FE6B6C74970C03 /* KeyboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardView.swift; sourceTree = "<group>"; };
+		C268AA11A6D185F33CF7323C /* SushiKeysKeyboard.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SushiKeysKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		DCB3C5E1FC04EA71A1A96BA4 /* SushiKeysApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SushiKeysApp.swift; sourceTree = "<group>"; };
+		DE0B2331DCC4548E0725AEE2 /* SushiKeys.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SushiKeys.entitlements; sourceTree = "<group>"; };
+		F9B7CD095EC4A7B3D1D29E08 /* SushiKeysKeyboard.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SushiKeysKeyboard.entitlements; sourceTree = "<group>"; };
+		F9D98DD293A48BB67A15B9F1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		6FEE23AF621958531FC0AAA1 = {
+			isa = PBXGroup;
+			children = (
+				907EBA458BEC8A6BC223F861 /* App */,
+				E3E4C57DE4C188694C2A4622 /* Keyboard */,
+				FA041CA8780A533772CD819C /* Shared */,
+				B78831B31AEFB0B3CC3B5511 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		907EBA458BEC8A6BC223F861 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				C0B480516AAB5CB1E92A7D3F /* ContentView.swift */,
+				7CB24CBA217297B425F6D042 /* Info.plist */,
+				0EBDCEDCBBB038AAB504B4F7 /* SkinGenerator.swift */,
+				DE0B2331DCC4548E0725AEE2 /* SushiKeys.entitlements */,
+				DCB3C5E1FC04EA71A1A96BA4 /* SushiKeysApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		B78831B31AEFB0B3CC3B5511 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				64220C9CB2285D0D3207F85C /* SushiKeys.app */,
+				C268AA11A6D185F33CF7323C /* SushiKeysKeyboard.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E3E4C57DE4C188694C2A4622 /* Keyboard */ = {
+			isa = PBXGroup;
+			children = (
+				F9D98DD293A48BB67A15B9F1 /* Info.plist */,
+				53406568CE590F43061AFAAE /* KeyboardViewController.swift */,
+				F9B7CD095EC4A7B3D1D29E08 /* SushiKeysKeyboard.entitlements */,
+			);
+			path = Keyboard;
+			sourceTree = "<group>";
+		};
+		FA041CA8780A533772CD819C /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				8CAFA5B676606B783796380E /* KeyboardLayout.swift */,
+				C241B07599FE6B6C74970C03 /* KeyboardView.swift */,
+				646F406CDFD6AA5229F91829 /* Skin.swift */,
+				366976DFEBB11309C02B0B81 /* SkinStore.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		31136310D0920FBC4ADF5A1C /* SushiKeys */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 81E7783B52FC485A20D9664F /* Build configuration list for PBXNativeTarget "SushiKeys" */;
+			buildPhases = (
+				F3AA6FDDDBD6E1528D5B2D94 /* Sources */,
+				90E8421D776F4B897D947747 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1255AFCE4AA4355E033CB23D /* PBXTargetDependency */,
+			);
+			name = SushiKeys;
+			packageProductDependencies = (
+			);
+			productName = SushiKeys;
+			productReference = 64220C9CB2285D0D3207F85C /* SushiKeys.app */;
+			productType = "com.apple.product-type.application";
+		};
+		6570FE0B6985F8427B849443 /* SushiKeysKeyboard */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E3381535380A674D8910799B /* Build configuration list for PBXNativeTarget "SushiKeysKeyboard" */;
+			buildPhases = (
+				72541407A76FEF033B336722 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SushiKeysKeyboard;
+			packageProductDependencies = (
+			);
+			productName = SushiKeysKeyboard;
+			productReference = C268AA11A6D185F33CF7323C /* SushiKeysKeyboard.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		C468B6443BC8988EBA1F9E8B /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 9E52FA0CF93E1D076738FAEC /* Build configuration list for PBXProject "SushiKeys" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 6FEE23AF621958531FC0AAA1;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = B78831B31AEFB0B3CC3B5511 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				31136310D0920FBC4ADF5A1C /* SushiKeys */,
+				6570FE0B6985F8427B849443 /* SushiKeysKeyboard */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		72541407A76FEF033B336722 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				127AFC29700C3A35FA18C82E /* KeyboardLayout.swift in Sources */,
+				08FB14A911BC5D1C38A3FD54 /* KeyboardView.swift in Sources */,
+				176CC8BD81AC355DA37AB5B2 /* KeyboardViewController.swift in Sources */,
+				F92C9E5E1420540A59069A6F /* Skin.swift in Sources */,
+				8EEA54C8165ACD7836ED560F /* SkinStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F3AA6FDDDBD6E1528D5B2D94 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				61F527E071A98FF1C95479FB /* ContentView.swift in Sources */,
+				73F07D2B14DBCD7718AC9AB8 /* KeyboardLayout.swift in Sources */,
+				11266CB5BE6717AD12A9057D /* KeyboardView.swift in Sources */,
+				E1A4273EE8DAD432508D4CFE /* Skin.swift in Sources */,
+				142ED38447D08E945F853410 /* SkinGenerator.swift in Sources */,
+				776DE31A13AF10AA016E0313 /* SkinStore.swift in Sources */,
+				6E90F5CE295F50EED2CC07F1 /* SushiKeysApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1255AFCE4AA4355E033CB23D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6570FE0B6985F8427B849443 /* SushiKeysKeyboard */;
+			targetProxy = 95F628C814A3F779544D10ED /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1A96B2E0093D939D56AE8AD5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Keyboard/SushiKeysKeyboard.entitlements;
+				INFOPLIST_FILE = Keyboard/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.zhiyeeteh.sushikeys.keyboard;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		3767BFAB18548F02300711C4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Keyboard/SushiKeysKeyboard.entitlements;
+				INFOPLIST_FILE = Keyboard/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.zhiyeeteh.sushikeys.keyboard;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		40E234AF093B07F0375EE46D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/SushiKeys.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.zhiyeeteh.sushikeys;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		43CA1E581ABE9043F50BCA79 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A44AEB39211778D8B15F2B12 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		C89462A25EB8266122EFD8A2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/SushiKeys.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.zhiyeeteh.sushikeys;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		81E7783B52FC485A20D9664F /* Build configuration list for PBXNativeTarget "SushiKeys" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				40E234AF093B07F0375EE46D /* Debug */,
+				C89462A25EB8266122EFD8A2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9E52FA0CF93E1D076738FAEC /* Build configuration list for PBXProject "SushiKeys" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				43CA1E581ABE9043F50BCA79 /* Debug */,
+				A44AEB39211778D8B15F2B12 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E3381535380A674D8910799B /* Build configuration list for PBXNativeTarget "SushiKeysKeyboard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3767BFAB18548F02300711C4 /* Debug */,
+				1A96B2E0093D939D56AE8AD5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = C468B6443BC8988EBA1F9E8B /* Project object */;
+}
