@@ -142,6 +142,13 @@ class Sheet {
     const id = 'c' + (++uid);
     this.add(`<clipPath id="${id}"><path d="${poly(flat(curve(pts, true)))}"/></clipPath><g clip-path="url(#${id})">`); draw(); this.add('</g>');
   }
+  // Draw things that only show outside a shape and above a height.
+  outside(pts, floor, draw) {
+    const P = flat(curve(pts, true)), n = P.length, cx = P.reduce((a, p) => a + p[0], 0) / n, cy = P.reduce((a, p) => a + p[1], 0) / n, area = P.reduce((a, p, i) => { const q = P[(i + 1) % n]; return a + p[0] * q[1] - q[0] * p[1]; }, 0);
+    const hole = P.map(p => [cx + (p[0] - cx) * 1.012, cy + (p[1] - cy) * 1.012]); if (area > 0) hole.reverse();   // it has to run the other way round from the box to cut a hole in it
+    const id = 'c' + (++uid), box = y => [[-600, -600, 1], [600, -600, 1], [600, y, 1], [-600, y, 1]];
+    this.inside(box(floor), () => { this.add(`<clipPath id="${id}"><path d="${poly(box(600))}${poly(hole)}"/></clipPath><g clip-path="url(#${id})">`); draw(); this.add('</g>'); });
+  }
   oval(x, y, rx, ry, col, o = {}) { this.shape(ring(x, y, rx, ry, o.rot), col, o); }
   blob(x, y, rx, ry, col, rot) { this.fill(ring(x, y, rx, ry, rot), col); }
   dot(x, y, r, col) { this.blob(x, y, r, r, col || this.ink); }
@@ -848,6 +855,26 @@ function warped(sh, map, fn, marks) { // run fn with every shape it draws passed
   fn(); delete sh.fill; delete sh.line; delete sh.inside;
 }
 
+// ---------- arms ----------
+// An arm of one length. The nearer the paw is to the shoulder, the more the elbow bends, towards pole.
+const ARM = 58;
+function bones(from, to, pole, n = 9) {
+  const dx = to[0] - from[0], dy = to[1] - from[1], l = Math.hypot(dx, dy) || 1, N = [-dy / l, dx / l], h = clamp(Math.sqrt(Math.max(0, ARM * ARM - l * l)) / 2, 3, pole[2] || 19);
+  const q = clamp((pole[0] * N[0] + pole[1] * N[1]) / Math.hypot(...pole) * 1.8, -1, 1) * h / .6, E = [(from[0] + to[0]) / 2 + N[0] * q, (from[1] + to[1]) / 2 + N[1] * q];
+  const a = [lerp(from[0], E[0], .8), lerp(from[1], E[1], .8)], b = [lerp(to[0], E[0], .8), lerp(to[1], E[1], .8)];
+  return Array.from({ length: n }, (_, i) => { const u = i / (n - 1), v = 1 - u; return [0, 1].map(k => v * v * v * from[k] + 3 * v * v * u * a[k] + 3 * v * u * u * b[k] + u * u * u * to[k]); });
+}
+// How far out an elbow goes is the third number in a pole. Without a pole it bends the way the arm's bend says.
+// Moves through poses: [[time, value], ...]. A value is a number or a list of numbers.
+const keys = (t, K) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const [a, p] = K[i], [b, q] = K[i + 1], k = ease(span(t, a, b)); return Array.isArray(p) ? p.map((v, j) => lerp(v, q[j], k)) : lerp(p, q, k); };
+// A paw placed by the angle of the arm (0 is forward, 90 is straight down) and how far it is from the shoulder, so it swings in an arc.
+const swing = (S, [deg, r]) => [S[0] + Math.cos(deg * TAU / 360) * r, S[1] + Math.sin(deg * TAU / 360) * r];
+// The other way about: the angle and distance of a point. And from one point to another in an arc round the shoulder.
+const ARC = (p, S = EDGE) => [Math.atan2(p[1] - S[1], p[0] - S[0]) * 360 / TAU, Math.hypot(p[0] - S[0], p[1] - S[1])];
+const arcTo = (S, p, q, k) => { const a = ARC(p, S), b = ARC(q, S), d = ((b[0] - a[0] + 540) % 360 + 360) % 360 - 180; return swing(S, [a[0] + d * k, lerp(a[1], b[1], k)]); };
+// 0 to 1 and back again: out from a to b, back from c to d. It pulls back a little first and goes a little too far.
+const act = (t, a, b, c, d) => keys(t, [[a - .16, 0], [a, -.07], [b, 1.06], [b + .16, 1], [c, 1], [d, -.04], [d + .14, 0]]);
+
 // ---------- the cat ----------
 function drawCat(sh, catName, outfitName, t, o = {}) {
   const c = typeof catName === 'object' ? catName : CATS[catName] || CATS.Marmalade; TURN = headTurn(clamp(o.turn || 0, -1, 1), clamp(o.pitch || 0, -1, 1));
@@ -875,6 +902,10 @@ function drawCat(sh, catName, outfitName, t, o = {}) {
     }
     if (fit.shoes) { sh.shape([[fx - w - 1, fy - 13, 1], [fx + w - 1, fy - 13], [fx + w + 12, fy - 9], [fx + w + 13, fy - 2, 1], [fx - w - 1, fy - 2, 1]], fit.shoes); if (!fit.boots) sh.line([[fx - w, fy - 4], [fx + w + 11, fy - 4]], { col: '#fff', w: .7 }); }
   });
+  const R = o.pin ? o.R.slice() : M(o.R || REST[1]), L = M(o.L || REST[0]), s = o.S || SH, bend = o.bend || [7, -7];
+  const arm = (from, to, b, col) => { const i = from === s[0] ? 0 : 1, f = M(from), way = Math.sign(b) || 1, mid = o.elbow && o.elbow[i] ? bones(f, to, o.elbow[i]) : !o.elbow && (i ? o.R : o.L) ? bones(f, to, [(f[1] - to[1]) * way, (to[0] - f[0]) * way, Math.max(3, Math.abs(b) * .9)]) : noodle(f, to, b); limb(sh, mid, 19, 17, col, fit.sleeve ? { cap: fit.cap, marks: (m, nn) => fit.sleeve(sh, m, nn) } : fit.cuff ? { marks: (m, nn) => [5, 6, 7].forEach(i => sh.line([[m[i][0] + nn[i][0] * 12, m[i][1] + nn[i][1] * 12], [m[i][0] - nn[i][0] * 12, m[i][1] - nn[i][1] * 12]], { col: fit.cuff, w: .8 })) } : c.armMarks && !fit.arm ? { marks: (m, nn) => c.armMarks(sh, m, nn) } : {}); const e = mid[8], d = mid[7]; K.paw(sh, B, e[0], e[1], Math.atan2(e[1] - d[1], e[0] - d[0]) + (o.wrist ? o.wrist[i] : 0), paws, 11); };
+  // The arm on the side it is turned to goes behind the body, with whatever it carries. floor is the top of something it reaches over, like a counter.
+  const farArm = () => { if (o.carry) o.carry(R); arm(s[1], R, bend[1], fit.arm || (c.armR ? c.armRc || c.coat : c.base)); }; if (o.far) farArm();
   const body = BODY.map(M); sh.fill(body, c.base);
   sh.inside(body, () => warped(sh, q => M(TURN.coat(q)), () => c.draw.forEach(d => d(sh)), 1));
   if (fit.suit) fit.suit(sh, M, t);
@@ -886,10 +917,8 @@ function drawCat(sh, catName, outfitName, t, o = {}) {
   if (fit.top) warped(sh, fit.onFace ? TURN.face : NONE, () => fit.top(sh, M, t, tilt));
   if (fit.hat && !o.noHat) { const h = M([-2, -196]); sh.add(`<g transform="translate(${f1(h[0] + (o.turn || 0) * 9)} ${f1(h[1] + 4 + (o.pitch || 0) * 3)}) rotate(${f1(tilt)})">`); fit.hat(sh, t); sh.add('</g>'); }
   const fx = (EXPR[ex] || EXTRA[ex]).fx; if (fx) warped(sh, TURN.face, () => FX[fx](sh, t));
-  const R = M(o.R || REST[1]), L = M(o.L || REST[0]), s = o.S || SH, bend = o.bend || [7, -7];
   if (o.hold) o.hold(R, L, M);
-  const arm = (from, to, b, col) => { const mid = noodle(M(from), to, b); limb(sh, mid, 19, 17, col, fit.sleeve ? { cap: fit.cap, marks: (m, nn) => fit.sleeve(sh, m, nn) } : fit.cuff ? { marks: (m, nn) => [5, 6, 7].forEach(i => sh.line([[m[i][0] + nn[i][0] * 12, m[i][1] + nn[i][1] * 12], [m[i][0] - nn[i][0] * 12, m[i][1] - nn[i][1] * 12]], { col: fit.cuff, w: .8 })) } : c.armMarks && !fit.arm ? { marks: (m, nn) => c.armMarks(sh, m, nn) } : {}); const e = mid[8], d = mid[7]; K.paw(sh, B, e[0], e[1], Math.atan2(e[1] - d[1], e[0] - d[0]), paws, 11); };
-  if (o.arms !== false) { arm(s[0], L, bend[0], fit.arm || (c.armL ? c.armLc || c.coat : c.base)); arm(s[1], R, bend[1], fit.arm || (c.armR ? c.armRc || c.coat : c.base)); }
+  if (o.arms !== false) { arm(s[0], L, bend[0], fit.arm || (c.armL ? c.armLc || c.coat : c.base)); if (!o.far) farArm(); else if (o.floor != null) sh.outside(body, o.floor, farArm); }
   if (o.over) o.over(R, L, M);
 }
 // The cat turned towards something on its right: a stove, a coffee machine, a plant. Mirror it for the left.
@@ -897,9 +926,9 @@ function drawCat(sh, catName, outfitName, t, o = {}) {
 // R is the paw nearest the thing. L stays at its side, or helps when it is given a place in front.
 function side(sh, cat, fit, t, o = {}) {
   const R = o.R || [80, -36], L = o.L || REST[0], over = span(L[0], -60, 80), from = [lerp(SH[0][0], 34, over), lerp(SH[0][1], -60, over)];   // the other shoulder comes round as that paw comes forward
-  drawCat(sh, cat, fit, t, { look: [1, 0], turn: .9, ...o, S: [from, EDGE], R, L, bend: [lerp(7, 8, over), elbow(EDGE, R)] });
+  drawCat(sh, cat, fit, t, { look: [1, 0], turn: .9, far: 1, elbow: [over > 0 ? [-.3, 1, 14] : null, [-.6, 1, 12]], ...o, S: [from, EDGE], R, L, bend: [lerp(7, 8, over), 0] });
 }
-// An arm that does something starts at the edge of the body, so it never crosses the face. The elbow points out when the arm hangs and down when it reaches.
+// An arm that does something starts at the edge of the body, so it never crosses the face. When the cat is turned, that arm is behind the body.
 const EDGE = [82, -84], elbow = (from, to) => lerp(9, -7, ease(span(Math.atan2(to[1] - from[1], to[0] - from[0]), .35, 1.45)));
 const group = (sh, tr, fn) => { sh.add(`<g transform="${tr}">`); fn(); sh.add('</g>'); };
 const shadow = (sh, x, w) => sh.blob(x, 2, w, 7, '#00000016');
@@ -937,7 +966,8 @@ function seat(sh, cat, fit, t, o = {}) {
 
 // Standing sideways with a pan held out in front at height y, tossing a fish.
 function fry(sh, cat, fit, t, y) {
-  const p = K.pose('cook', t % 1.8, B); side(sh, cat, fit, t, { sy: p.sy, look: [1, clamp(p.look[1], -.9, .5)], blink: false, R: [118, y], L: [94, y + 6], hold: R => { K.fish(sh, B, R[0] + 74, R[1] - 20 - p.fishY, p.fishA); K.pan(sh, B, R[0], R[1], p.pan); } });
+  const at = t => { const p = K.pose('cook', ((t % 1.8) + 1.8) % 1.8, B); return p.R[1] - B.shoulder[1][1] - 20; }, p = K.pose('cook', t % 1.8, B), d = at(t), v = d - at(t - .07);
+  side(sh, cat, fit, t, { sy: p.sy, sx: 1, lean: .03 - d * .002, look: [1, clamp(p.look[1], -.9, .5)], blink: false, pin: 1, R: [122, y + d * .9], L: [-68 - d * .25, -33 - Math.abs(d) * .2], wrist: [0, clamp(v * .05, -.4, .4)], carry: R => { K.fish(sh, B, R[0] + 74, R[1] - 20 - p.fishY, p.fishA); K.pan(sh, B, R[0], R[1], p.pan + clamp(v * .02, -.16, .16)); } });
 }
 
 // ---------- actions ----------
@@ -945,11 +975,11 @@ const ACTIONS = {
   // Sits, looks about, then licks a paw and wipes its face with it.
   Sit: { len: 12, draw(sh, cat, fit, t) {
     const go = (a, b, c, d) => ease(span(t, a, b)) * (1 - ease(span(t, c, d))), x = go(1.6, 2, 3.4, 3.9) - go(4, 4.5, 5.6, 6.1), k = go(7, 7.5, 10.9, 11.4), wipe = t > 9 ? Math.sin((t - 9) * 7) * go(9, 9.3, 10.5, 10.9) : 0, lick = t > 7.4 && t < 9; shadow(sh, 0, 104);
-    sit(sh, cat, fit, t, { face: k > .4 ? (lick ? 'Blep' : 'Calm') : 'Bored', blink: k < .1, turn: x * .7, look: [x * .8, k > .4 ? .6 : 0], sy: 1 + .012 * Math.sin(t * 2.6), pitch: -.18 * k, R: [lerp(19, 40 + wipe * 13, k), lerp(-20, (lick ? -98 + Math.sin(t * 9) * 4 : -118 + wipe * 15), k)], S: [[-34, -66], [lerp(36, 66, k), lerp(-66, -72, k)]], bend: [5, -5 - 12 * k] });
+    sit(sh, cat, fit, t, { face: k > .4 ? (lick ? 'Blep' : 'Calm') : 'Bored', blink: k < .1, turn: x * .7, look: [x * .8, k > .4 ? .6 : 0], sy: 1 + .012 * Math.sin(t * 2.6), pitch: -.18 * k, R: [lerp(19, 40 + wipe * 13, k), lerp(-20, lerp(-98 + Math.sin(t * 9) * 4, -118 + wipe * 15, ease(span(t, 8.85, 9.2))), k)], wrist: [0, -.3 * k + wipe * .25], S: [[-34, -66], [lerp(36, 66, k), lerp(-66, -72, k)]], bend: [5, -5 - 12 * k] });
   } },
   Walk: { len: 1, draw(sh, cat, fit, t) {
     const a = t * TAU; shadow(sh, 0, 84);
-    side(sh, cat, fit, t, { sway: Math.sin(a), lean: .04, sy: 1 + .02 * Math.cos(a * 2), legs: [0, Math.PI].map((o, i) => [(i ? 28 : -16) + Math.sin(a + o) * 24, -Math.max(0, Math.cos(a + o)) * 14]), L: [-66 + Math.sin(a) * 14, -34], R: [70 - Math.sin(a) * 14, -34], blink: false });
+    side(sh, cat, fit, t, { sway: Math.sin(a), lean: .04, sy: 1 + .02 * Math.cos(a * 2), legs: [0, Math.PI].map((o, i) => [(i ? 28 : -16) + Math.sin(a + o) * 24, -Math.max(0, Math.cos(a + o)) * 14]), L: [-66 + Math.sin(a) * 14, -34], R: [90 - Math.sin(a) * 14, -34 - Math.max(0, -Math.sin(a)) * 5], blink: false });
   } },
   'Look around': { len: 5.2, draw(sh, cat, fit, t) {
     const go = (a, b, c, d) => ease(span(t, a, b)) * (1 - ease(span(t, c, d))), x = go(.4, .75, 1.6, 2.1) - go(1.6, 2.1, 2.9, 3.3), y = go(3.4, 3.7, 4.5, 4.8); shadow(sh, 0, 84);
@@ -964,15 +994,15 @@ const ACTIONS = {
     drawCat(sh, cat, fit, t, { pitch: -y, sy: 1 - .025 * y, face: 'Happy', blink: false });
   } },
   Jump: { len: 1.4, draw(sh, cat, fit, t) {
-    const up = span(t, .25, .95), h = Math.sin(up * Math.PI) * 92, air = up > 0 && up < 1, cr = bump(t, .02, .28) + bump(t, .93, 1.2) * 1.1; shadow(sh, 0, 88 - h * .4);
-    group(sh, `translate(0 ${f1(-h)})`, () => drawCat(sh, cat, fit, t, { sy: 1 - .16 * cr + (air ? .05 : 0), face: air ? 'Happy' : 'Bored', blink: false, legs: air ? [[-40, 6], [34, 2]] : null, S: air ? [[-72, -92], [74, -92]] : null, L: air ? [-124, -150] : [-74, -36], R: air ? [126, -154] : [74, -36], bend: air ? [14, -14] : [7, -7], sway: air ? -1 : .3 }));
+    const up = span(t, .25, .95), h = Math.sin(up * Math.PI) * 92, air = up > 0 && up < 1, k = keys(t, [[0, 0], [.18, -.2], [.5, 1.05], [.64, 1], [.76, 1], [1.04, -.12], [1.2, 0]]), sh0 = [lerp(-57, -72, clamp(k)), lerp(-64, -92, clamp(k))], sh1 = [-sh0[0], sh0[1]], cr = bump(t, .02, .28) + bump(t, .93, 1.2) * 1.1; shadow(sh, 0, 88 - h * .4);
+    group(sh, `translate(0 ${f1(-h)})`, () => drawCat(sh, cat, fit, t, { sy: 1 - .16 * cr + (air ? .05 : 0), face: air ? 'Happy' : 'Bored', blink: false, legs: air ? [[-40, 6], [34, 2]] : null, S: [sh0, sh1], L: arcTo(sh0, [-74, -33], [-122, -134], k), R: arcTo(sh1, [74, -33], [122, -138], k), bend: [9, -9], sway: air ? -1 : .3 }));
     if (t > .95 && t < 1.25) { const k = span(t, .95, 1.25);[-1, 1].forEach(d => puff(sh, d * (100 + k * 30), -4, 13 * (1 - k * .5))); }
   } },
   'Dodge roll': { len: 2.2, draw(sh, cat, fit, t) {
-    const k = span(t, .3, 1.05), e = ease(k), rolling = k > 0 && k < 1, x = lerp(-70, 60, e) * (1 - ease(span(t, 1.85, 2.15))) - 70 * ease(span(t, 1.85, 2.15)), dz = t >= 1.05 && t < 1.85;
+    const k = span(t, .3, 1.05), e = ease(k), rolling = k > 0 && k < 1, x = lerp(-70, 60, e) * (1 - ease(span(t, 1.85, 2.15))) - 70 * ease(span(t, 1.85, 2.15)), dz = t >= 1.05 && t < 1.85, tuck = ease(span(t, .14, .32)) * (1 - ease(span(t, 1.05, 1.28)));
     shadow(sh, x, 80);
     if (rolling) [-180, -120, -60].forEach((y, i) => sh.line([[x - 118 - i % 2 * 18, y], [x - 160 - i % 2 * 26, y]], { w: .8 }));
-    group(sh, `translate(${f1(x)} ${f1(rolling ? -6 - 16 * Math.sin(k * Math.PI) : 0)}) rotate(${f1(e * 360)} 0 -108)`, () => drawCat(sh, cat, fit, t, rolling ? { sy: .9, sx: 1.02, face: 'Strain', legs: [[-20, -14], [20, -14]], L: [-26, -44], R: [34, -44], tail: [[-80, -42], [-104, -30], [-116, -62], [-108, -96]], sway: 0 } : { face: dz ? 'Dizzy' : 'Fierce', lean: dz ? .07 * Math.sin(t * 9) : t < .3 ? .16 * ease(t / .3) : 0, sy: t < .3 ? 1 - .1 * ease(t / .3) : 1, blink: false }));
+    group(sh, `translate(${f1(x)} ${f1(rolling ? -6 - 16 * Math.sin(k * Math.PI) : 0)}) rotate(${f1(e * 360)} 0 -108)`, () => drawCat(sh, cat, fit, t, rolling ? { sy: .9, sx: 1.02, face: 'Strain', legs: [[-20, -14], [20, -14]], L: [-26, -44], R: [34, -44], tail: [[-80, -42], [-104, -30], [-116, -62], [-108, -96]], sway: 0 } : { L: [lerp(-68, -26, tuck) - (dz ? Math.sin(t * 9) * 5 : 0), lerp(-33, -44, tuck)], R: [lerp(68, 34, tuck) - (dz ? Math.sin(t * 9) * 5 : 0), lerp(-33, -44, tuck)], face: dz ? 'Dizzy' : 'Fierce', lean: dz ? .07 * Math.sin(t * 9) : t < .3 ? .16 * ease(t / .3) : 0, sy: t < .3 ? 1 - .1 * ease(t / .3) : 1, blink: false }));
     if (dz) for (let i = 0; i < 3; i++) { const a = t * 5 + i * TAU / 3; sh.shape(star(x + Math.cos(a) * 84, -262 + Math.sin(a) * 16, 11), '#ffd84a', { w: .6 }); }
   } },
   'Slash a sock': { len: 1.8, fit: 'Ninja', draw(sh, cat, fit, t) {
@@ -986,31 +1016,35 @@ const ACTIONS = {
     });
   } },
   'Lift weights': { len: 2.4, fit: 'Gym kit', draw(sh, cat, fit, t) {
-    const k = ease(span(t, .3, .95)) * (1 - ease(span(t, 1.7, 2.1))), y = lerp(-96, -262, k), sh2 = k > .1 && k < .95 ? Math.sin(t * 50) * 1.5 : 0; shadow(sh, 0, 92);
-    drawCat(sh, cat, fit, t, { sy: lerp(.95, 1.02, k), face: k > .97 ? 'Bored' : 'Strain', blink: false, noHat: k > .2 && k < .8 ? 0 : 0, S: [[-76, -84], [78, -84]], L: [-86 + sh2, y], R: [88 + sh2, y], bend: [k < .5 ? 14 : 4, k < .5 ? -14 : -4], legs: [[-40, 0], [34, 0]], hold: (R, L) => {
+    const k = keys(t, [[0, 0], [.22, -.08], [.86, 1.04], [1, 1], [1.62, 1], [2.14, -.05], [2.4, 0]]), y = lerp(-44, -92, k), sh2 = k > .2 && t < 1.7 ? Math.sin(t * 50) * 1.2 : 0; shadow(sh, 0, 92);
+    drawCat(sh, cat, fit, t, { sy: lerp(.95, 1.02, k), sx: 1.01, face: t > .98 && t < 1.66 ? 'Bored' : 'Strain', blink: false, S: [[-78, -80 - 3 * k], [80, -80 - 3 * k]], L: [-100 + sh2, y], R: [102 + sh2, y], elbow: [[-1, 1, 15], [1, 1, 15]], wrist: [.25 * k, -.25 * k], legs: [[-40, 0], [34, 0]], hold: (R, L) => {
       const yy = R[1]; sh.shape([[-168, yy - 4, 1], [170, yy - 4, 1], [170, yy + 4, 1], [-168, yy + 4, 1]], '#c9d2d8', { w: .8 });
       [-1, 1].forEach(d => { sh.shape([[d * 126 - 9, yy - 38], [d * 126 + 9, yy - 38], [d * 126 + 9, yy + 38], [d * 126 - 9, yy + 38]], '#ef5160'); sh.shape([[d * 148 - 8, yy - 26], [d * 148 + 8, yy - 26], [d * 148 + 8, yy + 26], [d * 148 - 8, yy + 26]], '#5a8dee'); });
     } });
   } },
   'Skip rope': { len: .8, fit: 'Gym kit', draw(sh, cat, fit, t) {
-    const a = t / .8 * TAU, hop = Math.max(0, Math.cos(a)) * 34, y = Math.cos(a), front = Math.sin(a) < 0; shadow(sh, 0, 88 - hop * .5);
-    const rope = () => { const mid = y > 0 ? lerp(-90, 2, y) : lerp(-90, -312, -y), w = 150; sh.line([[-122, -86 - hop], [-w, lerp(-86, mid, .55)], [-80, mid - (y > 0 ? 6 : -10)], [0, mid], [80, mid - (y > 0 ? 6 : -10)], [w, lerp(-86, mid, .55)], [124, -86 - hop]], { col: '#e2402f', w: 1.2 }); };
+    const a = t / .8 * TAU, hop = Math.max(0, Math.cos(a)) * 34, y = Math.cos(a), front = Math.sin(a) < 0, hx = Math.sin(a) * 6, hy = -Math.cos(a) * 7; shadow(sh, 0, 88 - hop * .5);
+    const rope = () => { const mid = y > 0 ? lerp(-90, 2, y) : lerp(-90, -312, -y), w = 150; sh.line([[-120 - hx, -84 - hop + hy], [-w, lerp(-86, mid, .55)], [-80, mid - (y > 0 ? 6 : -10)], [0, mid], [80, mid - (y > 0 ? 6 : -10)], [w, lerp(-86, mid, .55)], [122 + hx, -84 - hop + hy]], { col: '#e2402f', w: 1.2 }); };
     if (!front) rope();
-    group(sh, `translate(0 ${f1(-hop)})`, () => drawCat(sh, cat, fit, t + 1, { sy: 1 - .06 * Math.max(0, -Math.cos(a)), S: [[-72, -80], [74, -80]], L: [-118, -84], R: [120, -84], bend: [8, -8], legs: hop > 8 ? [[-32, 5], [28, 5]] : null, blink: false, sway: Math.sin(a) * .5 }));
+    group(sh, `translate(0 ${f1(-hop)})`, () => drawCat(sh, cat, fit, t + 1, { sy: 1 - .06 * Math.max(0, -Math.cos(a)), S: [[-72, -80], [74, -80]], L: [-116 - hx, -82 + hy], R: [118 + hx, -82 + hy], elbow: [[-.2, 1, 13], [.2, 1, 13]], wrist: [-Math.cos(a) * .3, Math.cos(a) * .3], legs: hop > 8 ? [[-32, 5], [28, 5]] : null, blink: false, sway: Math.sin(a) * .5 }));
     if (front) rope();
   } },
+  // Pulls the broom back, then pushes it away from the hip. The top paw is the pivot and the body goes with the push.
   'Sweep up': { len: 1.4, draw(sh, cat, fit, t) {
-    const s = Math.sin(t / 1.4 * TAU), bx = 112 + s * 34, top = [66 - s * 4, -116]; shadow(sh, -20, 84);
-    group(sh, 'translate(-34 0)', () => {
-      drawCat(sh, cat, fit, t, { lean: .05 + s * .04, turn: .12, pitch: .15, look: [.8, .7], R: [lerp(top[0], bx, .62), -68], L: [lerp(top[0], bx, .3), -92], bend: [-8, 8], hold: () => {
-        sh.shape([[top[0] - 4, top[1], 1], [top[0] + 4, top[1] - 1, 1], [bx + 4, -42, 1], [bx - 5, -41, 1]], '#c98b52'); sh.shape([[bx - 15, -44, 1], [bx + 14, -45, 1], [bx + 27 - s * 8, -2, 1], [bx - 27 - s * 8, 0, 1]], '#ffd45e'); [-9, 0, 9].forEach(q => sh.line([[bx + q, -34], [bx + q * 1.7 - s * 6, -6]], { w: .6 })); sh.line([[bx - 17, -33], [bx + 17, -34]], { col: '#e2402f', w: 1.4 });
+    const at = t => keys(((t % 1.4) + 1.4) % 1.4, [[0, 0], [.14, -.08], [.52, 1.06], [.74, 1], [1.4, 0]]), s = at(t), v = clamp((s - at(t - .07)) * 3.2, -1, 1), b = at(t + .07), a = lerp(.12, -.46, s), up = keys(t, [[0, 0], [.4, 0], [.62, 7], [.9, 0], [1.4, 0]]);
+    const T = [lerp(102, 119, s), -90 * Math.cos(a)], along = d => [T[0] - Math.sin(a) * d, T[1] + Math.cos(a) * d - up], cut = (x, y) => { const p = along(y); return [p[0] + Math.cos(a) * x, p[1] + Math.sin(a) * x]; }; shadow(sh, -26 + 5 * b, 84);
+    group(sh, `translate(${f1(-36 + 5 * b)} 0)`, () => {
+      const lean = lerp(-.02, .07, b), un = q => [q[0] + q[1] * lean, q[1]];   // the paws stay on the handle however far it leans
+      drawCat(sh, cat, fit, t, { lean, sx: 1, sy: 1, turn: .85, pitch: -.1, look: [1, .75], blink: false, sway: -b * .9 + .3, S: [[54, -68], EDGE], L: un(along(0)), R: un(along(33)), elbow: [[-.2, 1], [-.5, 1]], wrist: [.25 - .2 * v, .1 + .35 * v], hold: () => {
+        sh.shape([[...cut(-4, -18), 1], [...cut(4, -18), 1], [...cut(4, 52), 1], [...cut(-4, 52), 1]], '#c98b52');
+        const w = -v * 9; sh.shape([[...cut(-14, 50), 1], [...cut(14, 50), 1], [...cut(26 + w, 90), 1], [...cut(-26 + w, 90), 1]], '#ffd45e'); [-8, 0, 8].forEach(q => sh.line([cut(q, 60), cut(q * 1.3 + w * .3, 73), cut(q * 1.8 + w, 85)], { w: .6 })); sh.line([cut(-16, 59), cut(16, 59)], { col: '#e2402f', w: 1.4 });
       } });
-      const k = span(t, 0, .7); if (s > -.2) { puff(sh, 168 + k * 22, -5 - k * 12, 14 * (1 - k * .4)); puff(sh, 186 + k * 26, -3 - k * 26, 9 * (1 - k * .4)); }
+      const k = span(t, .3, 1); if (k > 0 && k < 1) { puff(sh, 190 + k * 26, -5 - k * 12, 14 * (1 - k * .8)); puff(sh, 206 + k * 34, -3 - k * 26, 9 * (1 - k * .8)); }
     });
   } },
   'Carry laundry': { len: 1, draw(sh, cat, fit, t) {
     const a = t * TAU, w = Math.sin(a) * 5; shadow(sh, 0, 88);
-    group(sh, 'translate(-24 0)', () => side(sh, cat, fit, t, { blink: false, lean: -.04, look: [1, .5], sway: Math.sin(a), legs: [0, Math.PI].map((o, i) => [(i ? 28 : -16) + Math.sin(a + o) * 14, -Math.max(0, Math.cos(a + o)) * 10]), L: [60, -40], R: [124, -38], hold: () => group(sh, `translate(98 ${f1(Math.abs(w) * .6 - 6)}) scale(.86)`, () => {
+    group(sh, 'translate(-24 0)', () => side(sh, cat, fit, t, { blink: false, lean: -.04, look: [1, .5], sway: Math.sin(a), legs: [0, Math.PI].map((o, i) => [(i ? 28 : -16) + Math.sin(a + o) * 14, -Math.max(0, Math.cos(a + o)) * 10]), L: [84, -30 + Math.abs(w) * .6 - 6], R: [124, -40], elbow: [[-.3, 1, 16], [-.6, 1]], hold: () => group(sh, `translate(98 ${f1(Math.abs(w) * .6 - 6)}) scale(.86)`, () => {
       const X = 8, bk = '#e9c188', q = (x, y) => [X + x + w * (-y - 76) / 40, y];
       // heap: a jumper, a towel and trousers, all folded over each other
       sh.shape([q(-60, -70), q(-68, -96), q(-46, -114), q(-14, -110), q(10, -122), q(44, -112), q(66, -94), q(60, -70)], '#8fd0ea');
@@ -1025,22 +1059,22 @@ const ACTIONS = {
     }) }));
   } },
   'Cook a fish': { len: 1.8, fit: 'Chef', draw(sh, cat, fit, t) {
-    const p = K.pose('cook', t, B); shadow(sh, -44, 80);
-    group(sh, 'translate(-50 0) scale(.92)', () => fry(sh, cat, fit, t, p.R[1] - 14));
+    shadow(sh, -44, 80);
+    group(sh, 'translate(-50 0) scale(.92)', () => fry(sh, cat, fit, t, B.shoulder[1][1] + 6));
   } },
   'Eat noodles': { len: 1.6, draw(sh, cat, fit, t) {
     const k = (t / .8) % 1, lift = Math.sin(t / 1.6 * TAU); shadow(sh, 0, 92);
-    drawCat(sh, cat, fit, t, { face: 'Slurp', sy: 1 + .012 * lift, L: [-46, -40], R: [92, -96 + lift * 5], bend: [-10, 16], hold: R => {
+    drawCat(sh, cat, fit, t, { face: 'Slurp', sy: 1 + .012 * lift, L: [-46, -40], R: [90 + lift * 2, -94 + lift * 9], S: [[-57, -64], [76, -74]], elbow: [[-1, .6, 12], [.7, 1, 15]], wrist: [0, -lift * .15], hold: R => {
       for (let i = -2; i <= 2; i++) { const p = []; for (let y = 0; y <= 6; y++) p.push([9 + i * lerp(3.4, 9, y / 6) + Math.sin(y * 1.5 + k * TAU + i) * 2.6, -112 + y * 9.5]); sh.line(p, { w: 1.7 }); sh.line(p, { col: '#ffe08a', w: .95 }); }
       sh.oval(9, -110, 12, 6, null, { w: .8 });
       sh.shape([[-52, -56, 1], [8, -60], [70, -56, 1], [56, -24], [34, -10, 1], [-16, -10, 1], [-40, -24]], '#e2402f'); sh.line([[-50, -46], [8, -42], [68, -46]], { col: '#fff', w: 1.1 }); sh.shape([[-52, -56], [8, -66], [70, -56], [8, -49]], '#ffd9a0', { w: .8 }); sh.oval(38, -58, 10, 5, '#fff', { w: .6 }); sh.dot(38, -58, 3, PINK);
-      [-3, 4].forEach(q => sh.line([[R[0] + 16, R[1] - 12 + q], [-4, -86 + lift * 5 + q * 1.4]], { w: 1.2, col: '#8a4b2a' }));
+      [-3, 4].forEach(q => sh.line([[R[0] + 16, R[1] - 12 + q], [-4, -88 + lift * 6 + q * 1.4]], { w: 1.2, col: '#8a4b2a' }));
     } });
   } },
   'Open a pack': { len: 3.2, draw(sh, cat, fit, t) {
     const shake = t < .8 ? Math.sin(t * 38) * 3 * span(t, .1, .7) : 0, tear = ease(span(t, .85, 1.15)), pop = ease(span(t, 1.15, 1.6)), done = 1 - span(t, 2.95, 3.2); shadow(sh, 0, 88);
     const X = 8 + shake;
-    drawCat(sh, cat, fit, t, { face: t < .85 ? 'Peek' : pop < .3 ? 'Strain' : 'Wow', blink: false, sy: 1 + .03 * bump(t, 1.15, 1.6), S: [[-78, -80], [82, -80]], L: [X - 54, -44], R: [lerp(X + 54, 124, tear * done), lerp(-74, -118, tear * done)], bend: [16, -14], behind: () => {
+    drawCat(sh, cat, fit, t, { face: t < .85 ? 'Peek' : pop < .3 ? 'Strain' : 'Wow', blink: false, sy: 1 + .03 * bump(t, 1.15, 1.6), S: [[-78, -80], [82, -80]], L: [X - 54, -44], R: arcTo([82, -80], [X + 54, -70], [126, -116], tear * done), bend: [12, -11], behind: () => {
       if (pop > 0) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + t * .5, r0 = 150, r1 = 150 + 34 * pop * done, c = [0, -170]; sh.line([[c[0] + Math.cos(a) * r0, c[1] + Math.sin(a) * r0], [c[0] + Math.cos(a) * r1, c[1] + Math.sin(a) * r1]], { col: '#ffc93c', w: 2 }); }
     }, hold: R => {
       const z = (y, n = 8, amp = 5) => Array.from({ length: n + 1 }, (_, i) => [X - 46 + 92 * i / n, y + (i % 2 ? amp : -amp), 1]);
@@ -1064,7 +1098,7 @@ const faceView = fit => { const top = Math.min(-272, (OUTFITS[fit] || {}).tall |
 const seed = t => 1 + Math.floor(t * 6) % 3, sheet = (t, still) => new Sheet(B.pen, INK, still ? 1 : seed(t));
 const CLOTHES = ['Puffer', 'Striped tee', 'Hoodie', 'Dungarees', 'Raincoat', 'Office', 'Scarf', 'Gym kit', 'Pyjamas', 'Summer dress', 'Denim jacket', 'Holiday shirt', 'Trench coat', 'Green cap'];
 root.Marker = {
-  kit: { drawCat, side, EDGE, elbow, fry, sit, seat, hook, shadow, puff, star, heart, group, B, INK },   // used by game.js
+  kit: { keys, swing, ARC, arcTo, act, drawCat, side, EDGE, elbow, fry, sit, seat, hook, shadow, puff, star, heart, group, B, INK },   // used by game.js
   CLOTHES,
   HUES, PATTERNS, paint, FUNKY: [...Object.keys(FUNKY), 'Confetti'],
   CATS, OUTFITS, EXPR, ACTIONS, faceView,

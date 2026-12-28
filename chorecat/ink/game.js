@@ -15,10 +15,10 @@ const who = c => typeof c === 'string' ? c : painted[JSON.stringify(c)] || (pain
 // ---------- the hero ----------
 // k runs 0 to 1 through the pose. Feet are at 0,0; the app moves the whole picture.
 // The sword arm starts at the edge of the body and stays outside it. The blade turns a little further than the arm, from the wrist.
-const { EDGE, elbow } = M.kit, grip = (a, r = 56) => [EDGE[0] + Math.cos(a) * r, EDGE[1] + Math.sin(a) * r];
+const { EDGE } = M.kit, grip = (a, r = 56) => [EDGE[0] + Math.cos(a) * r, EDGE[1] + Math.sin(a) * r];
 const GUARD = [-.35, -1.15];   // the arm and the blade while it waits
 function hero(sh, cat, fit, pose, k, t, dir) {
-  const at = (arm, blade, o, r) => { const R = grip(arm, r), L = o.L || [-70, -36], from = o.L ? [-72, -74] : [-57, -64]; drawCat(sh, cat, fit, t, { blink: false, turn: .7, R, L, S: [from, EDGE], bend: [-elbow([-from[0], from[1]], [-L[0], L[1]]), elbow(EDGE, R)], hold: q => sword(sh, B, q[0], q[1], blade), ...o }); };
+  const at = (arm, blade, o, r) => { const R = grip(arm, r), L = o.L || [-70, -36], from = o.L ? [-72, -74] : [-57, -64]; drawCat(sh, cat, fit, t, { blink: false, turn: .7, far: 1, R, L, S: [from, EDGE], elbow: [[-1, .4, 11], [-.6, 1, 12]], carry: q => sword(sh, B, q[0], q[1], blade), ...o }); };
   if (pose === 'slash') {
     const [a0, a1, b0, b1] = dir === 'up' ? [.5, -.95, .5, -1.45] : [-.9, .5, -1.6, .5], q = ease(clamp(k * 1.6)), back = ease(span(k, .7, 1)), fade = 1 - span(k, .4, .85);
     const arm = lerp(lerp(a0, a1, q), GUARD[0], back), blade = lerp(lerp(b0, b1, ease(clamp(k * 1.6 - .06))), GUARD[1], back), c = EDGE, out = [], inn = [];
@@ -30,9 +30,9 @@ function hero(sh, cat, fit, pose, k, t, dir) {
   } else if (pose === 'roll') {
     group(sh, `rotate(${f1(ease(k) * 360)} 0 -100)`, () => drawCat(sh, cat, fit, t, { sy: .88, sx: 1.02, face: 'Strain', blink: false, legs: [[-20, -14], [20, -14]], L: [-26, -44], R: [34, -44], tail: [[-80, -42], [-104, -30], [-116, -62], [-108, -96]], sway: 0, hold: null }));
   } else if (pose === 'hurt') {
-    at(.7, .6, { face: 'Shocked', lean: -.16 * (1 - k), sy: .94, turn: -.2, L: [-110, -92] });
+    at(.7, .6, { face: 'Shocked', lean: -.16 * (1 - k), sy: .94, turn: -.2, far: 0, L: [-110, -92] });
   } else if (pose === 'win') {
-    const b = Math.abs(Math.sin(t * 7)); group(sh, `translate(0 ${f1(-b * 16)})`, () => at(-.9, -1.4, { face: 'Happy', turn: 0, sy: 1 + .04 * b, L: [-112, -134] }, 62));
+    const b = Math.abs(Math.sin(t * 7)); group(sh, `translate(0 ${f1(-b * 16)})`, () => at(-.9, -1.4, { face: 'Happy', turn: 0, far: 0, sy: 1 + .04 * b, L: [-112, -134] }, 62));
   } else {   // on guard
     at(GUARD[0] + .06 * Math.sin(t * 5), GUARD[1] + .06 * Math.sin(t * 5), { face: 'Fierce', lean: .05, sy: 1 + .02 * Math.sin(t * 5), look: [.8, 0] });
   }

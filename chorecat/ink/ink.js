@@ -106,6 +106,13 @@ class Sheet {
     const id = 'c' + (++uid);
     this.add(`<clipPath id="${id}"><path d="${poly(flat(curve(pts, true)))}"/></clipPath><g clip-path="url(#${id})">`); draw(); this.add('</g>');
   }
+  // Draw things that only show outside a shape and above a height.
+  outside(pts, floor, draw) {
+    const P = flat(curve(pts, true)), n = P.length, cx = P.reduce((a, p) => a + p[0], 0) / n, cy = P.reduce((a, p) => a + p[1], 0) / n, area = P.reduce((a, p, i) => { const q = P[(i + 1) % n]; return a + p[0] * q[1] - q[0] * p[1]; }, 0);
+    const hole = P.map(p => [cx + (p[0] - cx) * 1.012, cy + (p[1] - cy) * 1.012]); if (area > 0) hole.reverse();   // it has to run the other way round from the box to cut a hole in it
+    const id = 'c' + (++uid), box = y => [[-600, -600, 1], [600, -600, 1], [600, y, 1], [-600, y, 1]];
+    this.inside(box(floor), () => { this.add(`<clipPath id="${id}"><path d="${poly(box(600))}${poly(hole)}"/></clipPath><g clip-path="url(#${id})">`); draw(); this.add('</g>'); });
+  }
   oval(x, y, rx, ry, col, o = {}) { this.shape(ring(x, y, rx, ry, o.rot), col, o); }
   blob(x, y, rx, ry, col, rot) { this.fill(ring(x, y, rx, ry, rot), col); }
   dot(x, y, r, col) { this.blob(x, y, r, r, col || this.ink); }

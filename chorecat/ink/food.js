@@ -3,7 +3,7 @@
 'use strict';
 const Ink = root.Ink || require('./ink.js').Ink, M = root.Marker || require('./marker.js').Marker;
 const Toys = root.Toys || require('./toys.js').Toys;
-const { TAU, lerp, clamp, ease, span, rotAt, f1 } = Ink.kit, { drawCat, sit, seat, shadow, star, heart, puff } = M.kit, { put, rr } = Toys;
+const { TAU, lerp, clamp, ease, span, rotAt, f1 } = Ink.kit, { keys, arcTo, drawCat, sit, seat, shadow, star, heart, puff } = M.kit, { put, rr } = Toys;
 const RED = '#e2543a', ROSE = '#ef5160', PINK = '#f7a6c2', BLUE = '#5a8dee', SKY = '#bfe6f7', YEL = '#ffd84a', CREAM = '#fff6e6', GREEN = '#4f9d62', MINT = '#8fd6bd', DARK = '#4b4a57', GOLD = '#eda94f', CRUST = '#c97b34', CHOC = '#7a4a2c';
 const box = (x0, y0, x1, y1) => [[x0, y0, 1], [x1, y0, 1], [x1, y1, 1], [x0, y1, 1]];
 const each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
@@ -65,24 +65,24 @@ const LEN = 6.4, BITE = [1, 1.95, 2.9, 3.85];
 function eat(sh, name, cat, fit, t, chair) {
   const f = FOOD[name], n = BITE.filter(b => t >= b + .12).length, done = t > 4.75, near = Math.max(0, ...BITE.map(b => 1 - Math.abs(t - b - .1) / .34)), up = ease(clamp(near)), chew = !done && n > 0 && near < .15 ? Math.abs(Math.sin(t * 11)) : 0, end = ease(span(t, 4.7, 5));
   if (!chair) shadow(sh, 0, 104); const face = done ? 'Bored' : f.way === 'sip' ? (t > .8 ? 'Sipping' : 'Bored') : near > .25 ? 'Nibble' : 'Bored';   // it stays bored however good it is
-  const o = { face, look: done ? [.9, .1] : [0, .95], blink: false, sy: 1 - .02 * chew + (done ? .015 * Math.sin(t * 9) : 0), pitch: done ? .15 : -.12 - .2 * up, S: [[-72, -78], [72, -78]], bend: [10, -10] };
+  const o = { face, look: done ? [.9, .1] : [0, .95], blink: false, sy: 1 - .02 * chew + (done ? .015 * Math.sin(t * 9) : 0), pitch: done ? .15 : -.12 - .2 * up, S: [[-76, -78], [76, -78]], elbow: [[-1, .8, 15], [1, .8, 15]] };
   if (f.way === 'pick') {
-    const from = [34, -76], mouth = [30, -104], q = done ? [52, -44] : [lerp(from[0], mouth[0], up), lerp(from[1], mouth[1], up)], held = !done && BITE.some(b => t > b - .42 && t < b + .2);
+    const from = [34, -76], mouth = [30, -104], at = [lerp(from[0], mouth[0], up), lerp(from[1], mouth[1], up)], q = done ? [lerp(at[0], 54, end), lerp(at[1], -44, end)] : at, held = !done && BITE.some(b => t > b - .42 && t < b + .2);
     Object.assign(o, { L: [-48, -38], R: q, hold: () => put(sh, -6, -4, .84, () => f.draw(sh, { open: 1 })), over: () => { if (held) name === 'Crisps' ? crisp(sh, q[0] - 14, q[1] - 6, 10, .95) : stick(sh, q[0] - 2, q[1] - 2, -62, .72, t > 0 ? lerp(1, .5, clamp(near)) : 1); } });
   } else if (f.way === 'sip') {
     const k = .74, tip = f.tip, left = 1 - span(t, .8, 4.7) * .97, lift = ease(span(t, .3, .8)) * (1 - end), y = lerp(-6, -13, lift), x = lerp(0, 8 - tip[0] * k, lift);
     Object.assign(o, { L: [x - 30, y - 34], R: [x + 32, y - 34], hold: () => put(sh, x, y, k, () => f.draw(sh, { left })) });
     if (t > 1 && !done && Math.sin(t * 9) > .2) o.sy = .99;
   } else {
-    const k = [0, .3, .52, .74, 1][n], y = -12 - up * 16 - k * 38; Object.assign(o, done ? { L: [-36, -46 - 4 * Math.sin(t * 9)], R: [40, -46 + 4 * Math.sin(t * 9)] } : { L: [-44, y - 22 + k * 8], R: [48, y - 22 + k * 8], hold: () => { if (n < 4) put(sh, 3, y, .86, () => bitten(sh, f, k)); } });
+    const k = [0, .3, .52, .74, 1][n], y = -12 - up * 16 - k * 38, rub = Math.sin(t * 9) * 4 * end; Object.assign(o, done ? { L: [lerp(-44, -36, end), lerp(y - 14, -46 - rub, end)], R: [lerp(48, 40, end), lerp(y - 14, -46 + rub, end)] } : { L: [-44, y - 22 + k * 8], R: [48, y - 22 + k * 8], hold: () => { if (n < 4) put(sh, 3, y, .86, () => bitten(sh, f, k)); } });
   }
   (chair ? seat : sit)(sh, cat, fit, t, { ...o });
   if (!done && f.way !== 'sip') BITE.forEach((b, j) => { const q = (t - b - .1) / .5; if (q > 0 && q < 1) each(5, i => sh.dot(10 + (i - 2) * 16 * (.4 + q), -104 + q * q * 74 - q * 18 + (i % 2) * 8, 3 - q, [GOLD, CRUST, '#ffe3a6'][(i + j) % 3])); });
 }
 // The cat in its chef's hat finishing one off: a shake of sugar and it is ready.
 function make(sh, name, cat, fit, t) {
-  const f = FOOD[name], a = t % 4.8, go = a < 3.1, w = go ? Math.sin(a * 13) : 0, x = lerp(-34, 40, .5 - .5 * Math.cos(a * 2)); shadow(sh, 0, 118);
-  drawCat(sh, cat, fit === 'None' ? 'Chef' : fit, t, { face: go ? 'Bored' : 'Happy', blink: false, legs: [], pitch: go ? -.3 : .2, look: [clamp(x / 40), .8], R: go ? [x + 18, -112 + w * 6] : [112, -124 + Math.sin(a * 9) * 6], L: go ? [-74, -46] : [-112, -124 - Math.sin(a * 9) * 6], S: [[-72, -78], [72, -80]], bend: go ? [8, -14] : [12, -12] });
+  const f = FOOD[name], a = t % 4.8, go = a < 3.1, w = go ? Math.sin(a * 13) : 0, x = lerp(-14, 44, .5 - .5 * Math.cos(a / 2.4 * TAU)), up = keys(a, [[3.05, 0], [3.42, 1.06], [3.66, 1], [4.45, 1], [4.8, 0]]), SL = [-74, -80], SR = [76, -82], wave = Math.sin(a * 9) * 6 * clamp(up); shadow(sh, 0, 118);
+  drawCat(sh, cat, fit === 'None' ? 'Chef' : fit, t, { face: go ? 'Bored' : 'Happy', blink: false, legs: [], pitch: go ? -.3 : .2, look: [clamp(x / 40), .8], R: arcTo(SR, [x + 18, -112 + w * 6], [112, -126 + wave], up), L: arcTo(SL, [-84, -38], [-112, -126 - wave], up), S: [SL, SR], elbow: [[-1, .6, 14], [1, .6, 15]], wrist: [0, w * .2] });
   sh.shape(box(-128, -26, 128, -12), '#c98b52'); [-108, 108].forEach(q => sh.shape(box(q - 6, -12, q + 6, 6), '#a9693c', { w: .9 })); sh.oval(2, -27, 62, 9, '#ffffff'); put(sh, 2, -28, .72, () => f.draw(sh, {}));
   if (go) { put(sh, x + 2, -112 + w * 6, .8, () => { sh.shape(box(-12, -34, 12, -6), '#ffffff'); sh.shape([[-13, -6, 1], [13, -6, 1], [9, 4, 1], [-9, 4, 1]], '#c9d2d8', { w: .9 }); }, 14); each(9, i => { const q = (a * 1.7 + i * .37) % 1; sh.dot(x - 14 + (i * 13) % 30 + Math.sin(i * 7) * 5, -100 + q * 58, 2.6, '#ffffff'); sh.oval(x - 14 + (i * 13) % 30, -100 + q * 58, 2.6, 2.6, null, { w: .3 }); }); }
   else [[-66, -92], [72, -96], [-50, -58], [60, -56]].forEach(([p, q], i) => sh.fill(star(p, q, 9 + 3 * Math.sin(a * 8 + i)), YEL));

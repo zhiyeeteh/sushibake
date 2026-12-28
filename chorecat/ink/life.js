@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const Ink = root.Ink || require('./ink.js').Ink, M = root.Marker || require('./marker.js').Marker, House = root.House || require('./house.js').House;
-const { TAU, lerp, clamp, ease, span, rotAt, f1, limb, curve, flat } = Ink.kit, { drawCat, sit, seat, shadow, star, heart, puff, group, B } = M.kit, { put, mug, TABLE } = House;
+const { TAU, lerp, clamp, ease, span, rotAt, f1, limb, curve, flat } = Ink.kit, { keys, swing, ARC, arcTo, act, drawCat, sit, seat, shadow, star, heart, puff, group, B } = M.kit, { put, mug, TABLE } = House;
 const RED = '#e2543a', ROSE = '#ef5160', PINK = '#f7a6c2', BLUE = '#5a8dee', SKY = '#bfe6f7', YEL = '#ffd84a', CREAM = '#fff6e6', WOOD = '#c98b52', DWOOD = '#a9693c', GREEN = '#4f9d62', LEAF2 = '#7cc47f', DLEAF = '#2f7a52', MINT = '#8fd6bd', LILAC = '#b9a5ec', GREY = '#c9d2d8';
 const box = (x0, y0, x1, y1) => [[x0, y0, 1], [x1, y0, 1], [x1, y1, 1], [x0, y1, 1]], each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
 const steam = (sh, x, y, t, c = '#ffffff') => [0, 1].forEach(i => { const k = (t * .6 + i * .5) % 1; sh.add(`<g opacity="${f1(Math.min(1, k * 5, (1 - k) * 2.5))}">`); sh.line([[0, 0], [5, -8], [-3, -16], [4, -25]].map(p => [x + i * 11 - 5 + p[0], y - k * 16 + p[1]]), { col: c, w: 1.4 }); sh.add('</g>'); });
@@ -75,54 +75,64 @@ function belly(sh, cat, fit, t) {
 let MACHINE = '';
 const stepUp = (sh, k) => { if (k > .02) put(sh, 0, 4, k, () => { [-44, 44].forEach(x => sh.shape([[x - 7, -30, 1], [x + 7, -30, 1], [x + 10, 0, 1], [x - 4, 0, 1]], '#a9693c')); sh.shape([[-60, -42, 1], [60, -42, 1], [66, -30, 1], [-66, -30, 1]], '#c98b52'); }); };
 const mix = (a, b, q) => [lerp(a[0], b[0], q), lerp(a[1], b[1], q)];
+// One arm does all of it, and the other stays at its side, so they never cross.
 function brew(sh, c, fit, t) {
-  const [X, Y, K] = House.BARISTA, on = ease(span(t, .7, 1.05)), off = ease(span(t, 7, 7.35)), go = ease(span(t, 0, .55)) * (1 - ease(span(t, 7.55, 8.2))), dx = -46 * go, H = 60, lift = H * on * (1 - off) + 16 * (Math.sin(span(t, .7, 1.05) * Math.PI) + Math.sin(span(t, 7, 7.35) * Math.PI)), step = ease(span(t, .35, .65)) * (1 - ease(span(t, 7.5, 7.75)));
-  const to = (x, y) => [-((x - X) / K - dx), (y - Y) / K + lift], pull = ease(span(t, 1.9, 2.2)), going = t > 2.2 && t < 5.3, got = t > 6.1, lever = to(-134, -184 + pull * 18), cup = to(-144, -146), rest = mix([80, -36], [128, -92], ease(span(t, 1, 1.3)) * (1 - ease(span(t, 6.2, 6.6)))), chest = [106, -76], k = ease(span(t, 1.3, 1.75)) * (1 - ease(span(t, 2.5, 3))), g = ease(span(t, 5.6, 6.1)), back = ease(span(t, 6.2, 6.8));
-  const R = got ? mix(cup, chest, back) : t > 5.4 ? mix(rest, cup, g) : mix(rest, lever, k), L = got ? mix([101, -84], [96, -58], back) : mix([-68, -33], [101, -84], ease(span(t, .95, 1.3))), moving = (go > 0 && go < 1) ? Math.sin(t * 16) : 0;
-  shadow(sh, dx, 80); group(sh, `translate(${f1(dx)} 0)`, () => stepUp(sh, step * H / 40));
-  group(sh, `translate(${f1(dx)} ${f1(-lift)}) scale(${t > 7.5 ? 1 : -1} 1)`, () => M.kit.side(sh, c, fit, t, { blink: !going, look: [1, got ? .7 : going ? .55 : k > .3 ? -.4 : .2], sy: 1 + .01 * Math.sin(t * (going ? 7 : 3)), legs: moving ? [[-18 + moving * 14, 0], [30 - moving * 14, 0]] : null, R, L,
+  const [X, Y, K] = House.BARISTA, on = ease(span(t, .7, 1.05)), off = ease(span(t, 7, 7.35)), go = ease(span(t, 0, .55)) * (1 - ease(span(t, 7.55, 8.2))), DX = -56, dx = DX * go, H = 62, lift = H * on * (1 - off) + 16 * (Math.sin(span(t, .7, 1.05) * Math.PI) + Math.sin(span(t, 7, 7.35) * Math.PI)), step = ease(span(t, .35, .65)) * (1 - ease(span(t, 7.5, 7.75)));
+  const to = (x, y) => [-((x - X) / K - DX), (y - Y) / K + H], SIDE = [70, 54], BAR = ARC([134, -89]), TOP = ARC(to(-134, -174)), LOW = ARC(to(-134, -156)), CUP = ARC(to(-144, -146)), CHEST = ARC([122, -88]), off2 = (p, a, r) => [p[0] + a, p[1] + r];
+  const arm = t => keys(t, [[0, SIDE], [.95, SIDE], [1.05, off2(SIDE, 8, -3)], [1.34, off2(BAR, -10, 2)], [1.46, BAR], [1.56, off2(BAR, 9, -5)], [1.92, TOP], [2.02, TOP], [2.24, LOW], [2.5, LOW], [2.86, off2(BAR, -10, 0)], [3, BAR], [5.3, BAR], [5.44, off2(BAR, 10, -6)], [5.88, CUP], [6.1, CUP], [6.24, off2(CUP, -8, -4)], [6.76, off2(CHEST, 5, 0)], [6.95, CHEST], [8.4, CHEST]]);
+  const lean = keys(t, [[0, 0], [1.46, 0], [1.58, -.02], [1.9, .1], [2.02, .1], [2.26, .03], [2.5, .03], [2.9, 0], [5.3, 0], [5.44, -.02], [5.86, .09], [6.1, .09], [6.7, -.03], [7, 0], [8.4, 0]]), far = clamp(lean * 10, -1, 1);
+  const going = t > 2.2 && t < 5.3, got = t > 6.1, moving = (go > 0 && go < 1) ? Math.sin(t * 16) : 0, pat = t > 3.5 && t < 4.7 ? Math.max(0, Math.sin((t - 3.5) * 10.5)) : 0, sy = 1 + .01 * Math.sin(t * (going ? 7 : 3)), [d, r] = arm(t), v = d - arm(t - .07)[0];   // it pats the bar while it waits
+  const P = swing(M.kit.EDGE, [d - pat * 9 + (t < 1 ? moving * 7 : 0), r]), R = [P[0] + P[1] / sy * lean, P[1] / sy]; shadow(sh, dx, 80); group(sh, `translate(${f1(dx)} 0)`, () => stepUp(sh, step * H / 40));   // R does not move when the body leans
+  group(sh, `translate(${f1(dx)} ${f1(-lift)}) scale(${t > 7.5 ? 1 : -1} 1)`, () => M.kit.side(sh, c, fit, t, { blink: !going, look: [1, got ? .7 : going ? .55 : t > 1.5 && t < 2.2 ? -.4 : .2], sy, sx: 1, lean, legs: moving ? [[-18 + moving * 14, 0], [30 - moving * 14, 0]] : null, R, L: [-68 - 6 * far - moving * 5, -33 - 4 * Math.max(0, far)], floor: t < 7.5 ? (-122 - Y) / K + lift + 7 : null, elbow: [null, [-.6, 1, 6]], wrist: [0, clamp(-v * .01, -.5, .5) - pat * .35],
+    carry: q0 => { if (got) group(sh, `translate(${f1(q0[0] + 24)} ${f1(q0[1] + 14)}) scale(-1 1)`, () => mug(sh, 0, 0, ROSE, 1.2)); },
     hold: () => { if (t < 7.5) group(sh, `scale(-1 1) translate(${f1(-dx)} ${f1(lift)}) scale(${1 / K}) translate(${-X} ${-Y})`, () => { const q = going ? Math.sin(t * 60) * .7 : 0; group(sh, `translate(${f1(q)} 0)`, () => House.counter(sh, MACHINE, got));
-      if (going) { sh.line([[-162, -168], [-162, -152]], { w: 2.2, col: '#6b3f22', pen: { taper: 0 } }); [0, 1, 2].forEach(j => sh.line([[-240, -206 + j * 14], [-249, -208 + j * 14]], { w: Math.sin(t * 24 + j) > 0 ? 1.1 : .5 })); } if (t > 3 && !got) steam(sh, -164, -152, t); }); if (got) mug(sh, R[0] + 12, R[1] + 14, ROSE, 1.2); }, over: () => { if (back > .9) steam(sh, R[0] + 12, R[1] - 22, t); } }));
+      if (going) { sh.line([[-162, -168], [-162, -152]], { w: 2.2, col: '#6b3f22', pen: { taper: 0 } }); [0, 1, 2].forEach(j => sh.line([[-240, -206 + j * 14], [-249, -208 + j * 14]], { w: Math.sin(t * 24 + j) > 0 ? 1.1 : .5 })); } if (t > 3 && !got) steam(sh, -164, -152, t); }); }, over: q0 => { if (t > 6.7 && (t < 7.02 || t > 7.5)) steam(sh, q0[0] + 24, q0[1] - 22, t); } }));
 }
 // Frying at the stove, on the same step so the pan is level with the top of it.
 function stoveFry(sh, c, fit, t) { stepUp(sh, 1); group(sh, 'translate(0 -40)', () => M.kit.fry(sh, c, fit, t, -112)); }
 // Turns to something beside it and reaches in: the fridge, the washer, the cakes.
-const reach = left => (sh, c, fit, t) => { const k = ease(span(t, .35, .8)) * (1 - ease(span(t, 1.6, 2))), w = Math.sin(t * 9) * 4 * k; shadow(sh, 0, 86); group(sh, left ? 'scale(-1 1)' : 'scale(1 1)', () => M.kit.side(sh, c, fit, t, { blink: false, look: [1, .2 * k], lean: .06 * k, R: [lerp(80, 142, k), lerp(-36, -100 + w, k)] })); };
+const WAVE = (t, a, b) => ease(span(t, a, a + .2)) * (1 - ease(span(t, b - .2, b)));
+const reach = left => (sh, c, fit, t) => {
+  const arm = t => keys(t, [[0, [70, 54]], [.2, [70, 54]], [.42, [94, 50]], [.78, [-25, 58]], [.96, [-14, 55]], [1.5, [-14, 55]], [1.64, [-20, 50]], [1.98, [77, 53]], [2.2, [70, 54]]]);
+  const b = keys(t, [[0, 0], [.14, 0], [.36, -.35], [.7, 1.08], [.9, 1], [1.46, 1], [1.88, -.08], [2.1, 0]]), feel = WAVE(t, .9, 1.55), [d, r] = arm(t), v = d - arm(t - .07)[0], w = Math.sin(t * 13) * feel; shadow(sh, 5 * b, 86);
+  group(sh, left ? 'scale(-1 1)' : 'scale(1 1)', () => group(sh, `translate(${f1(5 * b)} 0)`, () => M.kit.side(sh, c, fit, t, { blink: false, look: [1, .25 * b + .1 * w], lean: .08 * b, sx: 1, sy: 1 + .015 * b, sway: .2 - .7 * b, L: [-68 - 7 * b, -33 - 4 * Math.max(0, b)], R: swing(M.kit.EDGE, [d + w * 5, r + w * 2]), elbow: [null, [-1, .9]], wrist: [0, clamp(-v * .012, -.6, .6) + w * .3] })));
+};
 
 const LIFE = {
   'Make coffee': [8.4, brew], 'Fry a fish': [7.2, stoveFry], 'Reach left': [2.2, reach(true)], 'Reach right': [2.2, reach(false)],
   'Loaf': [12, loaf], 'Belly up': [10, belly],
   // Leans back with its paws on the arms, yawns, then looks about.
   'Relax': [12, (sh, c, fit, t) => {
-    const x = ease(span(t, 6.4, 7)) * (1 - ease(span(t, 8.4, 9))) - ease(span(t, 9.2, 9.8)) * (1 - ease(span(t, 10.6, 11))), yawn = t > 3.6 && t < 5.1;
-    settle(sh, c, fit, t, { face: yawn ? 'Yawning' : 'Bored', turn: x * .6, look: [x * .8, 0], pitch: yawn ? .5 : 0, sy: 1 + .012 * Math.sin(t * 2.6) + (yawn ? .03 : 0), L: [-84, -30], R: yawn ? [44, -104] : [86, -30], bend: yawn ? [10, -14] : [10, -10] });
+    const x = ease(span(t, 6.4, 7)) * (1 - ease(span(t, 8.4, 9))) - ease(span(t, 9.2, 9.8)) * (1 - ease(span(t, 10.6, 11))), yawn = t > 3.6 && t < 5.1, k = act(t, 3.3, 3.75, 4.95, 5.45), S = [[-72, -76], [74, -78]];
+    settle(sh, c, fit, t, { face: yawn ? 'Yawning' : 'Bored', turn: x * .6, look: [x * .8, 0], pitch: yawn ? .5 : 0, sy: 1 + .012 * Math.sin(t * 2.6) + (yawn ? .03 : 0), S, L: [-84, -30], R: arcTo(S[1], [86, -30], [44, -106], k), elbow: [[-1, .2, 11], [1, .1, 14]], wrist: [0, -.3 * k] });
   }],
   'Sip coffee': [5.6, (sh, c, fit, t) => {
-    const k = ease(span(t, 1.1, 1.6)) * (1 - ease(span(t, 2.9, 3.4))), sip = t > 1.6 && t < 2.9, after = t > 3.3 && t < 4.9, q = [lerp(50, 40, k), lerp(-58, -98, k)]; 
-    settle(sh, c, fit, t, { face: sip ? 'Sipping' : 'Bored', blink: false, look: after ? [.9, 0] : [.3, .9], pitch: sip ? .12 : 0, sy: 1 + .012 * Math.sin(t * 3), L: [-58, -40], R: q, S: [[-70, -76], [72, -78]], bend: [8, -12], hold: () => { mug(sh, q[0] - 16, q[1] + 15, ROSE, 1.5); }, over: () => { if (!sip) steam(sh, q[0] - 15, q[1] - 26, t); } });
+    const k = act(t, 1.05, 1.55, 2.9, 3.4), sip = t > 1.6 && t < 2.9, after = t > 3.3 && t < 4.9, q = [lerp(50, 40, k), lerp(-58, -98, k)]; 
+    settle(sh, c, fit, t, { face: sip ? 'Sipping' : 'Bored', blink: false, look: after ? [.9, 0] : [.3, .9], pitch: sip ? .12 : 0, sy: 1 + .012 * Math.sin(t * 3), L: [-58, -40], R: q, S: [[-70, -76], [76, -78]], elbow: [[-1, .4, 10], [1, .8, 15]], hold: () => { mug(sh, q[0] - 16, q[1] + 15, ROSE, 1.5); }, over: () => { if (!sip) steam(sh, q[0] - 15, q[1] - 26, t); } });
   }],
   'Read': [7, (sh, c, fit, t) => {
-    const flip = span(t, 3, 3.6), x = Math.sin(t * 1.9) * .5, wow = t > 5 && t < 6.4;
-    settle(sh, c, fit, t, { face: 'Bored', blink: !wow, look: [x, .95], pitch: -.42, turn: x * .12, S: [[-72, -74], [72, -74]], L: [-54, -50], R: flip > 0 && flip < 1 ? [54 * Math.cos(flip * Math.PI), -64 - Math.sin(flip * Math.PI) * 14] : [56, -50], bend: [12, -12], hold: () => book(sh, 0, -44, flip) });
+    const flip = span(t, 3, 3.6), paw = keys(t, [[2.55, [56, -50]], [2.8, [60, -48]], [3, [54, -62]], [3.32, [6, -78]], [3.45, [2, -74]], [3.95, [58, -53]], [4.15, [56, -50]]]), x = Math.sin(t * 1.9) * .5, wow = t > 5 && t < 6.4;
+    settle(sh, c, fit, t, { face: 'Bored', blink: !wow, look: [x, .95], pitch: -.42, turn: x * .12, S: [[-72, -74], [72, -74]], L: [-54, -50], R: paw, elbow: [[-1, .6, 13], [.8, 1, 15]], hold: () => book(sh, 0, -44, flip) });
   }],
   'Look out': [6, (sh, c, fit, t) => { shadow(sh, 0, 86); back(sh, c, fit, t, { ear: Math.max(0, Math.sin(t * 9)) * (t % 3 > 2.4 ? 1 : 0) }); }],
   'Water the plant': [5, (sh, c, fit, t) => {
-    const k = ease(span(t, .5, 1.1)) * (1 - ease(span(t, 3.7, 4.3))), wet = span(t, 1.2, 2) * (1 - span(t, 3.6, 4.6)), q = [116, lerp(-66, -124, k)]; shadow(sh, -44, 86); shadow(sh, 168, 34); pot(sh, 168, 0, t, wet);
-    group(sh, 'translate(-44 0)', () => M.kit.side(sh, c, fit, t, { blink: false, look: [1, .2], lean: .03 * k, R: q, L: [lerp(-68, 96, k), lerp(-33, -100, k)], hold: () => can(sh, q[0] + 16, q[1] - 2, 24 * k) }));
-    if (k > .9) each(7, i => { const g = (t * 1.8 + i / 7) % 1; sh.oval(144 + (i % 3) * 9 + g * 10, -122 + g * 58, 2.8, 4.4, '#7db8e6', { w: .5 }); });
+    const at = t => act(t, .5, 1.05, 3.75, 4.3), k = at(t), tip = 24 * keys(t, [[.7, 0], [1.25, 1.12], [1.45, 1], [3.6, 1], [3.95, 0]]) - (k - at(t - .08)) * 26, wet = span(t, 1.3, 2) * (1 - span(t, 3.6, 4.6)), sway = Math.sin(t * 2.6) * 2 * k; shadow(sh, -44, 86); shadow(sh, 168, 34); pot(sh, 168, 0, t, wet);
+    const q = arcTo(M.kit.EDGE, [114, -44], [118, -124], k); q[1] += sway; group(sh, 'translate(-44 0)', () => M.kit.side(sh, c, fit, t, { blink: false, look: [1, .2], lean: .05 * k, sx: 1, pin: 1, R: q, L: [-68 - 6 * k, -33 - 3 * k], wrist: [0, -.2 * k], carry: R => can(sh, R[0] + 16, R[1] - 2, tip) }));
+    if (t > 1.2 && t < 3.72) each(7, i => { const g = (t * 1.8 + i / 7) % 1; sh.oval(146 + (i % 3) * 9 + g * 10, -122 + sway + g * 58, 2.8, 4.4, '#7db8e6', { w: .5 }); });
   }],
   // Uses the coffee table that stands in the living room; the cat stands to the left of it.
   'Push a cup': [7.5, (sh, c, fit, t) => {
-    const X = TABLE[0] + 34, Y = TABLE[2] + 1, n = [.9, 1.9, 2.9].map(a => ease(span(t, a, a + .3))), slide = (n[0] + n[1] + n[2]) * 7, f = span(t, 3.3, 3.75), down = f * f, broke = t > 3.75, reach = t > .5 && t < 3.6 ? 1 : 0, hit = [.9, 1.9, 2.9].some(a => t > a - .1 && t < a + .3), k = ease(span(t, .4, .7)) * (1 - ease(span(t, 3.7, 4.1)));
-    const cx = X + slide * .5, cy = Y - 1 + slide * .5 + down * 58; shadow(sh, -8, 86); const sly = t > 4.5;   // it stares at what it did, then turns round, pleased with itself
-    if (sly) group(sh, 'translate(-8 0)', () => drawn(sh, c, fit, t, { face: 'Smug', blink: false, turn: lerp(.45, -.25, ease(span(t, 4.5, 4.9))), look: [t < 5.9 ? -.6 : .8, 0], L: [-64, -36], R: [68, -36], S: [[-66, -74], [74, -78]], bend: [7, -7] }));
-    else group(sh, 'translate(-8 0)', () => M.kit.side(sh, c, fit, t, { blink: false, look: [1, t > 3.4 ? .9 : hit ? .6 : .3], R: [lerp(80, cx - 20 + (hit ? 6 : 0), k * reach + (t >= 3.6 ? k : 0) * (1 - reach)), lerp(-36, Y - 20 + slide * .3, k)] }));
+    const X = TABLE[0] + 34, Y = TABLE[2] + 1, n = [.9, 1.9, 2.9].map(a => ease(span(t, a, a + .3))), slide = (n[0] + n[1] + n[2]) * 7, f = span(t, 3.3, 3.75), down = f * f, broke = t > 3.75, hit = [.9, 1.9, 2.9].some(a => t > a - .1 && t < a + .3), at = t => keys(t, [[.1, 0], [.28, -.1], [.66, 1.03], [.78, 1], [3.75, 1], [4.15, 0]]), k = at(t);
+    const gap = keys(t, [[.6, 14], [.76, 19], [.9, 2], [1.2, 0], [1.5, 15], [1.74, 20], [1.9, 2], [2.2, 0], [2.5, 15], [2.72, 24], [2.9, 2], [3.2, -8], [3.5, -2]]), cx = X + slide * .5, cy = Y - 1 + slide * .5 + down * 58; shadow(sh, -8, 86); const sly = t > 4.5;   // it stares at what it did, then turns round, pleased with itself
+    const turn = lerp(.9, -.25, ease(span(t, 4.5, 5)));   // its arm comes back to the front as it turns to face us
+    if (sly) group(sh, 'translate(-8 0)', () => drawn(sh, c, fit, t, { face: 'Smug', blink: false, turn, far: turn > .3 ? 1 : 0, look: [t < 5.9 ? -.6 : .8, 0], L: [-66, -34], R: [lerp(72, 98, clamp(turn)), -34], S: [[-60, -66], [lerp(68, 82, clamp(turn)), -80]], bend: [7, -7] }));
+    else group(sh, 'translate(-8 0)', () => M.kit.side(sh, c, fit, t, { blink: false, look: [1, t > 3.4 ? .9 : hit ? .6 : .3], lean: .05 * k - gap * .0015 * k, sx: 1, pin: 1, R: arcTo(M.kit.EDGE, [100, -33], [Math.min(cx, X + 11) - 14 - gap, Y - 18 + slide * .3 - Math.max(0, gap) * .55], k), wrist: [0, (gap - 6) * -.02 * k], L: [-68 - 5 * k, -33 - 2 * k] }));
     if (!broke) put(sh, cx, cy, 1.15, () => mug(sh, 0, 0, '#ffffff', 1), f * 70);
     else { [[-18, 0, .3], [2, 4, -.4], [20, -1, .9]].forEach(([p, q, a]) => sh.shape(rotAt([[-9, 5, 1], [-4, -8, 1], [8, -5, 1], [9, 6, 1]], cx + p, 28 + q, a), '#ffffff', { w: .9 })); const p = span(t, 3.75, 4.3); if (p < 1) [-1, 1].forEach(d => puff(sh, cx + d * (14 + p * 26), 24 - p * 8, 11 * (1 - p * .5))); }
   }],
   'Pour a coffee': [6, (sh, c, fit, t) => {
-    const pour = t > .9 && t < 3.6, k = ease(span(t, .5, .9)) * (1 - ease(span(t, 3.6, 4))), art = ease(span(t, 2.6, 3.8)), up = ease(span(t, 4, 4.5)) * (1 - ease(span(t, 5.6, 6))), w = Math.sin(t * 9) * (pour ? 2.5 : 0), cy = -46 - up * 26; shadow(sh, 0, 86);
-    drawn(sh, c, fit, t, { face: 'Bored', blink: false, look: [.1, .95], pitch: t > 4 ? .1 : -.35, L: [-46, cy + 2], R: [58 + w, lerp(-48, -86, k)], S: [[-72, -76], [72, -78]], bend: [10, -12], hold: () => {
+    const pour = t > .9 && t < 3.6, k = act(t, .42, .84, 3.6, 4.05), art = ease(span(t, 2.6, 3.8)), up = ease(span(t, 4, 4.5)) * (1 - ease(span(t, 5.6, 6))), w = Math.sin(t * 9) * (pour ? 2.5 : 0), cy = -46 - up * 26; shadow(sh, 0, 86);
+    drawn(sh, c, fit, t, { face: 'Bored', blink: false, look: [.1, .95], pitch: t > 4 ? .1 : -.35, L: [-46, cy + 2], R: [58 + w, lerp(-48, -86, k)], S: [[-72, -76], [80, -80]], elbow: [[-1, .5, 12], [1, .5, 15]], hold: () => {
       if (pour) sh.line([[24 + w, -96], [10 + w, -84], [2, cy - 16]], { w: 2.4, col: '#ffffff', pen: { taper: 0 } });
       sh.shape([[-34, cy - 26, 1], [30, cy - 26, 1], [20, cy + 8], [-24, cy + 8]], YEL); sh.oval(-2, cy - 26, 32, 10, '#8a5734'); if (art > 0) sh.fill(heart(-2, cy - 26, 13 * art).map(p => [p[0], cy - 26 + (p[1] - cy + 26) * .5, p[2]]), '#fff6e6');
     }, over: R => { put(sh, R[0] - 14, R[1] + 8, 1, () => { sh.shape([[-18, -26, 1], [14, -26, 1], [18, 10, 1], [-14, 10, 1]], GREY); sh.shape([[-18, -26, 1], [-28, -30, 1], [-16, -14, 1]], GREY, { w: .9 }); }, -38 * k); if (t > 4.2) steam(sh, -2, cy - 38, t); } });

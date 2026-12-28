@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const Ink = root.Ink || require('./ink.js').Ink, M = root.Marker || require('./marker.js').Marker;
-const { TAU, lerp, ease, span, f1 } = Ink.kit, { drawCat, sit, seat, shadow, star, heart } = M.kit;
+const { TAU, lerp, clamp, ease, span, rotAt, f1 } = Ink.kit, { keys, swing, arcTo, act, drawCat, sit, seat, shadow, star, heart } = M.kit;
 const RED = '#e2543a', ROSE = '#ef5160', PINK = '#f7a6c2', BLUE = '#5a8dee', SKY = '#bfe6f7', YEL = '#ffd84a', CREAM = '#fff6e6', WOOD = '#c98b52', DWOOD = '#a9693c', GREEN = '#4f9d62', MINT = '#8fd6bd', LILAC = '#b9a5ec', PURPLE = '#6f5cc0', GREY = '#c9d2d8', DARK = '#4b4a57', ORANGE = '#ff9a3c';
 const box = (x0, y0, x1, y1) => [[x0, y0, 1], [x1, y0, 1], [x1, y1, 1], [x0, y1, 1]];
 const rr = (x0, y0, x1, y1, r) => [[x0 + r, y0], [x1 - r, y0], [x1 - r * .25, y0 + r * .25], [x1, y0 + r], [x1, y1 - r], [x1 - r * .25, y1 - r * .25], [x1 - r, y1], [x0 + r, y1], [x0 + r * .25, y1 - r * .25], [x0, y1 - r], [x0, y0 + r], [x0 + r * .25, y0 + r * .25]];
@@ -102,73 +102,78 @@ function consoleBack(sh) {
 const PLAY = {
   // The screen is on the cat's side, so what shows is the back.
   'Game console': [4, (sh, c, fit, t) => {
-    const a = Math.sin(t * 3.1), win = t > 3.2, x = a * 6, y = win ? -84 : -54 + Math.sin(t * 9) * 1.5;
-    rest(sh, c, fit, t, { face: win ? 'Bored' : 'Fierce', blink: false, look: [a * .5, .9], turn: a * .16, pitch: win ? .3 : -.5, L: [-58 + x, y - 2 + a * 4 + Math.max(0, Math.sin(t * 17)) * 3], R: [60 + x, y - 2 - a * 4 + Math.max(0, Math.sin(t * 13)) * 3], S: [[-72, -80], [72, -80]], bend: [11, -11], hold: () => put(sh, x, y + 28, .84, () => consoleBack(sh), a * 9) });
+    const a = Math.sin(t * 3.1), win = t > 3.2, x = a * 6, up = keys(t, [[3.02, 0], [3.14, -.12], [3.36, 1.1], [3.5, 1], [3.72, 1], [4, 0]]), y = -54 - 30 * up + Math.sin(t * 9) * 1.5 * (1 - clamp(up));
+    rest(sh, c, fit, t, { face: win ? 'Bored' : 'Fierce', blink: false, look: [a * .5, .9], turn: a * .16, pitch: win ? .3 : -.5, L: [-58 + x, y - 2 + a * 4 + Math.max(0, Math.sin(t * 17)) * 3], R: [60 + x, y - 2 - a * 4 + Math.max(0, Math.sin(t * 13)) * 3], S: [[-78, -80], [78, -80]], elbow: [[-1, .7, 15], [1, .7, 15]], hold: () => put(sh, x, y + 28, .84, () => consoleBack(sh), a * 9) });
   }],
   Laptop: [5, (sh, c, fit, t) => {
-    const type = t < 2.6 || t > 4.1, k = type ? 1 : 0, x = Math.sin(t * 2.3) * .4;
-    rest(sh, c, fit, t, { face: 'Bored', blink: false, look: [type ? x : t < 3.3 ? -.7 : .5, .9], pitch: -.4, L: [-36, -50 - Math.max(0, Math.sin(t * 19)) * 9 * k], R: type ? [40, -50 - Math.max(0, Math.sin(t * 16 + 2)) * 9] : [62, -112], S: [[-72, -76], [72, -78]], bend: [14, type ? -14 : -12], over: () => (root.House || require('./house.js').House).laptopBack(sh) });
+    const type = t < 2.6 || t > 4.1, up = act(t, 2.62, 3, 3.72, 4.12), k = 1 - clamp(up * 1.6), tap = type ? 0 : Math.sin(t * 9) * 4 * clamp(up), x = Math.sin(t * 2.3) * .4;
+    rest(sh, c, fit, t, { face: 'Bored', blink: false, look: [type ? x : t < 3.3 ? -.7 : .5, .9], pitch: -.4, L: [-36, -50 - Math.max(0, Math.sin(t * 19)) * 9 * k], R: arcTo([80, -72], [40, -50 - Math.max(0, Math.sin(t * 16 + 2)) * 9 * k], [70 + tap, -106], up), S: [[-74, -76], [80, -72]], elbow: [[-1, .8, 14], [1, lerp(.9, .2, clamp(up)), 15]], over: () => (root.House || require('./house.js').House).laptopBack(sh) });
   }],
   Journal: [6, (sh, c, fit, t) => {
-    const write = t < 3.4 || t > 4.7, u = t < 3.4 ? t / 3.4 : 1, row = Math.min(2, Math.floor(u * 3)), q = u * 3 - row, px = write && t < 3.4 ? lerp(10, 42, q) : 44, py = -47 + row * 8 + Math.sin(t * 21) * (write ? 1.6 : 0), tip = write ? [px, py] : [74, -112];
-    rest(sh, c, fit, t, { face: 'Bored', blink: false, look: [.3, .9], pitch: write ? -.45 : .15, L: [-56, -38], R: [tip[0] + 15, tip[1] - 15], S: [[-72, -74], [72, -76]], bend: [10, -12], hold: () => {
+    const ROW = r => [[r * 1.12 + .02, [10, -47 + r * 8]], [r * 1.12 + .9, [42, -47 + r * 8]]];
+    const UP = [[3.3, [116, 33.5]], [3.4, [112, 33]], [3.85, [264, 40]], [4.02, [257, 38]], [4.72, [257, 38]], [4.86, [262, 37]], [5.36, [158, 50]], [5.52, [163, 49]]];   // to its chin and back, swinging from the shoulder
+    const place = t => { if (t <= 3.3 || t >= 5.52) return t > 4 ? [10, -47] : keys(t, [...ROW(0), ...ROW(1), ...ROW(2)]); const h = swing([72, -76], keys(t, UP)); return [h[0] - 15, h[1] + 15]; };
+    const think = keys(t, [[0, 0], [3.3, 0], [3.8, 1], [4.8, 1], [5.35, 0], [6, 0]]), row = Math.min(2, Math.floor(t / 1.12)), q = span(t, row * 1.12 + .02, row * 1.12 + .9), inks = t < 3.14 && q > 0 && q < 1, tap = Math.max(0, Math.sin((t - 4.02) * 11)) * (t > 4.02 && t < 4.72 ? 1 : 0), p = place(t), u = place(t - .07);
+    const tip = [p[0] + (inks ? Math.sin(t * 27) * .8 : 0) - tap * 4, p[1] + (inks ? Math.sin(t * 34) * 1.8 : 0)], turnP = .45 * think + tap * .25, hand = [tip[0] + 15, tip[1] - 15], pen = P => rotAt(P.map(([x, y, c]) => [x - hand[0] + tip[0], y - hand[1] + tip[1], c]), hand[0], hand[1], turnP);
+    rest(sh, c, fit, t, { face: 'Bored', blink: false, look: [lerp(clamp((tip[0] - 26) / 60, -.4, .4), -.55, think), lerp(.95, -.55, think)], pitch: lerp(-.45, .2, think), turn: lerp((tip[0] - 26) / 220, .12, think), sy: 1 + .012 * Math.sin(t * 2.6), lean: lerp(.012, -.02, think), L: [-56, -38], R: hand, S: [[-72, -74], [72, -76]], elbow: [null, [lerp(.6, 1, think), lerp(1, .3, think)]], wrist: [0, clamp((p[1] - u[1]) * -.03, -.5, .5) - tap * .3], hold: () => {
       sh.shape([[-50, -56, 1], [54, -56, 1], [66, -20, 1], [-62, -20, 1]], '#c33d4c'); sh.shape([[-46, -56, 1], [2, -53, 1], [2, -23, 1], [-57, -25, 1]], '#fffdf6', { w: .8 }); sh.shape([[50, -56, 1], [2, -53, 1], [2, -23, 1], [61, -25, 1]], '#fffdf6', { w: .8 });
-      [-47, -39, -31].forEach((y, r) => { sh.line([[-40 - r * 3, y], [-24, y + 1], [-9, y]], { w: .6, col: BLUE }); const e = t > 3.4 ? 1 : r < row ? 1 : r === row ? q : 0; if (e > .05) sh.line([[10, y], [10 + 16 * e, y - 1.5], [10 + 32 * e, y]], { w: .7, col: PURPLE }); }); if (t > 3.4) sh.fill(heart(-26, -42, 7), ROSE); }, over: () => { sh.shape([[tip[0], tip[1], 1], [tip[0] + 5, tip[1] - 9, 1], [tip[0] + 26, tip[1] - 30, 1], [tip[0] + 31, tip[1] - 25, 1], [tip[0] + 9, tip[1] - 5, 1]], YEL, { w: .8 }); sh.dot(tip[0] + 1, tip[1] - 1, 2); } });
+      [-47, -39, -31].forEach((y, r) => { sh.line([[-40 - r * 3, y], [-24, y + 1], [-9, y]], { w: .6, col: BLUE }); const e = t > 3.14 ? 1 : r < row ? 1 : r === row ? q : 0; if (e > .05) sh.line([[10, y], [10 + 16 * e, y - 1.5], [10 + 32 * e, y]], { w: .7, col: PURPLE }); }); { const g = ease(span(t, 4.3, 4.6)); if (g > 0) sh.fill(heart(-26, -42, 7 * g), ROSE); } }, over: () => { sh.shape(pen([[0, 0, 1], [5, -9, 1], [26, -30, 1], [31, -25, 1], [9, -5, 1]]), YEL, { w: .8 }); const n = pen([[1, -1]])[0]; sh.dot(n[0], n[1], 2); } });
   }],
   Headphones: [3.2, (sh, c, fit, t) => {
     const b = Math.abs(Math.sin(t / .4 * Math.PI / 2 * .5)), s = Math.sin(t / 1.6 * TAU); shadow(sh, 0, 86); notes(sh, t, 118, -150); notes(sh, t + .7, -122, -140, -1);
-    cat(sh, c, fit, t, { face: 'Bored', noHat: 1, blink: false, turn: s * .3, look: [s * .9, .5], sy: 1 - .035 * b, lean: s * .05, L: [-86 - s * 8, -70 - b * 12], R: [86 - s * 8, -70 - (1 - b) * 12], S: [[-70, -70], [70, -70]], bend: [9, -9], over: (R, L, W) => {
+    cat(sh, c, fit, t, { face: 'Bored', noHat: 1, blink: false, turn: s * .3, look: [s * .9, .5], sy: 1 - .035 * b, lean: s * .05, L: [-107 - s * 2, -114 - b * 6], R: [107 - s * 2, -114 - (1 - b) * 6], S: [[-78, -78], [78, -78]], elbow: [[-1, .8, 16], [1, .8, 16]], over: (R, L, W) => {
       tube(sh, [[-100, -150], [-98, -196], [-56, -222], [0, -230], [56, -222], [98, -196], [100, -150]].map(W), 6, ROSE); [-1, 1].forEach(d => { const p = W([d * 102, -140]); sh.oval(p[0] - d * 6, p[1], 11, 30, DARK); sh.oval(p[0] + d * 5, p[1], 16, 34, ROSE); sh.oval(p[0] + d * 9, p[1], 6, 15, PINK, { w: .6 }); });
     } });
   }],
   'Board game': [4, (sh, c, fit, t) => {
-    const h = ease(span(t, .7, 2.1)), done = t > 2.3, back = 1 - ease(span(t, 2.2, 2.6)), px = 8 + lerp(-10, 50, h) * .98; shadow(sh, 0, 100);
-    cat(sh, c, fit, t, { face: 'Bored', blink: false, look: [lerp(-.3, .6, h), .9], pitch: done ? 0 : -.5, turn: done ? .1 : lerp(-.1, .25, h), legs: [], R: [lerp(70, px, back), lerp(-46, -58 - Math.sin(h * Math.PI * 3) ** 2 * 16, back)], L: [-74, -40], bend: [7, -9] });
+    const h = ease(span(t, .7, 2.1)), done = t > 2.3, back = keys(t, [[0, 0], [.12, -.06], [.55, 1], [2.25, 1], [2.75, -.05], [2.95, 0]]), S1 = [lerp(76, lerp(54, 82, h), clamp(back)), -80], px = 8 + lerp(-10, 50, h) * .98; shadow(sh, 0, 100);
+    cat(sh, c, fit, t, { face: 'Bored', blink: false, look: [lerp(-.3, .6, h), .9], pitch: done ? 0 : -.5, turn: done ? .1 : lerp(-.1, .25, h), legs: [], S: [[-62, -66], S1], R: arcTo(S1, [84, -36], [px, -60 - Math.sin(h * Math.PI * 3) ** 2 * 16], back), L: [-74, -36], elbow: [[-1, .3, 9], [1, .7, 14]] });
     put(sh, 6, 14, 1.12, () => DRAW['Board game'](sh, { hop: h }));
   }],
   'Mahjong tiles': [3.6, (sh, c, fit, t) => {
-    const up = ease(span(t, .5, 1)), over = ease(span(t, 1.2, 1.9)), down = ease(span(t, 2, 2.3)), win = t > 2.35, x = lerp(50, -2, over), y = lerp(0, -72, up) * (1 - down) - down * 46; shadow(sh, 0, 100);
-    cat(sh, c, fit, t, { face: 'Bored', blink: false, look: [lerp(.5, 0, over), .8], pitch: win ? 0 : -.4, turn: lerp(.25, 0, over), legs: [], R: t > .4 && !win ? [x + 14, y - 26] : [76, -44], L: [-76, -42], bend: [7, -9], S: [[-62, -66], [66, -70]] });
+    const up = ease(span(t, .5, 1)), over = ease(span(t, 1.2, 1.9)), down = ease(span(t, 2, 2.3)), win = t > 2.35, x = lerp(50, -2, over), y = lerp(0, -72, up) * (1 - down) - down * 46, on = keys(t, [[.02, 0], [.14, -.06], [.42, 1], [2.36, 1], [2.86, -.05], [3.05, 0]]), S1 = [lerp(78, 62, over * clamp(on)), -76]; shadow(sh, 0, 100);
+    cat(sh, c, fit, t, { face: 'Bored', blink: false, look: [lerp(.5, 0, over), .8], pitch: win ? 0 : -.4, turn: lerp(.25, 0, over), legs: [], R: arcTo(S1, [86, -36], [x + 14, y - 26], on), L: [-76, -38], elbow: [[-1, .3, 9], [1, .8, 14]], S: [[-62, -66], S1] });
     [[-92, 2], [-46, 1], [0, 3]].forEach(([q, f]) => tile(sh, q, 12, f, 0, 1.08)); if (win && t < 2.9) [[-34, -78], [44, -80], [4, -104]].forEach(([a, b]) => sh.line([[a, b], [a * 1.3, b - 14]], { col: '#ffc93c', w: 1.8 })); tile(sh, x, y + 12, 0, (1 - down) * up * 9, 1.08); tile(sh, 94, 12, 1, 0, 1.08);
   }],
   'Film camera': [3, (sh, c, fit, t) => {
-    const k = ease(span(t, .2, .6)) * (1 - ease(span(t, 2.2, 2.6))), y = lerp(-62, -128, k), fl = t > 1.35 && t < 1.75 ? 1 - span(t, 1.35, 1.75) : 0; shadow(sh, 0, 86);
-    cat(sh, c, fit, t, { face: 'Bored', blink: false, lean: .02, turn: 0, L: [-56, y + 6], R: [60, y + 6], S: [[-74, -78], [74, -78]], bend: [lerp(8, 14, k), lerp(-8, -14, k)], over: () => put(sh, 2, y + 30, .86, () => DRAW['Film camera'](sh)) });
+    const k = act(t, .2, .62, 2.15, 2.65), y = lerp(-62, -128, k), snap = Math.max(0, 1 - Math.abs(t - 1.35) / .1), fl = t > 1.35 && t < 1.75 ? 1 - span(t, 1.35, 1.75) : 0; shadow(sh, 0, 86);
+    cat(sh, c, fit, t, { face: 'Bored', blink: false, lean: .02, turn: 0, L: [-56, y + 6], R: [60, y + 6 + snap * 3], S: [[-82, -80], [82, -80]], elbow: [[-1, .9, 16], [1, .9, 16]], over: () => put(sh, 2, y + 30, .86, () => DRAW['Film camera'](sh)) });
     if (fl) { sh.fill(star(22, y - 44, 34 + 46 * fl), '#fff3b0'); sh.fill(star(22, y - 44, 18 + 30 * fl), '#fff'); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .3, r = 84 + 26 * (1 - fl); sh.line([[22 + Math.cos(a) * r, y - 44 + Math.sin(a) * r], [22 + Math.cos(a) * (r + 22), y - 44 + Math.sin(a) * (r + 22)]], { col: '#ffc93c', w: 1.8 }); } }
   }],
   Skateboard: [2.8, (sh, c, fit, t) => {
-    const j = span(t, 1.3, 2.1), h = Math.sin(j * Math.PI) * 62, air = j > 0 && j < 1, b = air ? 0 : Math.abs(Math.sin(t * 14)) * 1.6, tilt = air ? -16 * Math.sin(j * Math.PI * 1.5) : 0; shadow(sh, 0, 88 - h * .3);
+    const j = span(t, 1.3, 2.1), h = Math.sin(j * Math.PI) * 62, air = j > 0 && j < 1, b = air ? 0 : Math.abs(Math.sin(t * 14)) * 1.6, tilt = air ? -16 * Math.sin(j * Math.PI * 1.5) : 0, k = keys(t, [[.95, 0], [1.24, -.3], [1.5, 1.05], [1.65, 1], [1.9, 1], [2.2, -.15], [2.45, 0]]), w = Math.sin(t * 4.5) * 7, SL = [-74, -80], SR = [74, -80]; shadow(sh, 0, 88 - h * .3);
     [-36, -84, -132].forEach((y, i) => { const q = ((t * 2.4 + i * .37) % 1) * 60; sh.line([[-128 - q, y], [-160 - q - i * 8, y]], { w: 1 }); });
     sh.add(`<g transform="translate(0 ${f1(-h - b)}) rotate(${f1(tilt * .4)})">`); put(sh, 0, 4, 1.12, () => DRAW.Skateboard(sh, { spin: t * 16 }), tilt * .6); sh.add(`<g transform="translate(0 -22)">`);
-    cat(sh, c, fit, t, { face: 'Bored', blink: false, turn: .45, lean: air ? -.04 : .06 + .03 * Math.sin(t * 4.5), sy: air ? 1.04 : 1 - .06 * (j >= 1 ? 1 - span(t, 2.1, 2.4) : span(t, 1, 1.3) * 1.2), legs: [[-44, 0], [42, 0]], L: air ? [-122, -132] : [-108, -74 + Math.sin(t * 4.5) * 7], R: air ? [122, -136] : [110, -78 - Math.sin(t * 4.5) * 7], S: [[-72, -76], [72, -76]], bend: air ? [12, -12] : [7, -7], sway: -1 }); sh.add('</g></g>');
+    cat(sh, c, fit, t, { face: 'Bored', blink: false, turn: .45, lean: air ? -.04 : .06 + .03 * Math.sin(t * 4.5), sy: air ? 1.04 : 1 - .06 * (j >= 1 ? 1 - span(t, 2.1, 2.4) : span(t, 1, 1.3) * 1.2), legs: [[-44, 0], [42, 0]], L: arcTo(SL, [-120, -70 + w], [-114, -124], k), R: arcTo(SR, [122, -74 - w], [114, -128], k), S: [SL, SR], elbow: [[-.2, 1, 10], [.2, 1, 10]], sway: -1 }); sh.add('</g></g>');
   }],
   Guitar: [2.4, (sh, c, fit, t) => {
     const s = Math.sin(t / .4 * TAU / 2), b = Math.abs(Math.sin(t / .8 * TAU / 2)); shadow(sh, 0, 86); notes(sh, t, 112, -140);
-    cat(sh, c, fit, t, { face: 'Bored', blink: false, look: [s * .15 + .5, .95], pitch: -.3, lean: .04 * Math.sin(t / 1.2 * TAU), sy: 1 - .03 * b, turn: .1, L: [-88, -88 + b * 4], R: [44 + s * 3, -48 + s * 13], S: [[-66, -72], [70, -72]], bend: [-6, -13], hold: () => put(sh, 58, -30, 1.02, () => DRAW.Guitar(sh), -66) });
+    cat(sh, c, fit, t, { face: 'Bored', blink: false, look: [s * .15 + .5, .95], pitch: -.3, lean: .04 * Math.sin(t / 1.2 * TAU), sy: 1 - .03 * b, turn: .1, L: [-88, -88 + b * 4], R: [46 + s * 4, -48 + s * 14], S: [[-66, -72], [80, -78]], bend: [-6, -12], wrist: [0, -Math.cos(t / .4 * TAU / 2) * .3], hold: () => put(sh, 58, -30, 1.02, () => DRAW.Guitar(sh), -66) });
   }],
   Robot: [4, (sh, c, fit, t) => {
     const w = Math.sin(t / 4 * TAU), x = 132 + w * 24, hop = Math.max(0, Math.sin(t / 2 * TAU)) ** 6 * 10; aside(sh, -38, .86, () => { shadow(sh, -58, 84); shadow(sh, x, 40);
-      sh.add(`<g transform="translate(-58 ${f1(-hop)})">`); beside(sh, c, fit, t, { look: [1, .7], R: [116, -50 - Math.abs(Math.sin(t * 5)) * 8] }); sh.add('</g>'); put(sh, x, 0, .92, () => DRAW.Robot(sh, { t: t + .1 }), Math.sin(t * 8) * 3); });
+      sh.add(`<g transform="translate(-58 ${f1(-hop)})">`); beside(sh, c, fit, t, { look: [1, .7], R: [118, -50 - Math.abs(Math.sin(t * 5)) * 11], wrist: [0, .25 - Math.abs(Math.sin(t * 5)) * .5] }); sh.add('</g>'); put(sh, x, 0, .92, () => DRAW.Robot(sh, { t: t + .1 }), Math.sin(t * 8) * 3); });
   }],
   'Yo-yo': [1.6, (sh, c, fit, t) => {
     const k = Math.abs(Math.sin(t / 1.6 * TAU)), y = lerp(-92, -24, k), X = 126; aside(sh, -24, .92, () => { shadow(sh, -48, 84);
-      sh.add('<g transform="translate(-48 0)">'); beside(sh, c, fit, t, { look: [1, lerp(-.1, .9, k)], R: [146, -98 - (1 - k) * 9] }); sh.add('</g>');
+      sh.add('<g transform="translate(-48 0)">'); beside(sh, c, fit, t, { look: [1, lerp(-.1, .9, k)], R: [146, -98 - (1 - k) * 9], wrist: [0, .3 * k] }); sh.add('</g>');
       sh.line([[102, -98 - (1 - k) * 9], [X, -92 - (1 - k) * 9], [X, y]], { w: .7 }); put(sh, X, y, .5, () => { sh.add(`<g transform="rotate(${f1(t * 620)})">`); sh.oval(0, 0, 42, 43, ROSE); sh.oval(0, 0, 28, 29, YEL, { w: .8 }); sh.fill(star(0, 1, 19), CREAM); sh.add('</g>'); }); });
   }],
   'Record player': [3.2, (sh, c, fit, t) => {
     const s = Math.sin(t / 1.6 * TAU), b = Math.abs(Math.sin(t / .8 * TAU / 2)); aside(sh, -16, .84, () => { shadow(sh, -44, 84); notes(sh, t, 176, -104);
-      sh.add(`<g transform="translate(${f1(-44 + s * 7)} ${f1(-b * 9)})">`); cat(sh, c, fit, t, { face: 'Bored', blink: false, look: [.95, .7], turn: .5 + s * .1, lean: s * .08, sy: 1 - .03 * (1 - b), L: [-100, -86 - s * 26], R: [100, -86 + s * 26], S: [[-70, -74], [70, -74]], bend: [8, -8], sway: s }); sh.add('</g>'); put(sh, 158, 0, .96, () => DRAW['Record player'](sh, { t: t + .1 })); });
+      sh.add(`<g transform="translate(${f1(-44 + s * 7)} ${f1(-b * 9)})">`); cat(sh, c, fit, t, { face: 'Bored', blink: false, look: [.95, .7], turn: .5 + s * .1, lean: s * .08, sy: 1 - .03 * (1 - b), L: [-116, -88 - s * 26], R: [108, -90 + s * 24], S: [[-74, -80], [74, -80]], elbow: [[-.3, 1, 13], [.3, 1, 13]], wrist: [Math.cos(t / 1.6 * TAU) * .35, Math.cos(t / 1.6 * TAU) * .35], sway: s }); sh.add('</g>'); put(sh, 158, 0, .96, () => DRAW['Record player'](sh, { t: t + .1 })); });
   }],
   'Building blocks': [5, (sh, c, fit, t) => {
-    const n = [span(t, .2, .8), span(t, 1, 1.6), span(t, 1.8, 2.4)].map(ease), hit = ease(span(t, 3.3, 3.55)), fall = span(t, 3.45, 4.1), eyes = t > 2.6; aside(sh, -28, .86, () => { shadow(sh, -26, 84);
-      const i = n[0] < 1 ? 0 : n[1] < 1 ? 1 : 2, going = t < 2.4 && n[i] > 0 && n[i] < 1, from = [72, -70], spot = q => [138, -q * 43], P = q => { const k = n[q], e = spot(q); return [lerp(from[0], e[0], k), lerp(from[1], e[1], k) - Math.sin(k * Math.PI) * 40]; };
-      const paw = hit > 0 && t < 4.4 ? [lerp(84, 146, hit), -92] : going ? [P(i)[0] - 18, P(i)[1] - 20] : eyes ? [lerp(74, 92, span(t, 2.6, 3.2)), lerp(-40, -84, span(t, 2.6, 3.2))] : [74, -40];
-      const blocks = () => [0, 1, 2].forEach(q => { if (n[q] <= 0) return; const p = P(q); if (fall > 0) { const f = fall * fall, v = 26 + q * 26; block(sh, p[0] + v * fall, q ? Math.min(0, p[1] - Math.sin(fall * Math.PI) * 16 + f * 43 * q) : 0, [ROSE, BLUE, YEL][q], ['heart', 'fish', 'star'][q], q * 90 * Math.min(1, fall * 1.3)); } else block(sh, p[0], p[1], [ROSE, BLUE, YEL][q], ['heart', 'fish', 'star'][q], going && q === i ? 8 : [0, -2, 3][q]); });
-      sh.add('<g transform="translate(-26 0)">'); beside(sh, c, fit, t, { look: [1, eyes ? .2 : .6], R: [paw[0] + 26, paw[1]], hold: () => { sh.add('<g transform="translate(26 0)">'); blocks(); sh.add('</g>'); } }); sh.add('</g>'); });
+    const n = [span(t, .2, .8), span(t, 1, 1.6), span(t, 1.8, 2.4)].map(ease), hit = ease(span(t, 3.3, 3.55)), fall = span(t, 3.45, 4.1), eyes = t > 2.6; aside(sh, -28, .86, () => { shadow(sh, -16, 84);
+      const i = n[0] < 1 ? 0 : n[1] < 1 ? 1 : 2, going = t < 2.4 && n[i] > 0 && n[i] < 1, from = [62, -8], spot = q => [138, -q * 43], P = q => { const k = n[q], e = spot(q); return [lerp(from[0], e[0], k), lerp(from[1], e[1], k) - Math.sin(k * Math.PI) * 40]; };
+      const top = q => { const p = P(q); return [p[0] - 14, p[1] - 38]; }, home = [60, -44], ready = [92, -62], mix = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)], back = q => ease(span(t, q * .8 + .82, q * .8 + 1));
+      const at = t < .2 ? mix(home, top(0), ease(span(t, .02, .2))) : t < 2.42 ? (going || n[i] === 1 && t < i * .8 + .82 ? top(i) : mix(top(Math.max(0, i - 1)), top(i), back(Math.max(0, i - 1)))) : t < 2.9 ? mix(top(2), ready, ease(span(t, 2.46, 2.9))) : keys(t, [[2.95, ready], [3.25, [82, -98]], [3.52, [150, -90]], [3.7, [146, -76]], [3.9, [143, -74]], [4.4, [84, -34]], [4.6, home], [5, home]]);
+      const one = q => { const p = P(q); if (fall > 0) { const f = fall * fall, v = 26 + q * 26; block(sh, p[0] + v * fall, q ? Math.min(0, p[1] - Math.sin(fall * Math.PI) * 16 + f * 43 * q) : 0, [ROSE, BLUE, YEL][q], ['heart', 'fish', 'star'][q], q * 90 * Math.min(1, fall * 1.3)); } else block(sh, p[0], p[1], [ROSE, BLUE, YEL][q], ['heart', 'fish', 'star'][q], going && q === i ? 8 : [0, -2, 3][q]); }, blocks = () => [0, 1, 2].forEach(q => { if (n[q] > 0) one(q); });
+      sh.add('<g transform="translate(-16 0)">'); beside(sh, c, fit, t, { look: [1, eyes ? .2 : .6], lean: .04 * ease(span(t, 3.25, 3.5)) * (1 - ease(span(t, 3.9, 4.4))), sx: 1, pin: 1, R: [at[0] + 16, at[1]], wrist: [0, going ? .5 : hit * (1 - span(t, 3.6, 4)) * -.3], carry: () => { sh.add('<g transform="translate(16 0)">'); blocks(); sh.add('</g>'); } }); sh.add('</g>'); });
   }],
   'Claw machine': [5, (sh, c, fit, t) => {
     const mv = Math.sin(span(t, 0, 1.6) * TAU) * 20 * (1 - span(t, 1.4, 1.6)) + 6, d = ease(span(t, 1.7, 2.3)) * (1 - ease(span(t, 2.6, 3.3))), got = t > 2.45 && t < 4.6, st = t < 1.6 ? Math.cos(span(t, 0, 1.6) * TAU) : 0; aside(sh, -14, .8, () => { shadow(sh, -56, 84); shadow(sh, 136, 60);
-      put(sh, 136, 0, 1.42, () => DRAW['Claw machine'](sh, { x: mv, drop: d, grab: got, stick: st })); sh.add('<g transform="translate(-56 0)">'); beside(sh, c, fit, t, { look: [1, -.2 + d * .5], lean: .03, R: [150 + st * 8, -74] }); sh.add('</g>'); });
+      put(sh, 136, 0, 1.42, () => DRAW['Claw machine'](sh, { x: mv, drop: d, grab: got, stick: st })); sh.add('<g transform="translate(-56 0)">'); beside(sh, c, fit, t, { look: [1, -.2 + d * .5], lean: .03, R: [150 + st * 8, -74], wrist: [0, st * .15] }); sh.add('</g>'); });
   }],
 };
 root.Toys = { draw: (sh, n, o) => DRAW[n](sh, o), LAP, play(sh, n, c, fit, t, chair) { const [len, f] = PLAY[n]; CHAIR = !!chair; f(sh, c, fit === 'Auto' || !fit ? 'None' : fit, ((t % len) + len) % len); }, NAMES: Object.keys(DRAW), RARE, SIZE, TALL, SECONDS: Object.fromEntries(Object.entries(PLAY).map(([n, p]) => [n, p[0]])), put, rr };
