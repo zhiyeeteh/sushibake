@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pick a cat look</title>
+<style>
+:root{--ink:#2b1d30;--paper:#fff6e8;--bg:#f3d6be;--on:#ffd34f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px 16px 120px}
+canvas{image-rendering:pixelated;display:block}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 8px}p{margin:0 0 10px}
+button{font:inherit;color:inherit;background:var(--paper);border:3px solid var(--ink);cursor:pointer;padding:0;text-align:left}
+button[aria-pressed=true]{background:var(--on)}
+button:focus-visible{outline:3px solid #e8505b;outline-offset:2px}
+#coats{display:flex;flex-wrap:wrap;gap:6px}#coats button{padding:0 10px;min-height:44px}
+#looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
+#looks button{display:flex;flex-direction:column;justify-content:flex-start}
+#looks canvas{width:100%;border-bottom:3px solid var(--ink)}
+.txt{display:block;padding:8px 10px 10px}.txt b{font-size:17px}.txt span{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.grid button{text-align:center;padding:4px 4px 6px;font-size:13px}.grid canvas{margin:0 auto}
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:var(--paper);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+#bar div{max-width:948px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between}
+#picks{user-select:all;-webkit-user-select:all;max-height:5.6em;overflow:auto}
+#copy{background:var(--on);color:var(--ink);padding:0 14px;min-height:44px;flex:none}
+</style></head><body><main>
+<h1>Pick a cat look</h1>
+<p>Tap everything you like. Your picks are listed at the bottom.</p>
+<h2>Show the looks as</h2><div id="coats"></div>
+<h2>1. The look</h2><div id="looks"></div>
+<h2>2. Outfits</h2><div class="grid" id="outs"></div>
+<h2>3. Chore monsters</h2><div class="grid" id="mons"></div>
+</main>
+<div id="bar"><div><span id="picks" aria-live="polite"></span><button id="copy">Copy</button></div></div>
+<script>
+/*DATA*/
+const $=id=>document.getElementById(id),im={},on=new Set();let coat='Tuxedo';
+const LOOK={
+ classic:['A','Classic','The one you have already seen. Big head, small body.'],
+ mochi:['B','Mochi','One round blob with tiny paws. Simplest and softest.'],
+ tiny:['C','Tiny','Big chunky pixels, like an old handheld game.'],
+ noodle:['D','Noodle','Tall and silly, with eyes that never agree. Closest to Thank Goodness You’re Here.'],
+ house:['E','House cat','Real cat shape on four legs. Fights with the sword in its mouth.'],
+ chonk:['F','Chonk','Big and round, with the most detail and shading.']};
+const views=[];
+function toggle(b,k){on.has(k)?on.delete(k):on.add(k);b.setAttribute('aria-pressed',on.has(k));list()}
+function list(){const g=p=>[...on].filter(k=>k.startsWith(p)).map(k=>k.slice(2));
+  const t=[['Look','L:'],['Outfits','O:'],['Monsters','M:']].map(([n,p])=>g(p).length?n+': '+g(p).join(', '):'').filter(Boolean).join('. ');
+  $('picks').textContent=t||'No picks yet';$('copy').hidden=!t;$('copy').textContent='Copy'}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('picks').textContent);$('copy').textContent='Copied'}
+  catch{getSelection().selectAllChildren($('picks'));$('copy').textContent='Selected'}};
+function card(box,key,w,h,cls,paint,html){const b=document.createElement('button');b.setAttribute('aria-pressed',false);
+  const c=document.createElement('canvas');c.width=w;c.height=h;if(cls)c.style.width=cls+'px';
+  b.append(c);b.insertAdjacentHTML('beforeend',html);b.onclick=()=>toggle(b,key);$(box).append(b);views.push([c.getContext('2d'),paint])}
+const beat=(t,seq,ms)=>seq[Math.floor(t/ms)%seq.length];
+function build(){
+  M.coats.forEach(n=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',n===coat);
+    b.onclick=()=>{coat=n;[...$('coats').children].forEach(x=>x.setAttribute('aria-pressed',x===b))};$('coats').append(b)});
+  for(const [k,[n,g]] of Object.entries(M.looks)){const [l,name,d]=LOOK[k],h=Math.round(n*.98),off=h-Math.round(n*.05)-g;
+    card('looks','L:'+l+' '+name,n*3,h,0,(x,t)=>{
+      x.fillStyle='#bfe3e6';x.fillRect(0,0,n*3,h);x.fillStyle='#e3b7c9';x.fillRect(0,g+off-Math.round(n*.07),n*3,h);
+      const s=im[k+'/'+coat],f=[beat(t,[0,0,1,1,0,0,1,1,0,2],220),beat(t,[0,0,0,0,1,1,2,3,4,4],90),beat(t,[0,0,1,2,3,3,4,0],150)];
+      f.forEach((q,i)=>x.drawImage(s,q*n,i*n,n,n,i*n,off,n,n))},
+      `<span class="txt"><b>${l}. ${name}</b><span>${d}</span></span>`)}
+  M.outfits.forEach((o,i)=>card('outs','O:'+o,68,78,68,(x,t)=>{x.clearRect(0,0,68,78);x.drawImage(im['outfits/'+coat],i*80+6,beat(t+i*90,[0,1],450)*80+1,68,78,0,0,68,78)},o));
+  M.monsters.forEach((o,i)=>card('mons','M:'+o,72,68,72,(x,t)=>{x.clearRect(0,0,72,68);x.drawImage(im.monsters,beat(t+i*70,[0,1,2,3],200)*80+4,i*80+8,72,68,0,0,72,68)},o));
+}
+let last=0;
+function tick(t){requestAnimationFrame(tick);if(t-last<45)return;last=t;for(const [x,p] of views)p(x,t)}
+Promise.all(Object.entries(IMG).map(([k,v])=>new Promise(ok=>{const i=new Image();i.onload=ok;i.src=v;im[k]=i}))).then(()=>{build();list();requestAnimationFrame(tick)});
+</script></body></html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel cat sprites</title>
+<style>
+:root{--ink:#2b1d30;--paper:#fff6e8;--bg:#f3d6be;--red:#e8505b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px 16px 48px}
+canvas,img{image-rendering:pixelated;display:block}
+#stage{width:100%;border:4px solid var(--ink);background:#ffd9b0}
+h1{font-size:20px;margin:0 0 12px}h2{font-size:15px;margin:22px 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;color:inherit;background:var(--paper);border:3px solid var(--ink);padding:4px 6px;cursor:pointer;min-width:68px;min-height:44px;text-align:center}
+button canvas{margin:0 auto}
+button[aria-pressed=true]{background:#ffd34f}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.thing{width:92px;text-align:center;font-size:13px}.thing canvas,.thing img{margin:0 auto}
+.pack{min-width:0;padding:4px 14px 8px}
+</style></head><body><main>
+<h1>Pixel cat sprites</h1>
+<canvas id="stage" width="180" height="120" role="img" aria-label="Animated cat"></canvas>
+<h2>Action</h2><div class="row" id="acts"></div>
+<h2>Cat</h2><div class="row" id="coats"></div>
+<h2>Outfit</h2><div class="row" id="outs"></div>
+<h2>Packs (tap to tear)</h2><div class="row" id="packs"></div>
+<h2>Chore monsters</h2><div class="row" id="mons"></div>
+<h2>Food and coin</h2><div class="row" id="items"></div>
+</main><script>
+/*DATA*/
+const $=id=>document.getElementById(id),slug=s=>s.toLowerCase().replaceAll(' ','-'),im={};
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const S={coat:'Tuxedo',outfit:'Chef',act:'cook'};
+const LABEL={idle:'Stand',walk:'Walk',slash:'Slash',cook:'Cook',lift:'Work out',happy:'Celebrate',sleep:'Sleep'};
+const rowOf=n=>M.cat.rows.findIndex(r=>r.name===n);
+const sheet=()=>im['cats/'+slug(S.coat+' '+S.outfit)];
+function thumb(key,sx,sy,sw,sh,scale){const c=document.createElement('canvas');c.width=sw;c.height=sh;c.style.width=sw*scale+'px';
+  c.getContext('2d').drawImage(im[key],sx,sy,sw,sh,0,0,sw,sh);return c}
+let t0=0,mon=0,dish=0,last=-1;
+function start(){t0=performance.now();last=-1}
+function choices(box,list,key,make){$(box).replaceChildren(...list.map(v=>{const b=document.createElement('button');b.setAttribute('aria-pressed',S[key]===v);
+  const a=make&&make(v);if(a)b.append(a);b.append(key==='act'?LABEL[v]:v);b.onclick=()=>{S[key]=v;if(key==='act')start();draw()};return b}))}
+function draw(){
+  choices('acts',M.cat.rows.map(r=>r.name),'act');
+  choices('coats',M.coats,'coat',v=>thumb('cats/'+slug(v+' None'),16,16,52,60,1));
+  choices('outs',M.outfits,'outfit',v=>thumb('cats/'+slug(S.coat+' '+v),12,2,60,74,1));
+}
+const g=$('stage').getContext('2d');
+function spr(key,f,row,x,y){g.drawImage(im[key],f*80,row*80,80,80,Math.round(x-40),Math.round(y-M.cat.ground),80,80)}
+function tick(now){
+  requestAnimationFrame(tick);
+  const r=M.cat.rows[rowOf(S.act)],n=Math.floor((now-t0)/1000*r.fps);if(n===last)return;last=n;
+  const wash=S.act==='slash'||S.act==='walk',cs='cats/'+slug(S.coat+' '+S.outfit),fl=106;
+  g.setTransform(1,0,0,1,0,0);
+  const beat=n%26;                                       // one fight: two hits, then a puff
+  if(S.act==='slash'&&!calm&&(beat===2||beat===11))g.translate(2,-1);
+  g.drawImage(im['rooms/'+(wash?'laundry':'kitchen')],0,0);
+  if(S.act==='slash'){
+    const k='monsters/'+slug(M.monsters[Math.floor(n/26)%M.monsters.length]);
+    let f=Math.floor(n/2)%4,x=122;
+    if(beat===2||beat===11){f=4;x=127}else if((beat>2&&beat<6)||beat===12){f=5;x=125}
+    else if(beat>12&&beat<19){f=6+Math.floor((beat-13)/2)}else if(beat>=19)f=-1;
+    if(f>=0)spr(k,f,0,x,fl);
+    const a=beat<5?beat:beat>=9&&beat<14?beat-9:-1;
+    if(a>=0)spr(cs,a,rowOf('slash'),64,fl);
+    else if(beat>=18)spr(cs,Math.floor((beat-18)/2)%4,rowOf('happy'),64,fl);
+    else spr(cs,0,rowOf('slash'),64,fl);
+  }else if(S.act==='walk')spr(cs,n%4,rowOf('walk'),-20+(n*5)%220,fl);
+  else{spr(cs,n%r.frames,rowOf(S.act),88,fl);
+    if(S.act==='cook'){const d=Math.floor(n/10)%(M.items.length-1);
+      g.drawImage(im['items/'+slug(M.items[d])],8,26-(n%10<2&&!calm?3:0))}}
+}
+function packs(){$('packs').replaceChildren(...M.packs.map(p=>{const b=document.createElement('button');b.className='pack';b.setAttribute('aria-label','Tear '+p+' pack');
+  const c=document.createElement('canvas');c.width=48;c.height=80;c.style.width='144px';const x=c.getContext('2d');let f=0,busy=false;
+  const show=k=>{f=k;x.clearRect(0,0,48,80);x.drawImage(im['packs/'+slug(p)],k*80+16,0,48,80,0,0,48,80)};show(0);
+  b.append(c,p);b.onclick=()=>{if(busy)return;if(f===5)return show(0);busy=true;[1,0,1,2,3,4,5].forEach((k,i,a)=>setTimeout(()=>{show(k);if(i===a.length-1)busy=false},i*110))};return b}))}
+function thing(label,el){const d=document.createElement('div');d.className='thing';d.append(el,label);return d}
+Promise.all(Object.entries(IMG).map(([k,v])=>new Promise(ok=>{const i=new Image();i.onload=ok;i.src=v;im[k]=i}))).then(()=>{
+  draw();packs();
+  $('mons').append(...M.monsters.map(m=>thing(m,thumb('monsters/'+slug(m),8,16,68,60,1.3))));
+  $('items').append(...M.items.map(m=>thing(m,thumb('items/'+slug(m),0,0,32,32,2))));
+  start();requestAnimationFrame(tick)});
+</script></body></html>

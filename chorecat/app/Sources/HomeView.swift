@@ -1,0 +1,251 @@
+import SwiftUI
+
+@main struct ChorecatApp: App {
+    @State private var store = Store()
+    @Environment(\.scenePhase) private var phase
+    var body: some Scene {
+        WindowGroup {
+            Group { if store.save.started { HomeView() } else { PickCatView() } }
+                .modifier(SmallPhone()).environment(store).preferredColorScheme(.light).tint(Pen.ink).onChange(of: phase) { store.refreshDay() }
+        }
+    }
+}
+
+/// Debug only: `-small YES` lays the app out at the size of the smallest iPhone.
+private struct SmallPhone: ViewModifier {
+    func body(content: Content) -> some View {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "small") { content.frame(width: 375, height: 667).clipped().border(.red) } else { content }
+        #else
+        content
+        #endif
+    }
+}
+
+struct PickCatView: View {
+    @Environment(Store.self) private var store
+    @State private var pick = "Marmalade"
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("Pick your cat").font(Pen.title(40, .largeTitle)).padding(.top, 20)
+            let p = pick
+            InkLive(box: CGRect(x: -206, y: -262, width: 412, height: 282)) { t in ["kind": "action", "name": "Look around", "t": t, "cat": p] }.aspectRatio(412 / 282, contentMode: .fit).padding(.horizontal, 30)
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                    ForEach(Catalog.shared.everyday, id: \.self) { n in
+                        Button { pick = n; Buzz.hit(.light) } label: {
+                            VStack(spacing: 0) { InkStill(spec: ["kind": "stand", "t": 1.0, "cat": n, "fit": "None", "aim": [0.0, 0.0]], box: Box.portrait("None")); Text(n).font(.footnote.weight(.semibold)).padding(.bottom, 8) }
+                                .background(.white, in: .rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Pen.ink, lineWidth: pick == n ? Pen.chosen : 0))
+                        }.buttonStyle(.plain).accessibilityAddTraits(pick == n ? .isSelected : [])
+                    }
+                }.padding(16)
+            }
+            Button("Take \(pick) home") { store.start(with: pick); Buzz.done() }.buttonStyle(InkButton(wide: true)).padding(16)
+        }
+        .foregroundStyle(Pen.ink).background(Pen.paper.ignoresSafeArea())
+    }
+}
+
+struct HomeView: View {
+    @Environment(Store.self) private var store
+    enum Cover: Identifiable { case fight(Battle), packs, wardrobe, toybox; var id: String { switch self { case .fight(let b): return b.id.uuidString; case .packs: return "packs"; case .wardrobe: return "wardrobe"; case .toybox: return "toybox" } } }
+    @State private var cover: Cover?
+    @State private var editing: Chore?
+    @State private var workout = false
+    @State private var pending: Battle?
+    // The house
+    @State private var at = 0
+    @State private var decorating = false
+    @State private var spot = "left"
+    @State private var trying: [String: String] = [:]
+    @State private var messes: Set<String> = []
+    @State private var poof: HouseView.Poof?
+    @State private var meal: HouseView.Meal?
+    @State private var full = false    // the list is put away
+    @State private var whole = false   // looking at the house from outside
+    @State private var holding = false   // true from ticking a chore until its mess has gone
+
+    var body: some View {
+        GeometryReader { outer in
+            let screen = outer.size.height + outer.safeAreaInsets.top + outer.safeAreaInsets.bottom, low = outer.safeAreaInsets.bottom, tall = full ? screen : min(460, (screen - low) * 0.53)
+            VStack(spacing: 0) {
+                HouseView(at: $at, top: outer.safeAreaInsets.top, trying: decorating ? trying : [:], messes: messes, poof: poof, decorating: decorating, full: full, foot: max(low, 16) + 60, meal: meal, zoomOut: { whole = true }) { touch($0) }.frame(height: tall)
+                    .overlay(alignment: .bottom) { if !full { Rectangle().fill(Pen.ink).frame(height: Pen.line) } }
+                    .overlay(alignment: .bottom) { if !decorating { handle.padding(.bottom, full ? max(low, 16) : 0).offset(y: full ? 0 : 17) } }.zIndex(1)
+                if full { EmptyView() } else if decorating { DecoratePanel(room: store.house.rooms[at], spot: $spot, trying: $trying) { withAnimation(.snappy) { decorating = false; trying = [:] } }.transition(.move(edge: .bottom)) } else { list.transition(.move(edge: .bottom)) }
+            }
+            .frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea(edges: full ? .vertical : .top)
+            .accessibilityHidden(whole)
+            if whole { WholeHouse(at: at, messes: messes, panel: tall, full: full, edges: outer.safeAreaInsets, go: { at = $0 }) { whole = false } }
+        }
+        .background(Pen.paper.ignoresSafeArea()).foregroundStyle(Pen.ink)
+        .onAppear { messes = store.messes; if HouseView.sleepy && store.owns(room: "Bedroom") && !store.allDone { at = index("Bedroom") } else if store.allDone { at = index("Kitchen") } }
+        .onChange(of: store.messes) { if !holding { withAnimation(.snappy) { messes = store.messes } } }
+        .onChange(of: at) { trying = [:]; meal = nil; if spot == "plush" { spot = "toys" } }
+        .onChange(of: cover?.id) { _, now in if now == nil { tidy() } }
+        .fullScreenCover(item: $cover) { c in
+            switch c {
+            case .fight(let b): FightView(battle: b) { cover = b.pack ? .packs : nil }
+            case .packs: PackView { cover = nil }.modifier(SmallPhone())
+            case .wardrobe: WardrobeView { cover = nil }
+            case .toybox: ToyBoxView { cover = nil }.modifier(SmallPhone())
+            }
+        }
+        .sheet(item: $editing) { ChoreEditor(chore: $0) }
+        .sheet(isPresented: $workout, onDismiss: { if let b = pending { pending = nil; visit("workout"); cover = .fight(b) } }) { WorkoutView { holding = true; pending = $0; workout = false } }
+        #if DEBUG
+        .task { if UserDefaults.standard.string(forKey: "room") != nil { at = min(store.house.rooms.count - 1, UserDefaults.standard.integer(forKey: "room")) }; whole = UserDefaults.standard.bool(forKey: "whole"); full = UserDefaults.standard.bool(forKey: "full"); decorating = UserDefaults.standard.bool(forKey: "decorate")
+            switch UserDefaults.standard.string(forKey: "open") { case "packs": cover = .packs; case "wardrobe": cover = .wardrobe; case "toybox": cover = .toybox; case "workout": workout = true
+            case let m? where m != "": cover = .fight(Battle(title: "Test fight", monster: m, coins: 10, comeback: 0, pack: false, food: "Egg tart")); default: break } }
+        #endif
+    }
+
+    /// Puts the list away and brings it back. Dragging it works too.
+    private var handle: some View {
+        Button { show(list: full) } label: {
+            HStack(spacing: 8) {
+                if full { Text(store.allDone ? "All done today" : "Today: \(store.doneCount) of \(store.totalCount) done").font(.body.weight(.semibold)).monospacedDigit().lineLimit(1).fixedSize().transition(.opacity) }
+                Image(systemName: full ? "chevron.up" : "chevron.down").font(.body.weight(.black))
+            }
+            .padding(.horizontal, full ? 20 : 0).frame(width: full ? nil : 64, height: full ? 48 : 34).background(.white, in: .capsule).overlay(Capsule().stroke(Pen.ink, lineWidth: Pen.line)).padding(full ? 0 : 6).contentShape(.rect).geometryGroup()
+        }
+        .buttonStyle(.plain).padding(full ? 0 : -6).accessibilityLabel(full ? "Show today's list" : "Hide the list and see the whole room")
+        .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { v in if v.translation.height > 20 && !full { show(list: false) } else if v.translation.height < -20 && full { show(list: true) } })
+    }
+    private func show(list: Bool) { guard full == list else { return }; Buzz.hit(.soft); withAnimation(.smooth(duration: 0.45)) { full = !list } }
+
+    // MARK: The house
+    private func index(_ room: String) -> Int { store.house.rooms.firstIndex { $0.name == room } ?? 0 }
+    private func touch(_ s: HouseView.Spot) {
+        guard case .piece(let p) = s, store.owns(room: store.house.rooms[at].name) else { return }
+        if decorating { spot = p; Buzz.hit(.light); return }
+        switch (store.house.rooms[at].name, p) {
+        case ("Bedroom", "right"): cover = .wardrobe
+        case ("Gym", "left"): workout = true
+        default: break
+        }
+    }
+    /// Puts the cat in the room a chore belongs to. Called just before the fight covers the screen.
+    private func visit(_ mess: String) { if let s = store.spot(for: mess) { at = index(s.room) } }
+    /// Back from a fight: the mess goes up in a puff, and if that was the last chore the cat goes to make dinner.
+    private func tidy() {
+        guard holding else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(0.6)); let gone = messes.subtracting(store.messes)
+            if let m = gone.first(where: { store.spot(for: $0)?.room == store.house.rooms[at].name }), let s = store.spot(for: m) { poof = .init(room: s.room, at: s.at); Buzz.hit(.medium) }
+            withAnimation(.easeIn(duration: 0.22)) { messes = store.messes }; holding = false
+            if store.allDone { try? await Task.sleep(for: .seconds(1.1)); if cover == nil { withAnimation(.easeInOut(duration: 0.85)) { at = index("Kitchen") } } }
+        }
+    }
+
+    /// Hands the cat something from the shelf. It takes about six seconds to finish it.
+    private func eat(_ f: String) {
+        guard meal == nil else { return }
+        withAnimation(.snappy) { _ = store.eat(f) }; Buzz.hit(.medium); let m = HouseView.Meal(food: f, since: HouseView.now()); meal = m
+        Task { try? await Task.sleep(for: .seconds(Catalog.shared.eatSeconds + 0.3)); if meal == m { meal = nil } }
+    }
+
+    // MARK: Today's list
+    private var list: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                if ["Kitchen", "Coffee corner"].contains(store.house.rooms[at].name) { Larder(busy: meal != nil, eat: eat).padding(.bottom, 6) }
+                HStack(spacing: 8) {
+                    Button { cover = .wardrobe } label: { Text("Wardrobe") }.buttonStyle(InkButton(fill: .white, wide: true))
+                    Button { withAnimation(.snappy) { decorating = true } } label: { Text("Decorate") }.buttonStyle(InkButton(fill: .white, wide: true))
+                }
+                HStack(spacing: 8) {
+                    Button { cover = .packs } label: { Text(store.save.packs > 0 ? "Packs (\(store.save.packs))" : "Packs") }.accessibilityLabel("Packs, \(store.save.packs) to open").buttonStyle(InkButton(fill: store.save.packs > 0 ? Pen.yellow : .white, wide: true))
+                    Button { cover = .toybox } label: { Text("Toy box") }.buttonStyle(InkButton(fill: .white, wide: true))
+                }
+                HStack(alignment: .firstTextBaseline) { Text("Today").font(Pen.title(30)); Spacer(); if store.totalCount > 0 { Text("\(store.doneCount) of \(store.totalCount) done").font(.subheadline.weight(.medium)).monospacedDigit() } }.padding(.top, 6)
+                if store.hasWorkout {
+                    Button { workout = true } label: { Row(title: "Baseline workout", note: store.workoutDone ? "Done" : "\(store.workoutCount) of \(store.save.exercises.count) done. Wins a pack.", monster: "Kettlebell", done: store.workoutDone) }.buttonStyle(.plain)
+                }
+                ForEach(store.chores) { c in
+                    let done = store.isDone(c)
+                    ZStack(alignment: .trailing) {
+                        Button { editing = c } label: { Row(title: c.title, note: c.daily ? "Every day" : "Just once", monster: c.kind.monster, done: done) }.buttonStyle(.plain).accessibilityHint("Edits this chore")
+                        // Only the circle finishes a chore, so scrolling past one cannot tick it by accident.
+                        Button { if done { store.untick(c); Buzz.hit(.light) } else { tick(c) } } label: { Color.clear.frame(width: 64).frame(maxHeight: .infinity).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel(done ? "Mark \(c.title) as not done" : "Finish \(c.title)")
+                    }
+                }
+                Button { editing = Chore(title: "", kind: .clean) } label: { Label("Add a chore", systemImage: "plus").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52).contentShape(.rect) }.buttonStyle(.plain)
+                if !store.hasWorkout { Button { workout = true } label: { Label("Set up a workout", systemImage: "plus").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52).contentShape(.rect) }.buttonStyle(.plain) }
+            }
+            .padding(16)
+        }
+    }
+    private func tick(_ c: Chore) {
+        guard !store.isDone(c) else { return }
+        Buzz.hit(.medium)
+        holding = true
+        if let b = withAnimation(.snappy, { store.finish(c) }) { Task { try? await Task.sleep(for: .seconds(0.35)); cover = .fight(b); try? await Task.sleep(for: .seconds(0.5)); visit(c.kind.rawValue) } } else { visit(c.kind.rawValue); tidy() }
+    }
+}
+
+private struct Row: View {
+    let title: String, note: String, monster: String, done: Bool
+    var body: some View {
+        HStack(spacing: 12) {
+            InkStill(spec: ["kind": "monster", "name": monster, "mood": done ? "cut" : "idle", "t": 1.0], box: CGRect(x: -115, y: -215, width: 230, height: 230)).frame(width: 46, height: 46).opacity(done ? 0.45 : 1)
+            VStack(alignment: .leading, spacing: 1) { Text(title).font(.body.weight(.semibold)).strikethrough(done).multilineTextAlignment(.leading); Text(note).font(.subheadline).foregroundStyle(Pen.ink.opacity(0.7)) }
+            Spacer(minLength: 0)
+            ZStack { Circle().fill(done ? Pen.green : .white); Circle().stroke(Pen.ink, lineWidth: Pen.line); if done { Image(systemName: "checkmark").font(.system(size: 14, weight: .black)) } }.frame(width: 30, height: 30)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10).background(.white, in: .rect(cornerRadius: 14)).contentShape(.rect).accessibilityElement(children: .combine).accessibilityAddTraits(done ? .isSelected : [])
+    }
+}
+
+struct ChoreEditor: View {
+    @State var chore: Chore
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var typing: Bool
+    private var exists: Bool { store.save.chores.contains { $0.id == chore.id } }
+    private var title: String { chore.title.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section { TextField("Water the plants", text: $chore.title).focused($typing) }
+                Section("Monster") {
+                    HStack(spacing: 0) { ForEach(ChoreKind.allCases) { k in
+                        Button { chore.kind = k; Buzz.hit(.light) } label: { VStack(spacing: 2) { InkStill(spec: ["kind": "monster", "name": k.monster, "mood": "idle", "t": 1.0], box: CGRect(x: -115, y: -215, width: 230, height: 230)); Text(k.label).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7) }.padding(5).overlay(RoundedRectangle(cornerRadius: 10).stroke(Pen.ink, lineWidth: chore.kind == k ? Pen.chosen : 0)) }.buttonStyle(.plain).accessibilityAddTraits(chore.kind == k ? .isSelected : [])
+                    } }
+                }
+                Section { Toggle("Repeat every day", isOn: $chore.daily).tint(Pen.green) }
+                if exists { Section { Button("Delete chore", role: .destructive) { store.deleteChore(chore); dismiss() } } }
+            }
+            .navigationTitle(exists ? "Edit chore" : "New chore").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Save") { chore.title = title; store.saveChore(chore); dismiss() }.disabled(title.isEmpty) } }
+            .onAppear { typing = chore.title.isEmpty }
+        }
+        .scrollContentBackground(.hidden).background(Pen.paper).presentationDetents([.fraction(0.72), .large]).presentationBackground(Pen.paper)
+    }
+}
+
+struct WorkoutView: View {
+    var finished: (Battle) -> Void
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var new = ""
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    let cat = store.catJS, move = store.workoutCount % 2 == 0 ? "Lift weights" : "Skip rope"
+                    InkLive(box: CGRect(x: -206, y: -352, width: 412, height: 372)) { t in ["kind": "action", "name": move, "t": t, "cat": cat] }.aspectRatio(412 / 372, contentMode: .fit).frame(height: 200).frame(maxWidth: .infinity).accessibilityHidden(true)
+                }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                Section { ForEach(store.save.exercises) { e in
+                    let on = e.doneOn == store.today
+                    Button { store.tick(e); Buzz.hit(.medium); if let b = store.finishWorkout() { finished(b) } } label: { HStack { Text(e.title).font(.body.weight(.semibold)).strikethrough(on); Spacer(); Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(on ? Pen.green : Pen.ink) }.contentShape(.rect) }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                }.onDelete { store.deleteExercises($0) }
+                    HStack { TextField("Add an exercise", text: $new).onSubmit(add); Button("Add", action: add).disabled(new.trimmingCharacters(in: .whitespaces).isEmpty) }
+                } footer: { Text("Tick them all to win a pack. Swipe left on one to delete it.") }
+            }
+            .scrollContentBackground(.hidden).background(Pen.paper).foregroundStyle(Pen.ink)
+            .navigationTitle("Baseline workout").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() } } }
+        }
+    }
+    private func add() { let t = new.trimmingCharacters(in: .whitespaces); guard !t.isEmpty else { return }; store.addExercise(t); new = "" }
+}

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moustache cat, four ink styles</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f1ea;color:#1b1917;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:24px;line-height:1.2;margin:0 0 16px}
+.bar{position:sticky;top:0;z-index:2;background:#f4f1ea;padding:8px 0 12px;display:flex;flex-wrap:wrap;gap:8px 20px}
+.set{display:flex;gap:6px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:1.5px solid #1b1917;border-radius:10px;background:#fff;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#1b1917;color:#fff}
+button:focus-visible{outline:3px solid #2f6fdb;outline-offset:2px}
+.sw{width:44px;padding:0;display:grid;place-items:center}.sw i{width:22px;height:22px;border-radius:50%;border:1.5px solid #1b1917}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px}
+.card{background:#fff;border-radius:14px;overflow:hidden}
+.card svg{display:block;width:100%}
+.card p{margin:0;padding:10px 16px 16px;color:#55504a}.card b{color:#1b1917;display:block;font-size:18px}
+</style></head><body><main>
+<h1>Same moustache cat, four ways of drawing it</h1>
+<div class="bar"><div class="set" id="acts" role="group" aria-label="Action"></div><div class="set" id="coats" role="group" aria-label="Fur colour"></div></div>
+<div class="grid" id="grid"></div>
+</main>
+<script>/*INK*/</script>
+<script>
+const about={A:'Thick rough ink, dot eyes, few colours on one flat block.',B:'Thin pen line, head and body in one piece, big bored eyes.',C:'Round and soft, with fur marks, stripes and pink cheeks.',D:'Round face from 3, simple arms and legs from 2, blank stare from 1.'};
+const names={stand:'Stand',slash:'Slash',cook:'Cook'};let act='slash',coat='Marmalade';
+const grid=document.getElementById('grid'),cards={};
+for(const id in Ink.STYLES){const d=document.createElement('div');d.className='card';d.innerHTML=`<svg viewBox="${Ink.VIEW.join(' ')}" role="img" aria-label="${Ink.STYLES[id].name} style cat"></svg><p><b>${'ABCD'.indexOf(id)+1}. ${Ink.STYLES[id].name}</b>${about[id]}</p>`;grid.append(d);cards[id]=d.firstChild}
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;let t0=performance.now(),last=0;
+function draw(t){for(const id in cards)cards[id].innerHTML=Ink.scene(id,act,t,!still,coat)}
+function group(el,keys,get,set,label){keys.forEach(k=>{const b=document.createElement('button');label(b,k);b.onclick=()=>{set(k);t0=performance.now();paint();draw(still?.5:0)};b.dataset.k=k;el.append(b)});function paint(){[...el.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===get()))}paint()}
+group(document.getElementById('acts'),Object.keys(names),()=>act,k=>act=k,(b,k)=>b.textContent=names[k]);
+group(document.getElementById('coats'),Object.keys(Ink.COATS),()=>coat,k=>coat=k,(b,k)=>{b.className='sw';b.setAttribute('aria-label',k);b.innerHTML=`<i style="background:${(Ink.COATS[k]||{coat:'#f29a3a'}).coat}"></i>`});
+draw(.5);
+if(!still)(function loop(n){requestAnimationFrame(loop);if(n-last<40)return;last=n;draw((n-t0)/1000)})(0);
+</script></body></html>

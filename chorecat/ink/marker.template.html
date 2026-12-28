@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marker cat</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f1ea;color:#1b1917;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+main{max-width:1120px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:24px;line-height:1.2;margin:0}
+h2{font-size:19px;margin:28px 0 10px}
+.bar{position:sticky;top:0;z-index:2;background:#f4f1ea;padding:10px 0;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+button{font:inherit;cursor:pointer;color:inherit}
+.make{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px 28px;align-items:start;background:#fff;border-radius:14px;padding:16px}
+.make svg{touch-action:none;display:block;width:100%;position:sticky;top:72px;background:#fff}
+.top{display:flex;flex-wrap:wrap;gap:8px 12px}
+.row{margin:0 0 12px;border:0;padding:0;min-width:0}.row legend{padding:0;font-weight:600;margin-bottom:2px}
+.set{display:flex;flex-wrap:wrap}
+.sw{width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center}
+.sw i{width:30px;height:30px;border-radius:50%;border:1.5px solid #1b1917}
+.sw[aria-pressed=true] i{box-shadow:0 0 0 3px #fff,0 0 0 5.5px #1b1917}
+.go{height:44px;padding:0 16px;border:1.5px solid #1b1917;border-radius:10px;background:#1b1917;color:#fff}
+@media(max-width:640px){.make{grid-template-columns:minmax(0,1fr)}.make svg{height:190px;top:64px;z-index:1}.bar{flex-wrap:nowrap;gap:12px}.bar label{flex:1 1 0;min-width:0;gap:6px}.bar select{flex:1;min-width:0;width:0}}
+label{display:flex;align-items:center;gap:8px}
+select{font:inherit;height:44px;padding:0 10px;border:1.5px solid #1b1917;border-radius:10px;background:#fff;color:inherit}
+button:focus-visible,select:focus-visible{outline:3px solid #2f6fdb;outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.big{grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
+figure{margin:0;background:#fff;border-radius:14px;overflow:hidden}
+figure svg{display:block;width:100%}
+figcaption{padding:6px 12px 12px;font-weight:600}
+</style></head><body><main>
+<h1>Marker cat</h1>
+<div class="bar"><label>Cat <select id="cat"></select></label><label>Outfit <select id="fit"></select></label></div>
+<h2>Make your own</h2>
+<div class="make"><svg id="mine" role="img" aria-label="Your cat"></svg><div id="opts"></div></div>
+<div id="all"></div>
+</main>
+<script>/*INK*/</script><script>/*MARKER*/</script>
+<script>
+const M=Marker,all=document.getElementById('all'),fit=document.getElementById('fit'),pick=document.getElementById('cat'),opts=document.getElementById('opts');
+let cat='Marmalade',items=[],spec={fur:M.HUES.Lilac,pattern:'Dots',a:M.HUES.Blue,b:'#ffffff',eye:M.HUES.Yellow,collar:M.HUES.Magenta};
+const real=Object.keys(M.CATS).filter(n=>!M.FUNKY.includes(n));
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const og=(l,a)=>`<optgroup label="${l}">${a.map(n=>`<option>${n}</option>`).join('')}</optgroup>`,costumes=Object.keys(M.OUTFITS).filter(o=>o!=='None'&&!M.CLOTHES.includes(o));
+fit.innerHTML='<option value="Auto">Default</option><option>None</option>'+og('Clothes',M.CLOTHES)+og('Costumes',costumes);
+const plain=()=>fit.value==='Auto'?'None':fit.value;
+const seen=new IntersectionObserver(es=>es.forEach(e=>{const it=e.target.item;it.on=e.isIntersecting;if(it.on)paint(it)}),{rootMargin:'80px'});
+function section(title,big,view,names,draw){all.insertAdjacentHTML('beforeend',`<h2>${title}</h2><div class="grid ${big?'big':''}"></div>`);const g=all.lastChild;
+ names.forEach((n,i)=>{const f=document.createElement('figure');f.innerHTML=`<svg viewBox="${view.join(' ')}" role="img" aria-label="${n}"></svg><figcaption>${n}</figcaption>`;g.append(f);const it={svg:f.firstChild,draw:t=>draw(n,t),face:view===M.FACEVIEW,off:i*.37};f.item=it;items.push(it);seen.observe(f)})}
+section('Expressions',0,M.FACEVIEW,Object.keys(M.EXPR),(n,t)=>M.face(n,t,cat,plain(),still));
+section('Actions',1,M.VIEW,Object.keys(M.ACTIONS),(n,t)=>M.action(n,t,cat,fit.value,still));
+[['Clothes',M.CLOTHES],['Costumes',costumes]].forEach(([h,l])=>section(h,0,M.VIEW,l,(n,t)=>M.stand(t,cat,n,still)));
+['Everyday cats','Colourful cats'].forEach((h,i)=>section(h,0,M.VIEW,i?M.FUNKY:real,(n,t)=>M.stand(t,n,plain(),still)));
+let now=0,last=0;
+function paint(it){it.svg.innerHTML=it.draw(still?.6:now+it.off)}
+const repaint=()=>items.forEach(it=>it.on&&paint(it));
+// cat menu
+pick.innerHTML='<option value="mine">My own</option>'+og('Everyday',real)+og('Colourful',M.FUNKY);pick.value=cat;
+pick.onchange=()=>{cat=pick.value==='mine'?M.paint(spec):pick.value;repaint()};
+// builder. The cat turns its head to follow the pointer or finger.
+const mine={svg:document.getElementById('mine'),on:true,off:0,draw:t=>{const dt=Math.min(.5,Math.max(0,t-was));was=t;if(goal){aim=aim||[0,0];const k=still?1:1-Math.exp(-dt*7);aim=aim.map((v,i)=>v+(goal[i]-v)*k)}else if(aim){aim=still?null:aim.map(v=>v*Math.exp(-dt*6));if(aim&&Math.abs(aim[0])+Math.abs(aim[1])<.02)aim=null}return M.stand(t,M.paint(spec),plain(),still,aim)}};
+let aim=null,goal=null,was=0;const frame=()=>{const top=Math.min(-262,(M.OUTFITS[plain()]||{}).tall||0)-(plain()==='Chef'?34:0);mine.svg.setAttribute('viewBox',[-206,top,412,18-top].join(' '))};frame();mine.svg.item=mine;items.push(mine);seen.observe(mine.svg);
+const box=mine.svg.parentNode;
+box.addEventListener('pointermove',e=>{const b=mine.svg.getBoundingClientRect(),c=v=>Math.max(-1,Math.min(1,v));goal=[c((e.clientX-b.left-b.width/2)/(b.width*.4)),c(-(e.clientY-b.top-b.height*.55)/(b.height*.45))];if(still)paint(mine)});
+box.addEventListener('pointerdown',e=>e.target.closest('#mine')&&mine.svg.setPointerCapture(e.pointerId));
+['pointerleave','pointerup','pointercancel'].forEach(n=>box.addEventListener(n,e=>{if(n==='pointerleave'||e.pointerType!=='mouse'){goal=null;if(still)paint(mine)}}));
+const colours={White:'#ffffff',...M.HUES};delete colours.Cream;
+opts.innerHTML=`<div class="row top"><label>Pattern <select id="pat">${Object.keys(M.PATTERNS).map(p=>`<option>${p}</option>`).join('')}</select></label><button class="go" id="rnd">Surprise me</button></div>`+[['fur','Fur'],['a','Pattern colour 1'],['b','Pattern colour 2'],['eye','Eyes'],['collar','Collar']].map(([k,l])=>`<fieldset class="row"><legend>${l}</legend><div class="set">${Object.entries(colours).map(([n,c])=>`<button class="sw" data-p="${k}" data-c="${c}" aria-label="${l}: ${n}" title="${n}"><i style="background:${c}"></i></button>`).join('')}</div></fieldset>`).join('');
+const pat=document.getElementById('pat');
+function apply(){pat.value=spec.pattern;opts.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-pressed',spec[b.dataset.p]===b.dataset.c));pick.value='mine';cat=M.paint(spec);repaint()}
+opts.onclick=e=>{const b=e.target.closest('.sw');if(b){spec[b.dataset.p]=b.dataset.c;apply()}};
+pat.onchange=()=>{spec.pattern=pat.value;apply()};
+document.getElementById('rnd').onclick=()=>{const v=Object.values(colours).sort(()=>Math.random()-.5),ps=Object.keys(M.PATTERNS).filter(p=>p!=='Plain'&&p!==spec.pattern);const light=v.filter(c=>c!==v[0]&&['#ffd45e','#a6e2c8','#a9d9f6','#ffffff','#ffb6d0','#cfbbf3'].includes(c));spec={fur:v[0],a:v[1],b:v[2],collar:v[3],eye:light[0],pattern:ps[Math.floor(Math.random()*ps.length)]};apply()};
+opts.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-pressed',spec[b.dataset.p]===b.dataset.c));pat.value=spec.pattern;
+fit.onchange=()=>{frame();const v=M.faceView(plain()).join(' ');items.forEach(it=>it.face&&it.svg.setAttribute('viewBox',v));repaint()};
+if(!still)(function loop(n){requestAnimationFrame(loop);if(n-last<48)return;last=n;now=n/1000;repaint()})(0);
+</script></body></html>

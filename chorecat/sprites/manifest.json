@@ -1,0 +1,134 @@
+{
+ "cat": {
+  "frame": [
+   80,
+   80
+  ],
+  "ground": 73,
+  "rows": [
+   {
+    "name": "idle",
+    "frames": 6,
+    "fps": 5
+   },
+   {
+    "name": "walk",
+    "frames": 4,
+    "fps": 7
+   },
+   {
+    "name": "slash",
+    "frames": 5,
+    "fps": 10
+   },
+   {
+    "name": "cook",
+    "frames": 5,
+    "fps": 6
+   },
+   {
+    "name": "lift",
+    "frames": 4,
+    "fps": 5
+   },
+   {
+    "name": "happy",
+    "frames": 4,
+    "fps": 8
+   },
+   {
+    "name": "sleep",
+    "frames": 2,
+    "fps": 1.5
+   }
+  ]
+ },
+ "monster": {
+  "frame": [
+   80,
+   80
+  ],
+  "idle": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "flash": 4,
+  "hurt": 5,
+  "puff": [
+   6,
+   7,
+   8
+  ]
+ },
+ "pack": {
+  "frame": [
+   80,
+   80
+  ],
+  "closed": 0,
+  "wiggle": 1,
+  "tear": [
+   2,
+   3,
+   4
+  ],
+  "open": 5
+ },
+ "item": {
+  "frame": [
+   32,
+   32
+  ]
+ },
+ "coats": [
+  "Tuxedo",
+  "Orange",
+  "Calico",
+  "Siamese",
+  "Blue",
+  "Midnight",
+  "Snow",
+  "Tabby"
+ ],
+ "outfits": [
+  "None",
+  "Chef",
+  "Ninja",
+  "Gym",
+  "Frog",
+  "Wizard",
+  "Diver",
+  "Pirate",
+  "Astronaut",
+  "Bee",
+  "Strawberry",
+  "Sushi",
+  "Royal"
+ ],
+ "monsters": [
+  "Lone Sock",
+  "Dust Bunny",
+  "Bin Lurker",
+  "Dish Stack",
+  "Blanket Ghost",
+  "Bill Pile",
+  "Grocery Grump",
+  "Weed"
+ ],
+ "packs": [
+  "Wardrobe",
+  "Pantry",
+  "Golden"
+ ],
+ "items": [
+  "Salmon nigiri",
+  "Onigiri",
+  "Ramen",
+  "Omurice",
+  "Pancakes",
+  "Milk tea",
+  "Fish coin"
+ ]
+}

@@ -1,0 +1,3 @@
+// To run on a real iPhone, make a file called Local.xcconfig next to this one with your own team in it:
+// DEVELOPMENT_TEAM = ABCDE12345
+#include? "Local.xcconfig"
