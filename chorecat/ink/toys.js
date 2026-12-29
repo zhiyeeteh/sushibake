@@ -99,6 +99,7 @@ function consoleBack(sh) {
   sh.shape([[-40, -66, 1], [-56, -66], [-70, -56], [-72, -34], [-68, -10], [-54, -2], [-40, -2, 1]], MINT); sh.shape([[40, -66, 1], [56, -66], [70, -56], [72, -34], [68, -10], [54, -2], [40, -2, 1]], ORANGE); [-56, 56].forEach(x => sh.oval(x, -54, 6, 4, DARK, { w: .6 }));
   sh.shape(box(-41, -68, 41, 0), DARK); [-12, 0, 12].forEach(x => sh.line([[x - 4, -61], [x + 4, -61]], { w: .7, col: '#8a889a' })); sh.shape(box(-30, -17, 30, -6), '#5f5e6d', { w: .6 }); sh.fill([[-15, -36], [-4, -45], [8, -37], [17, -45, 1], [17, -27, 1], [8, -35], [-4, -27]], CREAM);
 }
+let WAVING = false;   // waves at somebody while it rides
 const PLAY = {
   // The screen is on the cat's side, so what shows is the back.
   'Game console': [4, (sh, c, fit, t) => {
@@ -141,10 +142,10 @@ const PLAY = {
     if (fl) { sh.fill(star(22, y - 44, 34 + 46 * fl), '#fff3b0'); sh.fill(star(22, y - 44, 18 + 30 * fl), '#fff'); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .3, r = 84 + 26 * (1 - fl); sh.line([[22 + Math.cos(a) * r, y - 44 + Math.sin(a) * r], [22 + Math.cos(a) * (r + 22), y - 44 + Math.sin(a) * (r + 22)]], { col: '#ffc93c', w: 1.8 }); } }
   }],
   Skateboard: [2.8, (sh, c, fit, t) => {
-    const j = span(t, 1.3, 2.1), h = Math.sin(j * Math.PI) * 62, air = j > 0 && j < 1, b = air ? 0 : Math.abs(Math.sin(t * 14)) * 1.6, tilt = air ? -16 * Math.sin(j * Math.PI * 1.5) : 0, k = keys(t, [[.95, 0], [1.24, -.3], [1.5, 1.05], [1.65, 1], [1.9, 1], [2.2, -.15], [2.45, 0]]), w = Math.sin(t * 4.5) * 7, SL = [-74, -80], SR = [74, -80]; shadow(sh, 0, 88 - h * .3);
+    const hi = WAVING, j = hi ? 0 : span(t, 1.3, 2.1), h = Math.sin(j * Math.PI) * 62, air = j > 0 && j < 1, b = air ? 0 : Math.abs(Math.sin(t * 14)) * 1.6, tilt = air ? -16 * Math.sin(j * Math.PI * 1.5) : 0, k = hi ? 0 : keys(t, [[.95, 0], [1.24, -.3], [1.5, 1.05], [1.65, 1], [1.9, 1], [2.2, -.15], [2.45, 0]]), w = Math.sin(t * 4.5) * 7, SL = [-74, -80], SR = [74, -80]; shadow(sh, 0, 88 - h * .3);
     [-36, -84, -132].forEach((y, i) => { const q = ((t * 2.4 + i * .37) % 1) * 60; sh.line([[-128 - q, y], [-160 - q - i * 8, y]], { w: 1 }); });
     sh.add(`<g transform="translate(0 ${f1(-h - b)}) rotate(${f1(tilt * .4)})">`); put(sh, 0, 4, 1.12, () => DRAW.Skateboard(sh, { spin: t * 16 }), tilt * .6); sh.add(`<g transform="translate(0 -22)">`);
-    cat(sh, c, fit, t, { face: 'Bored', blink: false, turn: .45, lean: air ? -.04 : .06 + .03 * Math.sin(t * 4.5), sy: air ? 1.04 : 1 - .06 * (j >= 1 ? 1 - span(t, 2.1, 2.4) : span(t, 1, 1.3) * 1.2), legs: [[-44, 0], [42, 0]], L: arcTo(SL, [-120, -70 + w], [-114, -124], k), R: arcTo(SR, [122, -74 - w], [114, -128], k), S: [SL, SR], elbow: [[-.2, 1, 10], [.2, 1, 10]], sway: -1 }); sh.add('</g></g>');
+    cat(sh, c, fit, t, { face: hi ? 'Happy' : 'Bored', blink: false, turn: .45, lean: air ? -.04 : .06 + .03 * Math.sin(t * 4.5), sy: air ? 1.04 : 1 - .06 * (j >= 1 ? 1 - span(t, 2.1, 2.4) : span(t, 1, 1.3) * 1.2), legs: [[-44, 0], [42, 0]], L: arcTo(SL, [-120, -70 + w], [-114, -124], k), R: hi ? [116 + Math.sin(t * 12) * 12, -138] : arcTo(SR, [122, -74 - w], [114, -128], k), S: [SL, SR], elbow: [[-.2, 1, 10], [.2, 1, 10]], sway: -1 }); sh.add('</g></g>');
   }],
   Guitar: [2.4, (sh, c, fit, t) => {
     const s = Math.sin(t / .4 * TAU / 2), b = Math.abs(Math.sin(t / .8 * TAU / 2)); shadow(sh, 0, 86); notes(sh, t, 112, -140);
@@ -176,5 +177,5 @@ const PLAY = {
       put(sh, 136, 0, 1.42, () => DRAW['Claw machine'](sh, { x: mv, drop: d, grab: got, stick: st })); sh.add('<g transform="translate(-56 0)">'); beside(sh, c, fit, t, { look: [1, -.2 + d * .5], lean: .03, R: [150 + st * 8, -74], wrist: [0, st * .15] }); sh.add('</g>'); });
   }],
 };
-root.Toys = { draw: (sh, n, o) => DRAW[n](sh, o), LAP, play(sh, n, c, fit, t, chair) { const [len, f] = PLAY[n]; CHAIR = !!chair; f(sh, c, fit === 'Auto' || !fit ? 'None' : fit, ((t % len) + len) % len); }, NAMES: Object.keys(DRAW), RARE, SIZE, TALL, SECONDS: Object.fromEntries(Object.entries(PLAY).map(([n, p]) => [n, p[0]])), put, rr };
+root.Toys = { draw: (sh, n, o) => DRAW[n](sh, o), LAP, play(sh, n, c, fit, t, chair, wave) { const [len, f] = PLAY[n]; CHAIR = !!chair; WAVING = !!wave; f(sh, c, fit === 'Auto' || !fit ? 'None' : fit, ((t % len) + len) % len); }, NAMES: Object.keys(DRAW), RARE, SIZE, TALL, SECONDS: Object.fromEntries(Object.entries(PLAY).map(([n, p]) => [n, p[0]])), put, rr };
 })(typeof module !== 'undefined' ? module.exports : window);

@@ -15,6 +15,24 @@ function cup(sh, S, y0, y1, left, col, extra) { sh.fill(S, '#eef8fc'); sh.inside
 const straw = (sh, x0, y0, x1, y1, c) => { sh.line([[x0, y0], [x1, y1]], { w: 4.4, pen: { taper: 0 } }); sh.line([[x0, y0], [x1, y1]], { w: 2, col: c, pen: { taper: 0 } }); };
 function carton(sh, c, d, draw, left) { straw(sh, 14, -92, 24, -128, YEL); sh.shape([[-34, -78, 1], [-20, -104, 1], [20, -104, 1], [34, -78, 1]], d); sh.shape(box(-22, -114, 22, -102), c); const S = box(-34, -80, 34, 0); outline(sh, S, c, () => { sh.fill(box(-40, -24, 40, 4), d); draw(); }); }
 
+// A croissant: a rolled-up strip of dough bent into a crescent. It is fat in the middle and thin at the ends, and each turn of the roll lies over the next one out.
+const ROLL = (() => {
+  const mid = u => [53 * Math.sin(u * 1.4), 10 - 47 * Math.cos(u * 1.4)], out = u => [Math.sin(u * 1.4), -Math.cos(u * 1.4)], fat = u => 3.5 + 24.5 * Math.pow(Math.max(0, Math.cos(u * 1.45)), .75), at = (u, k) => { const m = mid(u), n = out(u), h = fat(u) * k; return [m[0] + n[0] * h, m[1] + n[1] * h]; };
+  const cuts = [.19, .5, .76, 1], lip = (u, d) => [.93, .5, 0, -.5, -.93].map(k => at(u + d * .08 * (1 - k * k), k));   // where one turn ends: a curve that bulges towards the tip
+  const turn = (a, b, d) => { const m = (a + b) / 2; return [at(d * a, .9), at(d * m, 1.1), ...lip(d * b, d), at(d * m, -1.04), at(d * a, -.74)]; };
+  const edge = []; for (let i = -10; i <= 10; i++) edge.push(at(i / 10, 1.04)); edge.push(mid(1.09)); for (let i = 10; i >= -10; i--) edge.push(at(i / 10, -1.02)); edge.push(mid(-1.09));
+  return { at, cuts, turn, edge };
+})();
+function croissant(sh) {
+  const { at, cuts, turn } = ROLL, line = (u0, u1, k, o) => sh.line([0, .5, 1].map(q => at(lerp(u0, u1, q), k + Math.sin(q * Math.PI) * .06)), o);
+  const one = (P, col, inner) => { sh.fill(P, col); sh.inside(P, inner); sh.line(P, { closed: true }); };
+  for (let i = 3; i > 0; i--) [-1, 1].forEach(d => { const a = cuts[i - 1] - .05, b = cuts[i]; one(turn(a, b, d), ['', '#eeb052', '#e6a045', '#d88c36'][i], () => {
+    sh.fill([at(d * a, -1.2), at(d * a, -.3), at(d * (a + b) / 2, -.38), at(d * (b + .1), -.3), at(d * (b + .1), -1.3)], '#c9782c66'); if (i < 3) line(d * (a + .1), d * (b - .07), .58, { col: '#ffe0a0', w: 1.7 }); }); });
+  const side = d => [.95, .5, 0, -.5, -.95].map(k => at(d * (.19 + .09 * (1 - k * k)), k));
+  const P = [at(0, 1.1), ...side(1), at(0, -1.08), ...side(-1).reverse()];
+  one(P, '#f4bd62', () => { sh.fill([at(-.4, -.45), at(0, -.55), at(.4, -.45), at(.4, -1.3), at(-.4, -1.3)], '#d98a3566'); line(-.13, .12, .6, { col: '#ffe9b8', w: 2 }); });
+}
+
 // S is the outline of a solid thing, used for the bites. Anything with a straw is drunk instead.
 const FOOD = {
   'Crisps': { sort: 'Snack', way: 'pick', draw(sh, o = {}) {
@@ -37,9 +55,7 @@ const FOOD = {
     const L = o.left == null ? 1 : o.left; straw(sh, 2, -20, 18, -130, ROSE); cup(sh, [[-15, -108, 1], [15, -108, 1], [15, -88], [30, -68], [31, 0, 1], [-31, 0, 1], [-30, -68], [-15, -88]], -86, -4, L, '#ffffff'); sh.shape(rr(-18, -112, 18, -102, 3), SKY, { w: .8 }); sh.shape(rr(-31, -46, 31, -16, 2), BLUE, { w: .7 }); sh.fill([[-10, -22, 1], [-11, -41, 1], [-4, -36, 1], [4, -36, 1], [11, -41, 1], [10, -22, 1]], '#fff');
   } },
   'Strawberry milk': { sort: 'Milk', way: 'sip', tip: [24, -128], draw(sh) { carton(sh, PINK, '#ffdbe7', () => { sh.shape([[0, -28], [-15, -46], [-12, -58], [0, -60], [12, -58], [15, -46]], ROSE, { w: .8 }); [[-6, -50], [5, -52], [0, -40]].forEach(([x, y]) => sh.dot(x, y, 1.6, YEL)); sh.fill([[-9, -58], [0, -68, 1], [9, -58], [3, -56], [0, -60], [-3, -56]], GREEN); }); } },
-  'Croissant': { sort: 'Pastry', S: [[-54, -6], [-60, -24], [-44, -46], [-20, -62], [4, -66], [30, -60], [50, -42], [60, -20], [52, -4], [38, -8], [26, -20], [4, -26], [-18, -22], [-34, -8]], draw(sh) {
-    outline(sh, this.S, GOLD, () => { [[-38, 0, -.75], [0, 0, 0], [40, 0, .75]].forEach(([x, y, a]) => sh.fill(rotAt([[-9, -90, 1], [9, -90, 1], [5, 10, 1], [-5, 10, 1]], x, y - 6, a), '#d98a35')); }); [[-36, -46, -26, -14], [-13, -62, -10, -25], [16, -63, 13, -25], [40, -50, 31, -15]].forEach(([a, b, c, d]) => sh.line([[a, b], [(a + c) / 2 + 3, (b + d) / 2], [c, d]], { w: .9 }));
-  } },
+  'Croissant': { sort: 'Pastry', S: ROLL.edge, draw(sh) { croissant(sh); } },
   'Egg tart': { sort: 'Pastry', S: [[-46, -46], [-30, -60], [0, -65], [30, -60], [46, -46], [32, 0, 1], [-32, 0, 1]], draw(sh) {
     outline(sh, [[-46, -46, 1], [46, -46, 1], [32, 0, 1], [-32, 0, 1]], GOLD, () => { [-30, -15, 0, 15, 30].forEach(x => sh.line([[x * 1.2, -46], [x * .9, 2]], { w: .7, col: CRUST })); }); sh.oval(0, -46, 48, 18, '#f3c174'); sh.oval(0, -47, 37, 12.5, '#ffd84a', { w: .8 }); [[-14, -49, 8, 4], [10, -44, 11, 4.4], [18, -51, 5, 2.6]].forEach(([x, y, a, b]) => sh.blob(x, y, a, b, '#b9702c'));
   } },
@@ -87,5 +103,5 @@ function make(sh, name, cat, fit, t) {
   if (go) { put(sh, x + 2, -112 + w * 6, .8, () => { sh.shape(box(-12, -34, 12, -6), '#ffffff'); sh.shape([[-13, -6, 1], [13, -6, 1], [9, 4, 1], [-9, 4, 1]], '#c9d2d8', { w: .9 }); }, 14); each(9, i => { const q = (a * 1.7 + i * .37) % 1; sh.dot(x - 14 + (i * 13) % 30 + Math.sin(i * 7) * 5, -100 + q * 58, 2.6, '#ffffff'); sh.oval(x - 14 + (i * 13) % 30, -100 + q * 58, 2.6, 2.6, null, { w: .3 }); }); }
   else [[-66, -92], [72, -96], [-50, -58], [60, -56]].forEach(([p, q], i) => sh.fill(star(p, q, 9 + 3 * Math.sin(a * 8 + i)), YEL));
 }
-root.Food = { draw: (sh, n, o) => FOOD[n].draw(sh, o), eat: (sh, n, cat, fit, t, chair) => eat(sh, n, cat, fit === 'Auto' || !fit ? 'None' : fit, ((t % LEN) + LEN) % LEN, chair), make: (sh, n, cat, fit, t) => make(sh, n, cat, fit === 'Auto' || !fit ? 'None' : fit, t), NAMES: Object.keys(FOOD), SORT: Object.fromEntries(Object.entries(FOOD).map(([n, f]) => [n, f.sort])), SIPS: Object.keys(FOOD).filter(n => FOOD[n].way === 'sip'), TALL, LEN };
+root.Food = { croissant, draw: (sh, n, o) => FOOD[n].draw(sh, o), eat: (sh, n, cat, fit, t, chair) => eat(sh, n, cat, fit === 'Auto' || !fit ? 'None' : fit, ((t % LEN) + LEN) % LEN, chair), make: (sh, n, cat, fit, t) => make(sh, n, cat, fit === 'Auto' || !fit ? 'None' : fit, t), NAMES: Object.keys(FOOD), SORT: Object.fromEntries(Object.entries(FOOD).map(([n, f]) => [n, f.sort])), SIPS: Object.keys(FOOD).filter(n => FOOD[n].way === 'sip'), TALL, LEN };
 })(typeof module !== 'undefined' ? module.exports : window);

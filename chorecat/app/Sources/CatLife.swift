@@ -10,11 +10,19 @@ final class CatLife {
         var sits = false, dress = false
         /// On a chair, the way a person sits. `at` is then the seat.
         var chair = false
+        /// Which side the other cat is on, when it is with somebody: 1 for the right, -1 for the left.
+        var side = 1.0
+        /// Whether that is late at night, when some of them do something else.
+        var late = false
+        /// What it asks for at a counter.
+        var item: String? = nil
     }
     /// What the app has asked for, which comes before the cat's own plans.
     struct Order { var spec: [String: Any]; var since: Double; var length: Double? }
 
     private(set) var spot = SIMD3<Double>(0, 0, 1)
+    /// How high the top of its ears is above that, which is less when it lies down.
+    private(set) var tall = 240.0
     private(set) var doing: Doing?
     /// How many things it has finished since it last picked up a toy, and when it began this one.
     private(set) var since = 0.0
@@ -22,8 +30,6 @@ final class CatLife {
     /// Where its feet are on the floor, the chair it is on or getting on to, and how far up it is: 0 on the floor, 1 on the seat.
     private var base = SIMD3<Double>(0, 0, 1), seat = SIMD3<Double>(0, 0, 1)
     private(set) var up = 0.0
-    /// The part of the room it is in or heading for, so the picture can follow it.
-    private(set) var heading = 0.0
     private var plan: [Doing] = [], place = "", last = 0.0, arrived = 0.0, following = false
     private static var opened = false
 
@@ -38,7 +44,14 @@ final class CatLife {
         func up(_ n: String, _ times: Double) -> Doing { chair.map { Doing(name: n, at: $0, long: (Catalog.shared.lives[n] ?? 6) * times, sits: true, chair: true) } ?? life(n, times, sits: true) }
         let loaf = life("Loaf", 1, -8, 8, 0.86, sits: true), belly = life("Belly up", 1, -8, 6, 0.86, sits: true)
         guard open else { return [look, sit] }
+        func act(_ n: String, _ long: Double, _ x: Double, _ y: Double = 8, sits: Bool = false) -> Doing { Doing(kind: "action", name: n, at: [x, y, 0.8], long: long, sits: sits) }
         switch room {
+        case "Front yard": return [act("Look around", 8, 12), act("Sit", 12, 16, 2, sits: true), life("Loaf", 1, 10, 6, 0.72, sits: true), life("Look out", 1.5, -92, 4, 0.76)]
+        case "Café": return [up("Sip coffee", 3), up("Relax", 1), Doing(kind: "eat", name: "Strawberry shortcake", at: chair ?? [0, 0, 1], long: Catalog.shared.eatSeconds, sits: true, chair: true), act("Look around", 6, 96)]
+        case "Shops": return [act("Look around", 6, 92), life("Look out", 1.5, 188, 4, 0.76), act("Sit", 12, 92, 2, sits: true)]   // clear of the cart and whoever is waiting at it
+        case "Woods": return [log("Read", 2), log("Relax", 1), act("Look around", 6, 20), life("Look out", 1.5, 0, -10, 0.72)]
+        case "Picnic lawn": return [picnic(["Egg tart", "Onigiri", "Strawberry milk"].randomElement()!), life("Read", 2, 168, 8, 0.72, sits: true), life("Loaf", 1, 168, 10, 0.7, sits: true), act("Look around", 6, 30), life("Dance", 2, 32, 10, 0.72)]
+        case "Park": return [act("Sit", 12, -20, 2, sits: true), life("Read", 2, 10, 2, 0.8, sits: true), life("Loaf", 1, 0, 6, 0.72, sits: true), life("Belly up", 1, 0, 6, 0.72, sits: true), act("Look around", 6, 30)]
         case "Kitchen" where done: return (baked.map { [Doing(kind: "make", name: $0, long: 9.6, dress: true)] } ?? []) + [Doing(kind: "action", name: "Cook a fish", long: 9, dress: true), Doing(kind: "action", name: "Eat noodles", long: 9, dress: true)]
         case "Bedroom": return sleepy ? [tucked] : [tucked, up("Read", 2), up("Relax", 1), belly, look]
         case _ where sleepy && !bed && room == "Living room": return [sleep]
@@ -53,6 +66,9 @@ final class CatLife {
         }
     }
 
+    /// On the fallen tree in the woods, and on the free blanket on the lawn.
+    static func log(_ n: String, _ times: Double) -> Doing { Doing(name: n, at: [70, -40, 0.72], long: (Catalog.shared.lives[n] ?? 6) * times, sits: true, chair: true) }
+    static func picnic(_ food: String) -> Doing { Doing(kind: "eat", name: food, at: [168, 8, 0.72], long: Catalog.shared.eatSeconds, sits: true) }
     /// Under the covers. The bed is got on to the way a chair is.
     static func inBed(_ plush: String, _ long: Double) -> Doing { Doing(kind: "sleep", name: plush, at: Catalog.shared.seats["Bed"] ?? [0, 0, 1], long: long, dress: true, chair: true) }
     /// At the end of the coffee bar, about to go behind it.
@@ -108,6 +124,39 @@ final class CatLife {
         default: return [look]
         }
     }
+    /// What the cat does about something on the street. Empty for the ones that open a page or a door instead.
+    static func outside(_ sight: String?, room: String, not now: String?) -> [Doing] {
+        let c = Catalog.shared, seat = c.seats["Café"] ?? [0, 0, 1]
+        // Up to the door, facing it. The app opens it when the cat gets there.
+        if let s = c.house.shops.first(where: { $0.place == room && $0.sight == sight }) { return [Doing(kind: "door", name: s.name, at: s.door, long: 3)] }
+        func life(_ n: String, _ times: Double, _ x: Double, _ y: Double = 4, _ k: Double = 0.76, sits: Bool = false) -> Doing { Doing(name: n, at: [x, y, k], long: (c.lives[n] ?? 6) * times, sits: sits) }
+        func up(_ n: String, _ times: Double) -> Doing { Doing(name: n, at: seat, long: (c.lives[n] ?? 6) * times, sits: true, chair: true) }
+        func have(_ food: String, _ at: SIMD3<Double>, chair: Bool) -> Doing { Doing(kind: "eat", name: food, at: at, long: c.eatSeconds, sits: true, chair: chair) }
+        switch sight {
+        case "door": return []
+        case "postbox": return [life("Reach left", 1, -160, 10)]
+        case "table": return [up("Sip coffee", 2), have("Strawberry shortcake", seat, chair: true)]
+        case "neighbours": return [life("Look out", 1, 150)]
+        case "letterbox": return [life("Reach left", 1, -34, 6)]
+        case "bins": return [life("Reach right", 1, 6, 6)]
+        case "washing": return [life("Look out", 1, -110)]
+        case "log": return [log("Read", 2)]
+        case "stream": return [life("Look out", 1, -94, 2, 0.72)]
+        case "mushrooms": return [life("Look out", 0.7, -150, 14, 0.7), life("Laugh", 1.5, -150, 14, 0.7)]
+        case "owl": return [life("Look out", 1, -150, -6, 0.72)]
+        case "pines": return [life("Look out", 1, 40, -8, 0.72)]
+        case "picnic": return ["Onigiri", "Strawberry shortcake", "Egg tart", "Strawberry milk"].shuffled().prefix(2).map(picnic)
+        case "blossom": return [life("Look out", 1, -170, -8, 0.7)]
+        case "flags": return [life("Dance", 3, 32, 10, 0.72)]
+        case "pond": return [life("Fish", 2, -88, 10, 0.6, sits: true)]
+        case "bench": return [life("Look out", 0.7, 60), life("Read", 2, 10, 2, 0.8, sits: true)]
+        case "tree": return [life("Look out", 1, -150, -6)]
+        case "apples": return [life("Look out", 0.7, 34, -6), have("Milk", [10, 2, 0.76], chair: false)]
+        default: let x = room == "Shops" ? 92.0 : 10; return [life("Loaf", 1, x, 6, 0.72, sits: true), life("Belly up", 1, x, 6, 0.72, sits: true), Doing(kind: "action", name: "Sit", at: [x + 6, 2, 0.8], long: 12, sits: true)].filter { $0.name != now && (room == "Park" || $0.name != "Belly up") }.randomElement().map { [$0] } ?? []
+        }
+    }
+    /// The things on the street in words, for VoiceOver.
+    static let sightNames = ["pond": "Try to catch a fish", "bench": "Go to the bench", "tree": "Look at the kite", "apples": "Go to the apple tree", "postbox": "Go to the post box", "packs": "Go into the pack shop", "bakery": "Go into the bakery", "log": "Sit on the fallen tree", "stream": "Look at the stream", "mushrooms": "Look at the mushrooms", "owl": "Look at the owl", "pines": "Look at the trees", "picnic": "Have a picnic", "blossom": "Look at the blossom", "flags": "Dance under the flags", "table": "Sit at the café table", "neighbours": "Visit next door", "cafe": "Go into the café", "door": "Go inside", "letterbox": "Check the letterbox", "bins": "Go to the bins", "washing": "Look at the washing"]
     /// How a tap on something is put into words, for VoiceOver.
     static func label(_ t: Thing, room: String, set: [String: String]) -> String? {
         switch (room, t) {
@@ -119,9 +168,37 @@ final class CatLife {
         default: return set[t.rawValue].map { "Go to the \($0.lowercased())" }
         }
     }
+    /// Whether it has nothing left to do that it was asked to.
+    var free: Bool { wish.isEmpty && !finishing }
+    private var finishing: Bool { guard let d = doing else { return false }; return ["order", "door"].contains(d.kind) || d.item != nil }
     private var wish: [Doing] = [], askedAt = -10.0
     /// Drops what it is doing and does this instead, then goes back to its own plans.
-    func ask(_ d: [Doing], now: Double) { guard let f = d.first else { return }; wish = Array(d.dropFirst()); askedAt = now; finished = 0; doing = f; since = now }
+    func ask(_ d: [Doing], now: Double) { guard let f = d.first else { return }; wish = Array(d.dropFirst()); askedAt = now; finished = 0; doing = f; since = now; arrived = 0 }
+    /// The cat it is with or on its way to. `since` is when the two got together, or nothing while the other one waits.
+    var meeting: (who: String, side: Double, asked: Double, since: Double?)? {
+        if let d = later.first { return d.kind == "meet" ? (d.name, d.side, last, nil) : nil }
+        guard let d = doing, d.kind == "meet" else { return nil }; return (d.name, d.side, askedAt, arrived > 0 ? since : nil)
+    }
+    /// Whether it is showing a speech bubble, which goes where its name is.
+    var speaking: Bool { guard let m = meeting, let s = m.since, let says = Catalog.shared.house.meet(m.who, late: doing?.late ?? false)?.says else { return false }; return says.contains { $0.contains(last - s) } }
+    /// Where its feet are on the ground.
+    var feet: SIMD3<Double> { base }
+    /// Going over to another cat on the street, which is at `x` in the same place. It stops on the side it comes from, unless that is out of the picture.
+    static func meet(_ who: String, x: Double, from feet: SIMD3<Double>, late: Bool = false) -> [Doing] {
+        guard let m = Catalog.shared.house.meet(who, late: late) else { return [] }
+        var at = m.at, side = x >= feet.x ? 1.0 : -1
+        if who == "skater" { at = SIMD3(min(max(feet.x, -190), 190), max(feet.y, 2), feet.z) }
+        else if m.gap > 0 { at.x = x - side * m.gap; if abs(at.x) > 190 { side = -side; at.x = x - side * m.gap } } else { side = 1 }
+        return [Doing(kind: "meet", name: who, at: at, long: m.long, sits: m.chair, chair: m.chair, side: side, late: late)]
+    }
+    /// Something to do as soon as it is in the next place, and how much quicker than usual it walks there.
+    var later: [Doing] = [], pace = 1.0
+    /// The street has the same cat on it everywhere, but places count from their own middle. Going to another place, this keeps the cat where it is until it has walked over.
+    func moved(by dx: Double) { base.x += dx; seat.x += dx; spot.x += dx }
+    /// Puts it somewhere at once, for when it comes in through a door.
+    func stand(at p: SIMD3<Double>) { base = p; spot = p; up = 0; doing = nil }
+    /// Straight to where it was going.
+    func hurry() { if abs(base.x) > 190 { base.x = 190 * (base.x < 0 ? -1 : 1); up = 0; spot = base } }
     /// Whether it has got to where it does this.
     var there: Bool { arrived > 0 }
 
@@ -136,18 +213,20 @@ final class CatLife {
         #if DEBUG
         if let d = UserDefaults.standard.string(forKey: "doing"), let i = p.firstIndex(where: { $0.name == d }) { p = [p[i]] }
         #endif
-        plan = p; doing = nil; if !CatLife.opened, let f = p.first { spot = f.at; base = SIMD3(f.at.x, f.chair ? 2 : f.at.y, f.at.z); seat = f.at; up = f.chair ? 1 : 0; heading = f.at.x }; CatLife.opened = true
+        plan = p; doing = nil; if !CatLife.opened, let f = p.first { spot = f.at; base = SIMD3(f.at.x, f.chair ? 2 : f.at.y, f.at.z); seat = f.at; up = f.chair ? 1 : 0 }; CatLife.opened = true
+        if !later.isEmpty { let d = later; later = []; ask(d, now: last) }
     }
 
     /// One picture of the cat. `order` interrupts: being petted, playing with a toy, or having something to eat.
     /// `chair` is the room's chair, for eating and for toys that are used sitting down.
     func picture(now: Double, order: Order?, walking: Bool, left: Bool, calm: Bool, chair: SIMD3<Double>? = nil) -> [String: Any] {
-        let gap = min(0.2, max(0, now - last)); last = now
+        let gap = min(0.2, max(0, now - last)); last = now; tall = 240
         if doing == nil || (order == nil && !walking && now - since > doing!.long && arrived > 0) { next(now) }
         let kind = order?.spec["kind"] as? String, petted = kind == "face"
         if !petted {
             let lap = kind == "eat" || kind == "play" && Catalog.shared.lapToys.contains(order!.spec["name"] as? String ?? ""), asked = kind != nil, onto: SIMD3<Double>? = asked ? (lap ? chair : nil) : doing!.chair ? doing!.at : nil
-            let to = onto.map { SIMD3($0.x, 2, $0.z) } ?? (asked ? SIMD3(0, 0, 1) : doing!.at); heading = to.x
+            let to = onto.map { SIMD3($0.x, 2, $0.z) } ?? (asked ? SIMD3(0, 0, 1) : doing!.at)
+            if asked, doing!.kind == "meet" { next(now) }   // nobody is kept waiting while it eats
             if asked { following = true } else if following { following = false; if doing!.kind != "sleep", now - askedAt > 0.8 { next(now); return picture(now: now, order: nil, walking: walking, left: left, calm: calm, chair: chair) } }
             // Down off one chair, across the floor, and up on to the next.
             var step = ""
@@ -158,16 +237,17 @@ final class CatLife {
             else if let onto, up < 1 { seat = onto; up = min(1, up + gap / 0.32); step = up < 1 ? "Hop" : "" }
             spot = up > 0 ? base + (seat - base) * up - SIMD3(0, sin(up * .pi) * 34, 0) : base
             let at = [spot.x, spot.y, spot.z], clock = now.truncatingRemainder(dividingBy: 60)
-            if step == "Walk" { arrived = 0; return ["kind": "action", "name": "Walk", "t": clock * 1.7, "flip": walking ? left : to.x < base.x, "at": at] }
+            if step == "Walk" { arrived = 0; return ["kind": "action", "name": "Walk", "t": clock * 1.7 * pace, "flip": walking ? left : to.x < base.x, "at": at] }
             if step == "Hop" { arrived = 0; return ["kind": "face", "name": "Bored", "sit": true, "chair": true, "t": clock, "at": at] }
             if arrived == 0 { arrived = now; if order == nil { since = now } }
         }
         var s: [String: Any]
         if let order { s = order.spec; var t = now - max(order.since, petted ? 0 : arrived); if let l = order.length { t = min(t, l) }; s["t"] = t; if petted { s["sit"] = doing!.sits || up > 0 } }
-        else { s = ["kind": doing!.kind, "name": doing!.name, "t": now - since]; if doing!.kind == "sleep" { s["plush"] = doing!.name } }
+        else { s = ["kind": doing!.kind, "name": doing!.name, "t": now - since]; if doing!.kind == "sleep" { s["plush"] = doing!.name }; if doing!.kind == "door" { s["kind"] = "life"; s["name"] = "Look out" }; if doing!.kind == "hello" { s["kind"] = "life" }; if let i = doing!.item { s["item"] = i }; if doing!.kind == "meet" { s["side"] = doing!.side; s["late"] = doing!.late; if let l = Catalog.shared.house.meet(doing!.name, late: doing!.late)?.low, l > 0, now - since > l { tall = 165 } } }
+        if order == nil, ["Loaf", "Belly up"].contains(doing!.name) { tall = doing!.name == "Loaf" ? 200 : 165 }
         s["chair"] = up > 0; s["at"] = [spot.x, spot.y, spot.z]; return s
     }
-    private func walk(_ to: SIMD3<Double>, _ gap: Double) { let d = to - base, far = (d.x * d.x + d.y * d.y).squareRoot(), step = 210 * gap; if far <= step { base = to } else { base += d * (step / far) } }
+    private func walk(_ to: SIMD3<Double>, _ gap: Double) { let d = to - base, far = (d.x * d.x + d.y * d.y).squareRoot(), step = 210 * pace * gap; if far <= step { base = to } else { base += d * (step / far) } }
     private func next(_ now: Double) {
         if !wish.isEmpty { doing = wish.removeFirst(); since = now; finished += 1; return }
         if doing != nil { finished += 1; plan.append(plan.removeFirst()) }

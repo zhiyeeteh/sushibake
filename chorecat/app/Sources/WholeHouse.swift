@@ -29,11 +29,11 @@ struct WholeHouse: View {
 
     var body: some View {
         GeometryReader { g in
-            let p = Plan(g.size, top: edges.top + 64, bottom: max(24, edges.bottom + 14)), r = p.rect(store.house.rooms[into ?? at].name), (unit, floor) = HouseView.scale(CGSize(width: g.size.width, height: panel), full: full), big = unit / p.unit, low = floor - (p.rooms[store.house.rooms[into ?? at].name] == nil ? 40 : 84), s = big + (1 - big) * zoom
+            let p = Plan(g.size, top: edges.top + 64, bottom: max(24, edges.bottom + 14)), r = p.rect(store.house.stops[into ?? (outside ? store.house.outdoors.count : at)].name), (unit, floor) = HouseView.scale(CGSize(width: g.size.width, height: panel), full: full), big = unit / p.unit, low = floor - (p.rooms[store.house.stops[into ?? at].name] == nil ? 40 : 84), s = big + (1 - big) * zoom
             house(p).frame(width: g.size.width, height: g.size.height)
                 .scaleEffect(s, anchor: .topLeading).offset(x: (g.size.width / 2 - r.midX * big) * (1 - zoom), y: (panel - low * unit - r.maxY * big) * (1 - zoom))
                 .overlay(alignment: .top) {
-                    HStack { Coins(amount: store.save.coins); Spacer(); Button { leave(at) } label: { Image(systemName: "xmark").font(.body.weight(.black)).frame(width: 44, height: 44).background(.white, in: .circle).overlay(Circle().stroke(Pen.ink, lineWidth: Pen.line)).contentShape(.circle) }.buttonStyle(.plain).accessibilityLabel("Back to the \(store.house.rooms[at].name.lowercased())") }
+                    HStack { Coins(amount: store.save.coins); Spacer(); if !outside { Button("Go outside") { leave(store.house.outdoors.count - 1) }.buttonStyle(InkButton(fill: Pen.yellow)) }; Button { leave(at) } label: { Image(systemName: "xmark").font(.body.weight(.black)).frame(width: 44, height: 44).background(.white, in: .circle).overlay(Circle().stroke(Pen.ink, lineWidth: Pen.line)).contentShape(.circle) }.buttonStyle(.plain).accessibilityLabel("Back to the \(store.house.stops[at].name.lowercased())") }
                         .padding(.horizontal, 16).padding(.top, max(16, edges.top)).opacity(zoom)
                 }
         }
@@ -42,18 +42,22 @@ struct WholeHouse: View {
         .task {
             // Everything is drawn one after another, so when this last picture is ready the whole house is.
             try? await Task.sleep(for: .seconds(0.05)); _ = await InkEngine.shared.still(["kind": "bit", "name": "star", "n": UUID().uuidString], box: Box.bit, scale: 0.2); try? await Task.sleep(for: .seconds(0.05))
+            if outside { zoom = 1; withAnimation(.easeOut(duration: 0.25)) { shown = true }; return }   // there is no room to pull back from
             shown = true; withAnimation(calm ? nil : .smooth(duration: 0.6)) { zoom = 1 }
         }
         .accessibilityAddTraits(.isModal).accessibilityAction(.escape) { leave(at) }
     }
+    private var outside: Bool { store.house.isOutside(store.house.stops[at].name) }
     private func leave(_ i: Int) {
         guard into == nil, zoom == 1 else { return }
-        into = i; go(i); Buzz.hit(.soft)
+        Buzz.hit(.soft)
+        if store.house.isOutside(store.house.stops[i].name) { go(i); withAnimation(.easeOut(duration: 0.25)) { shown = false } completion: { close() }; return }   // back out on the street
+        into = i; go(i)
         withAnimation(calm ? nil : .smooth(duration: 0.55)) { zoom = 0 } completion: { withAnimation(.easeOut(duration: 0.15)) { shown = false } completion: { close() } }
     }
 
     private func house(_ p: Plan) -> some View {
-        let page = CGRect(origin: .zero, size: p.size), cat = store.house.rooms[at].name
+        let page = CGRect(origin: .zero, size: p.size), cat = store.house.stops[at].name
         return ZStack(alignment: .topLeading) {
             InkStill(spec: ["kind": "garden", "w": Double(p.size.width), "h": Double(p.size.height), "y": Double(p.ground), "night": HouseView.night, "pen": 0.55], box: page)
             InkStill(spec: p.js.merging(["kind": "outside", "part": "back"]) { a, _ in a }, box: page)
@@ -69,7 +73,7 @@ struct WholeHouse: View {
             life(r, box, u, cat: cat)
             cover(r)
         }
-        .contentShape(.rect).onTapGesture { leave(store.house.rooms.firstIndex { $0.name == r.name }!) }.modifier(Spoken(text: words(r, cat)))
+        .contentShape(.rect).onTapGesture { leave(store.house.stops.firstIndex { $0.name == r.name }!) }.modifier(Spoken(text: words(r, cat)))
     }
     private func attic(_ p: Plan, cat: Bool) -> some View {
         let r = store.house.room("Attic"), a = p.attic, u = p.unit, w = a.width / u, h = a.height / u, box = CGRect(x: -w / 2, y: 40 - h, width: w, height: h)
@@ -79,7 +83,7 @@ struct WholeHouse: View {
             life(r, box, u, cat: cat).clipShape(tri)
             cover(r).clipShape(tri)
         }
-        .frame(width: a.width, height: a.height).contentShape(tri).onTapGesture { leave(store.house.rooms.firstIndex { $0.name == "Attic" }!) }.modifier(Spoken(text: words(r, cat))).offset(x: a.minX, y: a.minY)
+        .frame(width: a.width, height: a.height).contentShape(tri).onTapGesture { leave(store.house.stops.firstIndex { $0.name == "Attic" }!) }.modifier(Spoken(text: words(r, cat))).offset(x: a.minX, y: a.minY)
     }
     /// The cat, its toys and any mess, at the size of the room.
     private func life(_ r: House.Room, _ box: CGRect, _ u: CGFloat, cat: Bool) -> some View {

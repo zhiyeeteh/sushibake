@@ -8,17 +8,17 @@ const box = (x0, y0, x1, y1) => [[x0, y0, 1], [x1, y0, 1], [x1, y1, 1], [x0, y1,
 const RED = '#e2543a', CORAL = '#f07a5e', PINK = '#f7a6c2', ROSE = '#ef5160', BLUE = '#5a8dee', SKY = '#bfe6f7', YEL = '#ffd84a', CREAM = '#fff6e6', WOOD = '#c98b52', DWOOD = '#a9693c', GREEN = '#4f9d62', MINT = '#8fd6bd', LILAC = '#b9a5ec', PURPLE = '#6f5cc0', GREY = '#c9d2d8', DARK = '#4b4a57';
 const each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
 const paw = (sh, x, y, r, c) => { sh.blob(x, y + r * .3, r * .62, r * .5, c); [-.75, -.25, .25, .75].forEach(k => sh.dot(x + k * r, y - r * (.62 - Math.abs(k) * .45), r * .23, c)); };
-const spots = (sh, dx, dy, f) => { let r = 0; for (let y = -70; y > -640; y -= dy, r++) for (let x = -270 + (r % 2) * dx / 2; x < 300; x += dx) f(x, y); };
-const wall = (sh, c) => sh.fill(box(-300, -760, 300, -46), c);
+const spots = (sh, dx, dy, f) => { let r = 0; for (let y = -70; y > -920; y -= dy, r++) for (let x = -270 + (r % 2) * dx / 2; x < 300; x += dx) f(x, y); };
+const wall = (sh, c) => sh.fill(box(-300, -920, 300, -46), c);
 
 // Wallpaper and rugs fit any room. A price of 0 means everyone has it.
 const WALLS = {
-  'Mint stripes': [0, sh => { wall(sh, '#8fcdbd'); for (let x = -290; x < 300; x += 56) sh.fill(box(x, -760, x + 22, -46), '#76b8a7'); }],
-  'Lemon checks': [0, sh => { wall(sh, '#ffe9a8'); for (let x = -290; x < 300; x += 48) sh.fill(box(x, -760, x + 16, -46), '#ffdc7a'); for (let y = -70; y > -760; y -= 48) sh.add(`<path d="M-300 ${y}L300 ${y}L300 ${y + 16}L-300 ${y + 16}Z" fill="#ffc93c" opacity="0.35"/>`); }],
+  'Mint stripes': [0, sh => { wall(sh, '#8fcdbd'); for (let x = -290; x < 300; x += 56) sh.fill(box(x, -920, x + 22, -46), '#76b8a7'); }],
+  'Lemon checks': [0, sh => { wall(sh, '#ffe9a8'); for (let x = -290; x < 300; x += 48) sh.fill(box(x, -920, x + 16, -46), '#ffdc7a'); for (let y = -70; y > -920; y -= 48) sh.add(`<path d="M-300 ${y}L300 ${y}L300 ${y + 16}L-300 ${y + 16}Z" fill="#ffc93c" opacity="0.35"/>`); }],
   'Lilac dots': [0, sh => { wall(sh, '#c9bdf0'); spots(sh, 62, 44, (x, y) => sh.dot(x, y, 6, '#e6defc')); }],
-  'Sky tiles': [0, sh => { wall(sh, '#bfe3f2'); for (let x = -300; x < 300; x += 50) sh.line([[x, -760], [x, -48]], { col: '#94cbe2', w: .7 }); for (let y = -48; y > -760; y -= 50) sh.line([[-300, y], [300, y]], { col: '#94cbe2', w: .7 }); }],
+  'Sky tiles': [0, sh => { wall(sh, '#bfe3f2'); for (let x = -300; x < 300; x += 50) sh.line([[x, -920], [x, -48]], { col: '#94cbe2', w: .7 }); for (let y = -48; y > -920; y -= 50) sh.line([[-300, y], [300, y]], { col: '#94cbe2', w: .7 }); }],
   'Peach bands': [0, sh => { wall(sh, '#ffc9a3'); sh.fill(box(-300, -190, 300, -46), '#f7a677'); sh.fill(box(-300, -214, 300, -202), '#fff6e6'); }],
-  'Latte stripes': [0, sh => { wall(sh, '#f3dcc0'); for (let x = -290; x < 300; x += 64) { sh.fill(box(x, -760, x + 26, -46), '#e6c49c'); sh.fill(box(x + 34, -760, x + 38, -46), '#fff3e2'); } }],
+  'Latte stripes': [0, sh => { wall(sh, '#f3dcc0'); for (let x = -290; x < 300; x += 64) { sh.fill(box(x, -920, x + 26, -46), '#e6c49c'); sh.fill(box(x + 34, -920, x + 38, -46), '#fff3e2'); } }],
   'Sunny yellow': [0, sh => { wall(sh, '#ffefb5'); spots(sh, 70, 54, (x, y) => { sh.dot(x, y, 4, '#ffd96b'); each(6, i => sh.dot(x + Math.cos(i / 6 * TAU) * 9, y + Math.sin(i / 6 * TAU) * 9, 2.6, '#ffe28a')); }); }],
   'Pink hearts': [40, sh => { wall(sh, '#ffc4d6'); spots(sh, 74, 58, (x, y) => sh.fill(heart(x, y, 11), '#f58fb0')); }],
   'Fish scales': [50, sh => { wall(sh, '#6bb7c9'); spots(sh, 52, 26, (x, y) => sh.line([[x - 26, y - 13], [x - 18, y + 5], [x, y + 13], [x + 18, y + 5], [x + 26, y - 13]], { col: '#a8dbe5', w: .9 })); }],
@@ -123,7 +123,7 @@ const COFFEE = { price: 0, floor: 'cream', labels: ['Machine', 'Treats', 'Wall']
     'Menu board': [0, sh => { sh.shape(box(-254, -384, -118, -256), WOOD); sh.shape(box(-243, -373, -129, -267), '#3b4a44', { w: .8 }); const o = { col: '#fff6e6', w: .9 }; sh.line([[-226, -352], [-226, -334], [-208, -334], [-208, -352]], o); sh.line([[-208, -348], [-200, -344], [-208, -338]], o); [-350, -340].forEach(y => sh.line([[-190, y], [-146, y]], o)); [-318, -302, -286].forEach((y, i) => { sh.line([[-230, y], [-180 + i * 8, y]], o); sh.line([[-156, y], [-142, y]], { col: '#ffd84a', w: 1 }); }); }],
     'Cup shelf': [40, sh => { shelf(sh, -340); shelf(sh, -276); [[-238, ROSE], [-206, YEL], [-174, BLUE], [-142, '#fff']].forEach(([x, c]) => mug(sh, x, -340, c, .95)); jar(sh, -250, -276, 26, 32, '#7a4a2c', DWOOD); jar(sh, -214, -276, 26, 26, '#a9693c', DWOOD); mug(sh, -160, -276, MINT, 1.05); mug(sh, -130, -276, PINK, .8); }],
     'Cup sign': [50, sh => { sh.line([[-250, -392], [-122, -392]], { w: 1.8 }); [-226, -146].forEach(x => sh.line([[x, -392], [x, -374]], { w: .8 })); sh.oval(-186, -318, 62, 56, CREAM); sh.line([[-154, -330], [-134, -328], [-138, -306], [-158, -302]], { w: 2 }); sh.shape([[-222, -338, 1], [-154, -338, 1], [-164, -292], [-188, -286], [-212, -292]], RED); sh.fill(heart(-188, -314, 11), '#fff'); [-200, -178].forEach(x => sh.line([[x, -346], [x + 5, -353], [x - 1, -360]], { w: 1 })); }],
-  }, fixed: (sh, n) => { shopWindow(sh, n, -92, -440, 262, -184); sh.line([[8, -760], [8, -372]], { w: 1.1 }); sh.shape([[-42, -330, 1], [-32, -356], [8, -374], [48, -356], [58, -330, 1]], CORAL); sh.oval(8, -326, 12, 9, '#fff3b0', { w: .8 }); plant(sh, 'tulips', 112, -186, .7, BLUE); }, chair: sh => chair(sh, 2, -4, '#a9693c', CORAL, true) };
+  }, fixed: (sh, n) => { shopWindow(sh, n, -92, -440, 262, -184); sh.line([[8, -920], [8, -372]], { w: 1.1 }); sh.shape([[-42, -330, 1], [-32, -356], [8, -374], [48, -356], [58, -330, 1]], CORAL); sh.oval(8, -326, 12, 9, '#fff3b0', { w: .8 }); plant(sh, 'tulips', 112, -186, .7, BLUE); }, chair: sh => chair(sh, 2, -4, '#a9693c', CORAL, true) };
 const ATTIC = { price: 0, floor: 'wood', labels: ['Big plant', 'Corner', 'Hanging'], start: ['Sunny yellow', 'Straw rug'], left: {
     'Monstera': [0, sh => { plant(sh, 'monstera', -186, -20, 1.02, RED); plant(sh, 'succulent', -108, -16, .9, YEL); }],
     'Lemon tree': [60, sh => { sh.shape(box(-195, -150, -183, -60), DWOOD); [[-226, -164, 40], [-154, -160, 40], [-190, -208, 48], [-190, -156, 44]].forEach(([x, y, r]) => sh.blob(x, y, r + 3, r, INK)); [[-226, -164, 40], [-154, -160, 40], [-190, -208, 48], [-190, -156, 44]].forEach(([x, y, r]) => sh.blob(x, y, r, r - 3, LEAF)); [[-228, -176], [-196, -222], [-150, -170], [-184, -166], [-214, -142], [-164, -204]].forEach(([x, y]) => sh.oval(x, y, 10, 12, YEL, { w: .8, rot: .4 })); put(sh, -189, -20, 1.3, () => pt(sh, BLUE, 27, 38)); }],
@@ -133,10 +133,10 @@ const ATTIC = { price: 0, floor: 'wood', labels: ['Big plant', 'Corner', 'Hangin
     'Plant ladder': [70, sh => { sh.shape([[128, -16, 1], [174, -258, 1], [184, -258, 1], [140, -16, 1]], DWOOD); sh.shape([[264, -16, 1], [218, -258, 1], [208, -258, 1], [252, -16, 1]], DWOOD); [[-76, 122, 270], [-146, 138, 254], [-214, 154, 238]].forEach(([y, a, b]) => sh.shape(box(a, y, b, y + 10), WOOD)); plant(sh, 'succulent', 152, -76, .95, YEL); plant(sh, 'herb', 196, -76, .9, ROSE); plant(sh, 'cactus', 242, -76, .5, BLUE); plant(sh, 'tulips', 168, -146, .56, '#fff'); plant(sh, 'succulent', 218, -146, .85, LILAC); plant(sh, 'trail', 196, -214, .58, PINK); }],
     'Sunflowers': [90, sh => { [[150, -214, 28], [204, -262, 32], [246, -196, 26]].forEach(([x, y, r], i) => { sh.line([[198 + (x - 198) * .2, -70], [x, y]], { w: 2.2, col: DLEAF }); leaf(sh, 198 + (x - 198) * .55, -130, 36, 11, i ? 1.1 : -1.1); const P = []; each(20, j => { const a = j / 20 * TAU, q = j % 2 ? r * .74 : r * 1.2; P.push([x + Math.cos(a) * q, y + Math.sin(a) * q, j % 2]); }); sh.shape(P, YEL, { w: .9 }); sh.oval(x, y, r * .5, r * .5, '#8a4f2c', { w: .8 }); }); put(sh, 198, -20, 1.5, () => pt(sh, CORAL, 28, 36)); }],
   }, art: {
-    'Hanging pothos': [0, sh => { hang(sh, -196, -300, -760, 1.05, RED); hang(sh, -104, -356, -760, .7, '#fff'); }],
+    'Hanging pothos': [0, sh => { hang(sh, -196, -300, -528, 1.05, RED); hang(sh, -104, -356, -712, .7, '#fff'); }],
     'Dried flowers': [30, sh => { sh.line([[-280, -388], [-186, -372], [-92, -388]], { w: 1 }); [[-240, PINK, -.1], [-186, YEL, .04], [-132, LILAC, .1]].forEach(([x, c, a]) => group(sh, `translate(${x} -372) rotate(${f1(a * 57)})`, () => { [-10, 0, 10].forEach(q => sh.line([[q * .3, 4], [q, 56]], { w: 1, col: DLEAF })); [[-13, 62], [0, 70], [13, 62], [-6, 52], [7, 52]].forEach(([p, q]) => sh.oval(p, q, 9, 9, c, { w: .7 })); sh.shape(box(-7, 8, 7, 18), WOOD, { w: .7 }); })); }],
     'Flower shelf': [50, sh => { shelf(sh); plant(sh, 'tulips', -230, -282, .82, YEL); plant(sh, 'succulent', -186, -282, 1, ROSE); plant(sh, 'tulips', -142, -282, .82, MINT); }],
-  }, fixed: (sh, n) => { [-1, 1].forEach(d => { sh.shape([[d * 330, -330, 1], [d * 292, -330, 1], [d * 60, -800, 1], [d * 330, -800, 1]], WOOD); sh.line([[d * 300, -396], [d * 110, -780]], { w: .7, col: DWOOD }); }); gable(sh, n, -78, 258, -170, -346, -446); }, desk: true, over: null };
+  }, fixed: (sh, n) => { [-1, 1].forEach(d => { sh.shape([[d * 330, -330, 1], [d * 292, -330, 1], [0, -922, 1], [0, -960, 1], [d * 330, -960, 1]], WOOD); sh.line([[d * 300, -396], [d * 60, -882]], { w: .7, col: DWOOD }); }); gable(sh, n, -78, 258, -170, -346, -446); }, desk: true, over: null };
 // The desk in the attic. The cat sits behind it, facing us, so the chair is drawn first, then the cat, then the desk again on top.
 const DESK = [0, -86, .8];   // the seat
 function laptopBack(sh) {
@@ -173,7 +173,7 @@ const ROOMS = {
     'Fish picture': [0, sh => frame(sh, RED, () => fish(sh, B, -188, -318, -.08))],
     'Wall clock': [30, sh => { sh.oval(-186, -318, 52, 52, YEL); sh.oval(-186, -318, 40, 40, '#fff', { w: .9 }); each(12, i => { const a = i / 12 * TAU; sh.dot(-186 + Math.cos(a) * 32, -318 + Math.sin(a) * 32, i % 3 ? 1.6 : 3); }); sh.line([[-186, -318], [-186, -342]], { w: 1.2 }); sh.line([[-186, -318], [-168, -310]], { w: 1.2 }); [-1, 1].forEach(d => sh.shape([[-186 + d * 44, -346, 1], [-186 + d * 42, -376, 1], [-186 + d * 18, -364, 1]], YEL)); }],
     'Bookshelf': [50, sh => { shelf(sh); [[-250, 20, 58, ROSE], [-229, 16, 66, BLUE], [-212, 22, 52, YEL], [-189, 15, 62, GREEN]].forEach(([x, w, h, c]) => { sh.shape(box(x, -282 - h, x + w, -282), c, { w: .9 }); sh.line([[x + 4, -282 - h + 12], [x + w - 4, -282 - h + 12]], { col: '#fff', w: .8 }); }); sh.shape(rotAt(box(-9, -56, 9, 0), -158, -284, .28), LILAC, { w: .9 }); }],
-  }, fixed: (sh, n) => { bigWindow(sh, n, -94, -446, 262, -142); hang(sh, 214, -334, -760, .86, YEL); plant(sh, 'succulent', -14, -144, .74, CORAL); }, over: coffeeTable },
+  }, fixed: (sh, n) => { bigWindow(sh, n, -94, -446, 262, -142); hang(sh, 214, -334, -920, .86, YEL); plant(sh, 'succulent', -14, -144, .74, CORAL); }, over: coffeeTable },
 
   Kitchen: { price: 0, floor: 'cream', labels: ['Fridge', 'Cooker', 'Wall'], start: ['Lemon checks', 'Checked mat'], left: {
     'White fridge': [0, sh => fridge(sh, '#ffffff', DARK, () => { sh.shape(rotAt(box(-14, -16, 14, 16), -216, -204, -.1), '#fff3b0', { w: .7 }); sh.dot(-217, -222, 4, ROSE); })],
@@ -203,7 +203,7 @@ const ROOMS = {
     'Soap shelf': [0, sh => { shelf(sh); jar(sh, -248, -282, 34, 44, BLUE, '#fff'); jar(sh, -206, -282, 26, 30, PINK, '#fff'); jar(sh, -172, -282, 34, 52, '#fff', ROSE); sh.fill(star(-155, -308, 11), YEL); [[-226, -350, 9], [-206, -364, 6], [-240, -372, 5]].forEach(([x, y, r]) => sh.oval(x, y, r, r, '#e8f7fd', { w: .6 })); }],
     'Duck poster': [30, sh => frame(sh, BLUE, () => { sh.fill(box(-240, -292, -130, -268), '#7db8e6'); sh.shape([[-226, -304], [-210, -322], [-190, -316], [-184, -340], [-164, -348], [-150, -334], [-154, -314], [-160, -290], [-200, -284]], YEL); sh.shape([[-152, -334], [-134, -328], [-152, -322]], '#ff9a3c', { w: .8 }); sh.dot(-166, -334, 3.5); })],
     'Sock line': [40, sh => { sh.line([[-272, -372], [-186, -352], [-100, -372]], { w: .9 }); [[-246, ROSE, -.08], [-206, BLUE, .05], [-166, GREEN, -.05], [-128, PURPLE, .08]].forEach(([x, c, a]) => { sock(sh, x, -322, c, 1, a); sh.shape(box(x - 3, -362, x + 3, -348), WOOD, { w: .6 }); }); }],
-  }, fixed: (sh, n) => { roundWindow(sh, n, 88, -292, 140); hang(sh, 232, -352, -760, .72, '#fff'); } },
+  }, fixed: (sh, n) => { roundWindow(sh, n, 88, -292, 140); hang(sh, 232, -352, -920, .72, '#fff'); } },
 
   Bedroom: { price: 0, floor: 'dark', labels: ['Bed', 'Wardrobe', 'Wall'], start: ['Lilac dots', 'Cloud rug'], left: {
     'Wooden bed': [0, sh => bed(sh, 'Wooden bed', WOOD)],
@@ -231,7 +231,7 @@ const ROOMS = {
     'Big mirror': [0, sh => { sh.shape(box(-254, -380, -118, -262), WOOD); const P = box(-243, -369, -129, -273); sh.fill(P, '#e3f2f8'); sh.inside(P, () => { [[-240, 22], [-190, 10]].forEach(([x, w]) => sh.fill([[x, -262, 1], [x + 90, -380, 1], [x + 90 + w, -380, 1], [x + w, -262, 1]], '#fff')); }); sh.line(P, { closed: true, w: .8 }); }],
     'Muscle poster': [30, sh => frame(sh, PURPLE, () => { sh.fill(box(-240, -370, -130, -268), YEL); group(sh, 'translate(-186 -268) scale(.33)', () => drawCat(sh, 'Marmalade', 'Gym kit', 1, { blink: false, face: 'Fierce', S: [[-74, -84], [76, -84]], L: [-112, -150], R: [116, -150], bend: [40, -40] })); })],
     'Medals': [40, sh => { sh.shape(box(-256, -372, -116, -362), WOOD); [[-236, ROSE, YEL], [-204, BLUE, GREY], [-168, GREEN, '#e0a36a'], [-136, PURPLE, YEL]].forEach(([x, c, m], i) => { const y = -310 + (i % 2) * 12; sh.shape([[x - 11, -362, 1], [x + 11, -362, 1], [x + 4, y, 1], [x - 4, y, 1]], c, { w: .8 }); sh.oval(x, y + 14, 15, 15, m); sh.fill(star(x, y + 14, 8), '#fff'); }); }],
-  }, fixed: (sh, n) => { bigWindow(sh, n, -92, -440, 262, -158); hang(sh, 226, -340, -760, .78, YEL); } },
+  }, fixed: (sh, n) => { bigWindow(sh, n, -92, -440, 262, -158); hang(sh, 226, -340, -920, .78, YEL); } },
 
   Attic: ATTIC,
 };
@@ -274,13 +274,13 @@ function roundWindow(sh, night, x, y, r) {
 }
 const FLOORS = { wood: ['#e3a861', '#cf9048'], dark: ['#b98258', '#9c6843'], cream: ['#fff3da', '#e5cfa4'], blue: ['#e4f1f6', '#a9cbd9'], rubber: ['#8b93a5', '#747c90'] };
 function floor(sh, kind) {
-  const [c, d] = FLOORS[kind]; sh.fill(box(-300, -48, 300, 240), c); const o = { col: d, w: 1 }, rows = [-48, -18, 18, 62, 116, 180];
+  const [c, d] = FLOORS[kind]; sh.fill(box(-300, -48, 300, 370), c); const o = { col: d, w: 1 }, rows = [-48, -18, 18, 62, 116, 180, 256, 346];
   if (kind === 'rubber') { let i = 0; rows.slice(1).forEach((y, r) => { for (let x = -270 + (r % 2) * 40; x < 290; x += 80, i++) sh.dot(x + (i % 3) * 9, y - 8 + (i % 2) * 14, 2.6, i % 4 ? d : YEL); }); return; }
   rows.slice(1).forEach(y => sh.line([[-300, y], [300, y]], o));
-  if (kind === 'cream' || kind === 'blue') for (let i = -8; i <= 8; i++) sh.line([[i * 58, -48], [i * 100, 240]], o); else rows.slice(1).forEach((y, r) => { for (let x = -240 + (r % 2) * 110; x < 290; x += 220) sh.line([[x, rows[r]], [x, y]], o); });
+  if (kind === 'cream' || kind === 'blue') for (let i = -8; i <= 8; i++) sh.line([[i * 58, -48], [i * 119, 370]], o); else rows.slice(1).forEach((y, r) => { for (let x = -240 + (r % 2) * 110; x < 290; x += 220) sh.line([[x, rows[r]], [x, y]], o); });
 }
 function doorway(sh, x) {   // half of a wall seen end-on, with an opening the cat walks through
-  const d = Math.sign(x), P = box(x - d * 15, -760, x + d * 30, -352); sh.fill(P, CREAM); sh.line([[x - d * 15, -760], [x - d * 15, -352, 1], [x + d * 30, -352]]); sh.fill(box(x - d * 7, -352, x + d * 20, -46), '#fffaf0'); sh.line([[x - d * 7, -352], [x - d * 7, -46]], { w: .9 }); sh.fill([[x - d * 7, -48, 1], [x + d * 20, -48, 1], [x + d * 20, 240, 1], [x - d * 24, 240, 1]], '#fffaf0'); sh.line([[x - d * 7, -48], [x - d * 24, 240]], { w: .9 });
+  const d = Math.sign(x), P = box(x - d * 15, -920, x + d * 30, -352); sh.fill(P, CREAM); sh.line([[x - d * 15, -920], [x - d * 15, -352, 1], [x + d * 30, -352]]); sh.fill(box(x - d * 7, -352, x + d * 20, -46), '#fffaf0'); sh.line([[x - d * 7, -352], [x - d * 7, -46]], { w: .9 }); sh.fill([[x - d * 7, -48, 1], [x + d * 20, -48, 1], [x + d * 20, 370, 1], [x - d * 32, 370, 1]], '#fffaf0'); sh.line([[x - d * 7, -48], [x - d * 32, 370]], { w: .9 });
 }
 const SPOTS = ['walls', 'rug', 'left', 'right', 'art'];
 const start = n => { const r = ROOMS[n]; return { walls: r.start[0], rug: r.start[1], left: Object.keys(r.left)[0], right: Object.keys(r.right)[0], art: Object.keys(r.art)[0] }; };
@@ -292,7 +292,7 @@ function room(sh, name, night, set, mini, things_on = []) {   // mini: for the w
 // The attic as the house view shows it: under the point of the roof. P is the shape of the roof's inside, in room units.
 function loft(sh, night, set, P, on = []) {
   const s = { ...start('Attic'), ...(set || {}) }, get = k => things('Attic', k)[s[k]] || Object.values(things('Attic', k))[0];
-  sh.inside(P, () => { group(sh, 'scale(2.2 1)', () => get('walls')[1](sh)); sh.fill(box(-700, -48, 700, 200), FLOORS.wood[0]); sh.line([[-700, -48], [700, -48]], { w: .9 }); gable(sh, night, -130, 130, -136, -264, -346); office(sh); desk(sh, on); get('left')[1](sh); get('right')[1](sh); hang(sh, 196, -214, -760, .8, YEL); plant(sh, 'tulips', -330, -14, 1, YEL); plant(sh, 'succulent', -398, -14, .9, BLUE); plant(sh, 'herb', 330, -14, 1, ROSE); plant(sh, 'succulent', 402, -14, .9, CORAL); });
+  sh.inside(P, () => { group(sh, 'scale(2.2 1)', () => get('walls')[1](sh)); sh.fill(box(-700, -48, 700, 200), FLOORS.wood[0]); sh.line([[-700, -48], [700, -48]], { w: .9 }); gable(sh, night, -130, 130, -136, -264, -346); office(sh); desk(sh, on); get('left')[1](sh); get('right')[1](sh); hang(sh, 196, -214, -920, .8, YEL); plant(sh, 'tulips', -330, -14, 1, YEL); plant(sh, 'succulent', -398, -14, .9, BLUE); plant(sh, 'herb', 330, -14, 1, ROSE); plant(sh, 'succulent', 402, -14, .9, CORAL); });
 }
 // The outside of the house, in points. rooms are [x, y, w, h]; roof is the inside of the attic; w is the whole width.
 function outside(sh, o) {
@@ -326,10 +326,15 @@ const MESS = {
   clean: sh => { dust(sh, -46, 10, 27, 1); dust(sh, 12, 13, 36, 2); dust(sh, 62, 10, 20, 3); [[-14, 16], [36, 18], [-78, 12], [86, 14]].forEach(([x, y]) => sh.dot(x, y, 2.6, '#a98a5f')); },
   bins: sh => { sh.shape([[-10, -62, 1], [-26, -80], [-8, -76], [2, -86], [12, -76], [28, -82], [12, -62, 1]], DARK); sh.shape([[-10, -62, 1], [12, -62, 1], [38, -40], [46, -4], [32, 12], [-32, 12], [-44, -4], [-34, -42]], DARK); sh.line([[-26, -34], [-32, -14], [-26, 0]], { col: '#7d7b8c', w: 1.2 }); sh.shape([[-14, -66, 1], [16, -66, 1], [15, -58, 1], [-13, -58, 1]], ROSE, { w: .8 }); sh.shape([[50, 10], [58, -10], [74, -14], [68, -4, 1], [84, -2], [76, 10]], YEL, { w: .8 }); sh.line([[-70, 8], [-58, -6]], { w: 1.4, col: GREEN }); },
   errand: sh => { sh.shape(box(-56, -46, 20, 12), '#d9a86c'); sh.line([[-56, -26], [20, -26]], { w: .7 }); sh.shape(box(-26, -46, -10, 12), '#f0cf9a', { w: .7 }); [[34, -2, .15, '#fff'], [48, 6, -.2, '#fff3d6']].forEach(([x, y, a, c]) => { sh.shape(rotAt(box(-26, -16, 26, 16), x, y, a), c); sh.line(rotAt([[-26, -16], [0, 3], [26, -16]], x, y, a), { w: .8 }); }); },
+  // Bills, emails, forms, calls to make and studying all end up in the same heap of paper.
+  papers: sh => { [[-44, 6, -.25, '#fff'], [36, 8, .3, SKY], [-6, -2, .06, '#fff'], [-20, -16, -.12, YEL], [14, -20, .16, '#fff']].forEach(([x, y, a, c], i) => { sh.shape(rotAt(box(-34, -20, 34, 20), x, y, a), c); if (i !== 3) [-9, 0, 9].forEach((q, j) => sh.line(rotAt([[-24, q], [20 - j * 9, q]], x, y, a), { w: .7, col: '#8f8ca0' })); }); sh.shape([[58, -8], [70, -22], [86, -14], [84, 4], [66, 8]], '#fff'); sh.line([[66, -8], [74, -4], [80, -12]], { w: .7 }); sh.oval(28, -26, 8, 8, ROSE, { w: .8 }); },
+  groceries: sh => { sh.shape([[-34, -40, 1], [-44, -72], [-30, -76], [-18, -40, 1]], '#e0a458'); sh.shape([[2, -40, 1], [0, -62], [14, -74], [24, -60], [22, -40, 1]], GREEN); sh.shape([[-48, -46, 1], [-34, -41, 1], [-20, -46, 1], [-6, -41, 1], [8, -46, 1], [22, -41, 1], [34, -46, 1], [32, 10, 1], [-44, 10, 1]], '#d9a86c'); sh.shape(heart(-6, -14, 10), CREAM, { w: .7 }); sh.oval(52, 0, 13, 13, ROSE); sh.line([[52, -12], [55, -20]], { w: 1 }); sh.shape([[62, 12], [66, 2], [94, -4], [96, 2], [72, 14]], '#f58a3c', { w: .9 }); sh.oval(-66, 2, 12, 11, YEL); },
+  plants: sh => { [[[0, -26], [-10, -56], [-34, -62], [-50, -36]], [[2, -26], [10, -62], [36, -66], [52, -40]], [[0, -26], [-2, -66], [12, -80], [26, -72]]].forEach(l => { sh.line(l, { w: 2.6 }); sh.line(l, { w: 1.3, col: '#8aa35a' }); }); [[-52, -26, .2], [54, -30, -.2], [32, -64, -.9]].forEach(([x, y, a]) => sh.shape(rotAt([[0, -16], [10, 0], [0, 20], [-10, 0]], x, y, a), '#a9b25e', { w: .9 })); sh.shape(box(-30, -32, 30, -20), CORAL); sh.shape([[-26, -20, 1], [26, -20, 1], [19, 14, 1], [-19, 14, 1]], CORAL); sh.shape(rotAt([[0, -12], [9, 0], [0, 13], [-9, 0]], 56, 8, 1.4), '#c9a34e', { w: .8 }); sh.shape(rotAt([[0, -12], [9, 0], [0, 13], [-9, 0]], -54, 10, -1.2), '#c9a34e', { w: .8 }); },
+  repairs: sh => { sh.shape(rotAt(box(-52, -7, 52, 7), -20, 6, -.12), WOOD); sh.shape(rotAt(box(-46, -7, 46, 7), -14, -8, .16), '#e0b27a'); sh.line([[2, -34], [6, -52], [36, -52], [40, -34]], { w: 3.4 }); sh.shape(box(-8, -36, 52, -18), RED); sh.shape(box(-6, -18, 50, 12), ROSE); sh.shape(box(16, -24, 28, -10), YEL, { w: .8 }); sh.shape([[60, 10], [72, -14, 1], [66, -22], [74, -32], [84, -24], [82, -10], [70, 14]], GREY, { w: .9 }); [[-74, 14], [-60, 18], [92, 12]].forEach(([x, y]) => sh.oval(x, y, 4, 3, GREY, { w: .6 })); },
   workout: sh => { bell(sh, -36, 2, 1.1, ROSE); sh.shape(rotAt(box(-28, -7, 28, 7), 28, -14, -.35), GREY, { w: .8 }); sh.oval(4, -5, 10, 17, BLUE, { rot: -.35 }); sh.oval(52, -23, 10, 17, BLUE, { rot: -.35 }); sh.shape([[40, 14], [56, 0], [84, 4], [92, 16], [60, 20]], '#fff'); sh.line([[56, 8], [78, 12]], { col: BLUE }); },
 };
-// Where each mess lies. While a room is still locked, its mess lies in the living room.
-const PLACES = { laundry: ['Laundry room', -186, 74, 8, 80], dishes: ['Kitchen', -190, 74], bins: ['Kitchen', 186, 72], clean: ['Living room', -190, 76], errand: ['Living room', 190, 72], workout: ['Gym', 170, 70] };
+// Where each mess lies: in a room, or out in the front yard. While a room is still locked, its mess lies in the living room.
+const PLACES = { laundry: ['Laundry room', -186, 74, 8, 80], dishes: ['Kitchen', -190, 74], bins: ['Front yard', 108, 46], clean: ['Living room', -190, 76], errand: ['Front yard', -128, 48], workout: ['Gym', 170, 70], papers: ['Attic', 172, 70], groceries: ['Kitchen', 176, 76], plants: ['Living room', 186, 78], repairs: ['Laundry room', 180, 76] };
 
 const strip = o => Object.entries(o).map(([name, v]) => ({ name, price: v[0] }));
 // Outdoors, behind the house. w and h are the size of the screen in points, y is where the ground starts.
@@ -343,6 +348,6 @@ function garden(sh, w, h, y, night) {
 // Where the cat stands to use the coffee machine.
 const BARISTA = [18, -12, .8];
 const SEATS = { 'Coffee machine': BARISTA, Bed: BED, Attic: DESK, Bedroom: [6, -84, .8], Kitchen: [-10, -86, .8], 'Coffee corner': [2, -86, .8], 'Purple armchair': [-168, -88, .72], 'Pink armchair': [-168, -88, .72], 'Blue sofa': [-161, -88, .76] };
-root.House = { room, BED, tuck, counter, desk, laptopBack, DESK, dust, SEATS, BARISTA, loft, garden, outside, put, mug, TABLE, thing, wall: (sh, n) => (WALLS[n] || WALLS['Mint stripes'])[1](sh), mess: (sh, n) => MESS[n](sh), ROOMS, SPOTS, PLACES, start, VIEWS, MESS: Object.keys(MESS), things,
+root.House = { kit: { box, each, plant, hang, sock, slab, sky, paw, machine, dome, jar, floor, shopWindow, roundWindow, spots }, room, BED, tuck, counter, desk, laptopBack, DESK, dust, SEATS, BARISTA, loft, garden, outside, put, mug, TABLE, thing, wall: (sh, n) => (WALLS[n] || WALLS['Mint stripes'])[1](sh), mess: (sh, n) => MESS[n](sh), ROOMS, SPOTS, PLACES, start, VIEWS, MESS: Object.keys(MESS), things,
   lists: () => ({ rooms: Object.entries(ROOMS).map(([name, r]) => ({ name, price: r.price, labels: ['Wallpaper', 'Rug', ...r.labels], start: start(name), things: Object.fromEntries(SPOTS.map(s => [s, strip(things(name, s))])) })), places: PLACES, views: VIEWS, spots: SPOTS }) };
 })(typeof module !== 'undefined' ? module.exports : window);

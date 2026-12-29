@@ -29,12 +29,17 @@ targets:
         buildPhase: resources
       - path: ../ink/life.js
         buildPhase: resources
+      - path: ../ink/town.js
+        buildPhase: resources
+      - path: ../ink/shops.js
+        buildPhase: resources
       - path: ../ink/game.js
         buildPhase: resources
     info:
       path: Info.plist
       properties:
         CFBundleDisplayName: Chorecat
+        NSRemindersFullAccessUsageDescription: Chorecat shows the reminders that are due today as chores, and ticks them off when you finish them. Nothing leaves your phone.
         UILaunchScreen: {}
         UIUserInterfaceStyle: Light
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

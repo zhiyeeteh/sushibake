@@ -6,11 +6,12 @@ const Ink = root.Ink || require('./ink.js').Ink, M = root.Marker || require('./m
 const House = root.House || require('./house.js').House;
 const Toys = root.Toys || require('./toys.js').Toys;
 const Food = root.Food || require('./food.js').Food;
-const Life = root.Life || require('./life.js').Life;
+const Town = root.Town || require('./town.js').Town, Life = root.Life || require('./life.js').Life, Shops = root.Shops || require('./shops.js').Shops;
 const { TAU, lerp, clamp, ease, span, rotAt, Sheet, f1, poly, sword } = Ink.kit, { drawCat, shadow, puff, star, heart, group, B, INK } = M.kit;
 const sheet = (t, still) => new Sheet(B.pen, INK, still ? 1 : 1 + Math.floor(t * 6) % 3);
 const painted = {};
-const who = c => typeof c === 'string' ? c : painted[JSON.stringify(c)] || (painted[JSON.stringify(c)] = M.paint(c));
+// A cat is a name, a mix of colours, or either of those with accessories: { name, extras } or { fur, pattern, ..., extras }.
+const who = c => typeof c === 'string' ? c : painted[JSON.stringify(c)] || (painted[JSON.stringify(c)] = { ...(c.name ? M.CATS[c.name] || M.CATS.Marmalade : M.paint(c)), id: c.name, extras: c.extras });
 
 // ---------- the hero ----------
 // k runs 0 to 1 through the pose. Feet are at 0,0; the app moves the whole picture.
@@ -61,12 +62,62 @@ const MONSTERS = {
     sh.shape([[-88, -150, 1], [88, -150, 1], [87, -2, 1], [-87, -2, 1]], '#fff3d6'); sh.shape([[-88, -150, 1], [88, -150, 1], [6, -92, 1], [-6, -92, 1]], '#ffe3a6', { w: .9 });
     sh.shape([[50, -52, 1], [76, -52, 1], [76, -24, 1], [50, -24, 1]], '#5a8dee', { w: .7 }); [-46, -35, -26].forEach((y, i) => sh.line([[-72, y], [-30 - i * 8, y]], { col: '#c9a86a', w: .8 }));
   },
+  Bill(sh, mood, t) {
+    sh.shape([[-62, -192, 1], [58, -198, 1], [70, -8, 1], [50, -20, 1], [32, -4, 1], [12, -18, 1], [-8, -2, 1], [-28, -16, 1], [-52, 0, 1]], '#fffdf8');
+    sh.shape([[-62, -192, 1], [58, -198, 1], [60, -160, 1], [-60, -154, 1]], '#5a8dee', { w: .9 }); [[-134, 22], [-112, 34], [-90, 14]].forEach(([y, x]) => sh.line([[-42, y], [x, y - 3]], { col: '#8f8ca0', w: 1.5 }));
+    sh.line([[-38, -44], [2, -46]], { w: 2.4 }); sh.oval(48, -64, 40, 38, '#ef5160'); sh.oval(48, -64, 28, 27, '#ef5160', { w: .8, col: '#ffffff' }); sh.line([[48, -82], [48, -60]], { col: '#ffffff', w: 3 }); sh.dot(48, -49, 4.5, '#ffffff');
+  },
+  Calendar(sh, mood, t) {
+    sh.shape([[-82, -176, 1], [82, -176, 1], [84, -4, 1], [-84, -4, 1]], '#fffdf8'); sh.shape([[-82, -176, 1], [82, -176, 1], [83, -132, 1], [-83, -132, 1]], '#6f5cc0'); [-44, 44].forEach(x => { sh.line([[x, -194], [x, -156]], { w: 3.4 }); sh.line([[x, -192], [x, -158]], { w: 1.4, col: '#c9d2d8' }); });
+    const c = [0, -68], ring = (r, a, b) => Array.from({ length: 13 }, (_, i) => [c[0] + Math.cos(lerp(a, b, i / 12)) * r, c[1] + Math.sin(lerp(a, b, i / 12)) * r]);
+    [0, Math.PI].forEach(o => { const a = .35 + o, b = 2.65 + o, e = [c[0] + Math.cos(b) * 38, c[1] + Math.sin(b) * 38], q = b + Math.PI / 2; sh.line(ring(38, a, b), { w: 5 }); sh.line(ring(38, a, b), { w: 2.8, col: '#ef5160' }); sh.shape([[e[0] + Math.cos(q) * 24, e[1] + Math.sin(q) * 24, 1], [e[0] + Math.cos(b) * 19, e[1] + Math.sin(b) * 19, 1], [e[0] - Math.cos(b) * 19, e[1] - Math.sin(b) * 19, 1]], '#ef5160', { w: .9 }); });
+  },
+  Mail(sh, mood, t) {
+    [[10, -52, .1, '#8fb7e8'], [-8, -34, -.07, '#ffffff']].forEach(([x, y, a, c]) => sh.shape(rotAt([[-84, -58, 1], [84, -58, 1], [84, 52, 1], [-84, 52, 1]], x, y - 24, a), c));
+    sh.shape([[-90, -116, 1], [88, -116, 1], [89, -2, 1], [-89, -2, 1]], '#bfe6f7'); sh.line([[-88, -4], [-22, -58]], { w: .9 }); sh.line([[88, -4], [22, -58]], { w: .9 }); sh.shape([[-90, -116, 1], [88, -116, 1], [5, -48, 1], [-5, -48, 1]], '#d9f0fa', { w: 1 });
+    sh.oval(0, -74, 33, 32, '#ffd84a'); sh.oval(-1, -74, 9, 9, '#ffd84a', { w: 1.3 }); sh.line([[9, -84], [9, -70], [15, -64], [21, -72], [18, -88], [4, -96], [-12, -92], [-21, -76], [-15, -59], [0, -52], [12, -55]], { w: 1.3 });
+  },
+  Phone(sh, mood, t) {
+    sh.shape([[-46, -112, 1], [46, -112, 1], [66, -84], [88, -10, 1], [-88, -10, 1], [-66, -84]], '#ef5160'); [-58, 58].forEach(x => sh.shape([[x - 14, -12, 1], [x + 14, -12, 1], [x + 11, 0, 1], [x - 11, 0, 1]], '#4b4a57', { w: .8 }));
+    [-24, 24].forEach(x => sh.shape([[x - 9, -136, 1], [x + 9, -136, 1], [x + 11, -108, 1], [x - 11, -108, 1]], '#c93d4c', { w: .9 })); sh.shape([[-96, -118], [-102, -150], [-78, -172], [0, -184], [78, -172], [102, -150], [96, -118], [58, -116], [52, -142], [0, -150], [-52, -142], [-58, -116]], '#ef5160');
+    sh.oval(0, -60, 41, 39, '#fff6e6'); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .2; sh.dot(Math.cos(a) * 27, -60 + Math.sin(a) * 26, 5, '#4b4a57'); } sh.oval(0, -60, 11, 11, '#ffd84a', { w: .8 }); sh.line([[-78, -152], [-60, -162], [-34, -168]], { col: '#ffb0b8', w: 1.8 });
+  },
+  Clock(sh, mood, t) {
+    [-1, 1].forEach(d => { sh.shape([[d * 40, -34, 1], [d * 62, -44, 1], [d * 72, 0, 1], [d * 56, 0, 1]], '#c98b52'); sh.shape([[d * 18, -168], [d * 32, -192], [d * 62, -188], [d * 78, -160], [d * 68, -138]], '#ffd84a'); }); sh.line([[0, -168], [0, -196]], { w: 3 }); sh.oval(0, -196, 12, 8, '#ef5160', { w: .9 });
+    sh.oval(0, -88, 80, 80, '#4fb3a5'); sh.oval(0, -88, 60, 60, '#fffdf8', { w: .9 }); for (let i = 0; i < 12; i += 3) { const a = i / 12 * TAU; sh.dot(Math.cos(a) * 48, -88 + Math.sin(a) * 48, 4.4, '#4b4a57'); } sh.line([[0, -88], [0, -126]], { w: 2.8 }); sh.line([[0, -88], [27, -74]], { w: 2.8 }); sh.dot(0, -88, 6.5, '#ef5160');
+  },
+  Groceries(sh, mood, t) {
+    sh.shape([[-58, -112, 1], [-76, -190], [-62, -206], [-44, -196], [-26, -112, 1]], '#e0a458'); [[-64, -184], [-57, -160], [-50, -136]].forEach(([x, y]) => sh.line([[x - 6, y + 5], [x + 12, y - 6]], { col: '#a9693c', w: 1.1 }));
+    [[16, -196, -.3], [34, -204, .1], [52, -194, .45]].forEach(([x, y, a]) => sh.shape(rotAt([[0, 34], [-14, 6], [0, -20], [14, 6]], x, y + 18, a), '#4f9d62', { w: .9 })); sh.shape([[8, -108, 1], [16, -168], [36, -176], [54, -166], [60, -108, 1]], '#f58a3c'); sh.line([[22, -146], [36, -144]], { w: .9 }); sh.line([[56, -132], [42, -130]], { w: .9 }); sh.oval(-8, -128, 25, 25, '#ef5160'); sh.line([[-8, -150], [-3, -164]], { w: 1.4 });
+    sh.shape([[-76, -122, 1], [-56, -114, 1], [-38, -122, 1], [-19, -114, 1], [0, -122, 1], [19, -114, 1], [38, -122, 1], [57, -114, 1], [76, -122, 1], [70, -2, 1], [-70, -2, 1]], '#d9a86c'); sh.line([[-52, -98], [-48, -18]], { col: '#b98549', w: 1.1 }); sh.shape(heart(12, -56, 22), '#fff6e6', { w: .8 });
+  },
+  Pan(sh, mood, t) {
+    group(sh, 'rotate(-12 0 -70)', () => { sh.shape([[52, -84, 1], [118, -92], [128, -80], [118, -68], [52, -70, 1]], '#8a5734'); sh.dot(114, -80, 4, '#fff6e6'); sh.oval(-20, -72, 84, 76, '#5b6070'); sh.oval(-20, -74, 68, 60, '#3f4350', { w: .8 });
+      sh.shape([[-66, -80], [-56, -108], [-26, -112], [-6, -122], [20, -104], [22, -76], [34, -56], [10, -36], [-18, -44], [-46, -32], [-64, -52]], '#fffdf8', { w: .9 }); sh.oval(-20, -78, 22, 20, '#ffc93c', { w: .9 }); sh.line([[-32, -84], [-24, -91]], { col: '#fff3b0', w: 2 }); });
+  },
+  'Watering can'(sh, mood, t) {
+    [[-104, -86], [-114, -62], [-96, -58]].forEach(([x, y]) => sh.shape([[x, y - 12, 1], [x + 7, y + 3], [x, y + 9], [x - 7, y + 3]], '#8fd0ea', { w: .7 }));
+    sh.line([[48, -112], [92, -118], [104, -72], [62, -34]], { w: 6.5 }); sh.line([[48, -112], [92, -118], [104, -72], [62, -34]], { w: 4, col: '#3f8f7f' }); sh.shape([[-44, -34, 1], [-84, -104, 1], [-68, -112, 1], [-38, -76, 1]], '#4fb3a5'); sh.shape([[-100, -98, 1], [-62, -124, 1], [-56, -112, 1], [-92, -88, 1]], '#ffd84a', { w: .9 });
+    sh.line([[-28, -118], [-20, -160], [22, -160], [34, -118]], { w: 6 }); sh.line([[-28, -118], [-20, -160], [22, -160], [34, -118]], { w: 3.6, col: '#3f8f7f' }); sh.shape([[-46, -118, 1], [50, -118, 1], [66, -4, 1], [-60, -4, 1]], '#4fb3a5'); sh.oval(2, -118, 48, 11, '#2f6d61', { w: .9 }); [0, 1, 2, 3, 4].forEach(i => { const a = i / 5 * TAU - .3; sh.oval(4 + Math.cos(a) * 15, -58 + Math.sin(a) * 15, 10, 10, '#ffffff', { w: .6 }); }); sh.dot(4, -58, 9, '#ffd84a');
+  },
+  Toolbox(sh, mood, t) {
+    sh.shape([[-62, -96, 1], [-68, -160, 1], [-92, -164], [-90, -190], [-40, -194], [-26, -176], [-44, -166, 1], [-40, -96, 1]], '#c9d2d8'); sh.shape([[32, -96, 1], [36, -150], [22, -166], [26, -192], [38, -194, 1], [40, -174, 1], [54, -174, 1], [58, -194, 1], [70, -188], [72, -164], [58, -150], [58, -96, 1]], '#8fb7e8');
+    sh.line([[-34, -100], [-30, -140], [30, -140], [34, -100]], { w: 7 }); sh.line([[-34, -100], [-30, -140], [30, -140], [34, -100]], { w: 4.4, col: '#4b4a57' }); sh.shape([[-86, -104, 1], [86, -104, 1], [92, -62, 1], [-92, -62, 1]], '#e2543a'); sh.shape([[-90, -62, 1], [90, -62, 1], [86, -2, 1], [-86, -2, 1]], '#ef5160'); [-50, 50].forEach(x => sh.shape([[x - 13, -74, 1], [x + 13, -74, 1], [x + 12, -44, 1], [x - 12, -44, 1]], '#ffd84a', { w: .9 }));
+  },
+  Books(sh, mood, t) {
+    [[4, -24, 88, 24, '#5a8dee'], [-6, -72, 78, 24, '#ffd84a'], [6, -118, 82, 22, '#ef5160']].forEach(([x, y, w, h, c], i) => { const d = i % 2 ? -1 : 1; sh.shape([[x - w, y - h, 1], [x + w, y - h, 1], [x + w, y + h, 1], [x - w, y + h, 1]], c); sh.shape([[x + d * (w - 30), y - h + 10, 1], [x + d * w, y - h + 10, 1], [x + d * w, y + h - 10, 1], [x + d * (w - 30), y + h - 10, 1]], '#fffdf8', { w: .8 }); sh.line([[x - d * (w - 18), y - h + 3], [x - d * (w - 18), y + h - 3]], { w: 1.1 }); });
+    sh.shape(rotAt([[-66, -9, 1], [44, -9, 1], [44, 9, 1], [-66, 9, 1]], 2, -160, -.16), '#8fd6bd'); sh.shape(rotAt([[44, -9, 1], [68, 0, 1], [44, 9, 1]], 2, -160, -.16), '#ffe3a6', { w: .9 }); sh.shape(rotAt([[-82, -9, 1], [-66, -9, 1], [-66, 9, 1], [-82, 9, 1]], 2, -160, -.16), '#f7a6c2', { w: .9 });
+  },
+  Note(sh, mood, t) {
+    sh.shape([[-80, -168, 1], [82, -172, 1], [86, -46, 1], [44, -4, 1], [-78, -2, 1]], '#ffd84a'); sh.shape([[86, -46, 1], [46, -50], [44, -4, 1]], '#f0b92c', { w: 1 }); [[-116, 44], [-86, 50], [-56, 8]].forEach(([y, x]) => sh.line([[-52, y], [x, y - 2]], { w: 2.2 }));
+    sh.line([[0, -160], [-3, -140]], { w: 2.4 }); sh.oval(3, -174, 19, 17, '#ef5160'); sh.blob(-3, -180, 5, 4, '#ffb0b8');
+  },
   Kettlebell(sh, mood, t) {
     const H = [[-34, -110, 1], [-46, -160], [-30, -188], [0, -194], [30, -188], [46, -160], [34, -110, 1], [20, -112, 1], [27, -156], [16, -172], [0, -175], [-16, -172], [-27, -156], [-20, -112, 1]];
     sh.shape(H, '#5d80b8'); sh.shape([[-44, -6, 1], [-78, -44], [-74, -92], [-40, -124], [0, -130], [40, -124], [74, -92], [78, -44], [44, -6, 1]], '#5d80b8'); sh.line([[-58, -84], [-46, -102], [-30, -112]], { col: '#a9c4ea', w: 1.6 }); sh.shape([[-30, -26, 1], [30, -26, 1], [28, -10, 1], [-28, -10, 1]], '#ffd84a', { w: .7 });
   },
 };
-const TOP = { Sock: -184, Plate: -70, Dust: -118, Bag: -196, Letter: -148, Kettlebell: -190 };
+const TOP = { Sock: -184, Plate: -70, Dust: -118, Bag: -196, Letter: -148, Kettlebell: -190, Bill: -194, Calendar: -178, Mail: -124, Phone: -178, Clock: -200, Groceries: -196, Pan: -146, 'Watering can': -158, Toolbox: -138, Books: -168, Note: -184 };
 function monster(sh, kind, mood, t, boss) {
   const mad = mood === 'attack', y = TOP[kind], turn = mad ? 5 * Math.sin(t * 40) : mood === 'dizzy' ? 9 * Math.sin(t * 6) : mood === 'idle' ? 2.5 * Math.sin(t * 7) : 0;
   group(sh, `rotate(${f1(turn)})`, () => { MONSTERS[kind](sh, mood, t); if (boss) { sh.shape([[-36, y, 1], [-42, y - 38, 1], [-19, y - 20, 1], [0, y - 48, 1], [19, y - 20, 1], [42, y - 38, 1], [36, y, 1]], '#ffd84a'); [-20, 0, 20].forEach((x, i) => sh.dot(x, y - 9, 4, i % 2 ? '#5a8dee' : '#ef5160')); } });
@@ -152,7 +203,8 @@ function tin(sh, cat) {
 }
 
 // ---------- the fighting ground (floor at y=0, x from 0 to 400) ----------
-const ARENA = { Sock: ['#ffd9e4', '#f7b9cd', '#8fb7e8'], Plate: ['#cfe9f5', '#b3d9ec', '#f0c27a'], Dust: ['#ffe7ae', '#f8d583', '#c98f5a'], Bag: ['#cfe6b8', '#b6d79a', '#9a8f86'], Letter: ['#ffd6b8', '#f8bd94', '#8fb99a'], Kettlebell: ['#d9d2f5', '#c2b8ec', '#6d7488'] };
+const ARENA = { Sock: ['#ffd9e4', '#f7b9cd', '#8fb7e8'], Plate: ['#cfe9f5', '#b3d9ec', '#f0c27a'], Dust: ['#ffe7ae', '#f8d583', '#c98f5a'], Bag: ['#cfe6b8', '#b6d79a', '#9a8f86'], Letter: ['#ffd6b8', '#f8bd94', '#8fb99a'], Kettlebell: ['#d9d2f5', '#c2b8ec', '#6d7488'],
+  Bill: ['#ffd9d3', '#f9bfb6', '#8a93b8'], Calendar: ['#e2d8f8', '#cdbff0', '#b98a6a'], Mail: ['#cfe3f9', '#b3d0f0', '#d9a86c'], Phone: ['#ffe7ae', '#f8d583', '#7fae9b'], Clock: ['#ffd6b8', '#f8bd94', '#7d86ad'], Groceries: ['#cfe6b8', '#b6d79a', '#f0c27a'], Pan: ['#ffe0b0', '#f7c98a', '#8fb7e8'], 'Watering can': ['#d5efc4', '#bbdfa4', '#c98f5a'], Toolbox: ['#d5e3ea', '#bccfd9', '#a08a78'], Books: ['#d9d2f5', '#c2b8ec', '#c98b52'], Note: ['#cfe9f5', '#b3d9ec', '#9a8f86'] };
 function arena(sh, kind) {
   const [a, b, f] = ARENA[kind], box = (x0, y0, x1, y1) => [[x0, y0, 1], [x1, y0, 1], [x1, y1, 1], [x0, y1, 1]]; sh.fill(box(-50, -900, 450, 0), a);
   for (let i = 0; i < 18; i++) { const w = i / 18 * TAU, w2 = w + TAU / 36, r = 1200; sh.fill([[210, -240, 1], [210 + Math.cos(w) * r, -240 + Math.sin(w) * r, 1], [210 + Math.cos(w2) * r, -240 + Math.sin(w2) * r, 1]], b); }
@@ -174,6 +226,12 @@ function draw(o) {
     case 'bit': BITS[o.name](sh); break;
     case 'room': House.room(sh, o.name, o.night, o.set, o.mini, o.desk); break;
     case 'loft': House.loft(sh, o.night, o.set, o.roof, o.desk); break;
+    case 'street': Town.street(sh, o.name, o.night); break;
+    case 'folk': Town.folk(sh, o, flipped); break;
+    case 'crowd': Town.crowd(sh, o, flipped); break;
+    case 'shop': Shops.room(sh, o, flipped); break;
+    case 'staff': Shops.staff(sh, o, flipped); break;
+    case 'order': Shops.order(sh, o, flipped); break;
     case 'garden': House.garden(sh, o.w, o.h, o.y, o.night); break;
     case 'outside': House.outside(sh, o); break;
     case 'mess': House.mess(sh, o.name); break;
@@ -182,11 +240,12 @@ function draw(o) {
     case 'figure': figure(sh, who(o.cat), o.fit || 'None'); break;
     case 'tin': tin(sh, who(o.cat)); break;
     case 'toy': Toys.draw(sh, o.name); break;
-    case 'play': Toys.play(sh, o.name, who(o.cat), o.fit, t, o.chair); break;
+    case 'play': Toys.play(sh, o.name, who(o.cat), o.fit, t, o.chair, o.wave); break;
     case 'food': Food.draw(sh, o.name); break;
     case 'eat': Food.eat(sh, o.name, who(o.cat), o.fit, t, o.chair); break;
     case 'make': Food.make(sh, o.name, who(o.cat), o.fit, t); break;
-    case 'life': Life.draw(sh, o.name, who(o.cat), o.fit, t, o.chair, o.machine); break;
+    case 'life': Life.draw(sh, o.name, who(o.cat), o.fit, t, o.chair, o.machine, o.to, o.wave, o.item); break;
+    case 'meet': Town.meet(sh, o, flipped); break;
     case 'sleep': Life.sleep(sh, who(o.cat), o.fit, t, o.plush, o.bed); break;
     case 'plush': Life.plush(sh, o.name); break;
     case 'arena': arena(sh, o.name); break;
@@ -196,5 +255,5 @@ function draw(o) {
 // flip turns the picture round; at [x, y, size] moves it, for a cat that is somewhere else in the room.
 const flipped = o => { const s = o.flip ? `<g transform="scale(-1 1)">${draw(o)}</g>` : draw(o); return o.at ? `<g transform="translate(${f1(o.at[0])} ${f1(o.at[1])}) scale(${o.at[2]})">${s}</g>` : s; };
 root.Game = { draw: flipped, WINDOW, MONSTERS: Object.keys(MONSTERS), PACKS: Object.keys(PACK), BITS: Object.keys(BITS),
-  lists: () => ({ house: House.lists(), lives: Life.SECONDS, seats: House.SEATS, plushes: Life.PLUSHES, foods: Food.NAMES, foodSorts: Food.SORT, foodTall: Food.TALL, sips: Food.SIPS, eatSeconds: Food.LEN, toys: Toys.NAMES, lapToys: Toys.LAP, rareToys: Toys.RARE, toySizes: Toys.SIZE, toyTall: Toys.TALL, toySeconds: Toys.SECONDS, windows: WINDOW, cats: Object.keys(M.CATS), funky: M.FUNKY, clothes: M.CLOTHES, costumes: Object.keys(M.OUTFITS).filter(o => o !== 'None' && !M.CLOTHES.includes(o)), hues: { White: '#ffffff', ...M.HUES }, patterns: Object.keys(M.PATTERNS), tall: Object.fromEntries(Object.entries(M.OUTFITS).map(([k, v]) => [k, v.tall || 0])) }) };
+  lists: () => ({ extras: Object.keys(M.EXTRAS), extraSlots: Object.fromEntries(Object.entries(M.EXTRAS).map(([n, e]) => [n, e.slot])), house: House.lists(), town: Town.lists(), shops: Shops.lists(), lives: Life.SECONDS, seats: { ...House.SEATS, 'Café': Town.SEAT }, plushes: Life.PLUSHES, foods: Food.NAMES, foodSorts: Food.SORT, foodTall: Food.TALL, sips: Food.SIPS, eatSeconds: Food.LEN, toys: Toys.NAMES, lapToys: Toys.LAP, rareToys: Toys.RARE, toySizes: Toys.SIZE, toyTall: Toys.TALL, toySeconds: Toys.SECONDS, windows: WINDOW, cats: Object.keys(M.CATS), funky: M.FUNKY, clothes: M.CLOTHES, costumes: Object.keys(M.OUTFITS).filter(o => o !== 'None' && !M.CLOTHES.includes(o)), hues: { White: '#ffffff', ...M.HUES }, patterns: Object.keys(M.PATTERNS), tall: Object.fromEntries(Object.entries(M.OUTFITS).map(([k, v]) => [k, v.tall || 0])) }) };
 })(typeof module !== 'undefined' ? module.exports : window);

@@ -1,7 +1,7 @@
 // What the cat gets up to by itself, and the soft toys it sleeps with. Everything is drawn round the cat's feet at 0,0.
 (function (root) {
 'use strict';
-const Ink = root.Ink || require('./ink.js').Ink, M = root.Marker || require('./marker.js').Marker, House = root.House || require('./house.js').House;
+const Ink = root.Ink || require('./ink.js').Ink, M = root.Marker || require('./marker.js').Marker, House = root.House || require('./house.js').House, Food = () => root.Food || require('./food.js').Food;
 const { TAU, lerp, clamp, ease, span, rotAt, f1, limb, curve, flat } = Ink.kit, { keys, swing, ARC, arcTo, act, drawCat, sit, seat, shadow, star, heart, puff, group, B } = M.kit, { put, mug, TABLE } = House;
 const RED = '#e2543a', ROSE = '#ef5160', PINK = '#f7a6c2', BLUE = '#5a8dee', SKY = '#bfe6f7', YEL = '#ffd84a', CREAM = '#fff6e6', WOOD = '#c98b52', DWOOD = '#a9693c', GREEN = '#4f9d62', LEAF2 = '#7cc47f', DLEAF = '#2f7a52', MINT = '#8fd6bd', LILAC = '#b9a5ec', GREY = '#c9d2d8';
 const box = (x0, y0, x1, y1) => [[x0, y0, 1], [x1, y0, 1], [x1, y1, 1], [x0, y1, 1]], each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
@@ -20,18 +20,20 @@ const plush = (sh, n, x, y, k, a = 0) => put(sh, x, y, k, () => (PLUSH[n] || PLU
 
 // ---------- the cat from behind, for looking out of the window ----------
 function back(sh, cat, fit, t, o) {
-  const c = typeof cat === 'object' ? cat : M.CATS[cat] || M.CATS.Marmalade, F = M.OUTFITS[fit] || {}, tilt = o.tilt || 0, ears = cat === 'Siamese' || cat === 'Ragdoll', col = c.painted || ears ? c.base : c.coat, sy = 1 + .012 * Math.sin(t * 3.4);
+  const c = typeof cat === 'object' ? cat : M.CATS[cat] || M.CATS.Marmalade, F = M.OUTFITS[fit] || {}, tilt = o.tilt || 0, id = c.id || cat, ears = id === 'Siamese' || id === 'Ragdoll', col = c.painted || ears ? c.base : c.coat, sy = 1 + .012 * Math.sin(t * 3.4);
   const T = q => [q[0] * -1 - q[1] * tilt * .001 * -40, q[1] * sy - (o.ear && q[1] < -210 && q[0] > 0 ? 7 * o.ear : 0), q[2]], P = (c.body || B.head).map(T);
   [[-28, 0], [26, 0]].forEach(([x, y]) => { sh.shape([[x - 12, y - 24], [x - 13, y - 6], [x - 4, y - 1], [x + 8, y - 1], [x + 14, y - 6], [x + 12, y - 24]], F.shoes || F.legs || c.paws || c.base); });
   sh.fill(P, col);
   sh.inside(P, () => {
-    if (c.painted) c.draw.forEach(d => d(sh)); else { if (ears) { sh.fill([[-120, -260, 1], [120, -260, 1], [104, -178], [40, -190], [0, -170], [-40, -190], [-104, -178]], c.coat); } if (cat === 'Calico') { sh.fill([[-130, -250], [-10, -210], [-26, -130], [-130, -110]], '#5a5560'); sh.fill([[20, -120], [120, -110], [120, -10], [40, -20]], c.base); } if (!c.plainTail && cat !== 'Calico' && cat !== 'Siamese') [[-196, 30], [-176, 40], [-156, 30]].forEach(([y, w]) => sh.line([[-w, y - 4], [0, y + 5], [w, y - 4]], { col: c.dark, w: 2.6 })); }
+    if (c.painted) c.draw.forEach(d => d(sh)); else { if (ears) { sh.fill([[-120, -260, 1], [120, -260, 1], [104, -178], [40, -190], [0, -170], [-40, -190], [-104, -178]], c.coat); } if (id === 'Calico') { sh.fill([[-130, -250], [-10, -210], [-26, -130], [-130, -110]], '#5a5560'); sh.fill([[20, -120], [120, -110], [120, -10], [40, -20]], c.base); } if (!c.plainTail && id !== 'Calico' && id !== 'Siamese') [[-196, 30], [-176, 40], [-156, 30]].forEach(([y, w]) => sh.line([[-w, y - 4], [0, y + 5], [w, y - 4]], { col: c.dark, w: 2.6 })); }
     if (F.arm) sh.fill([[-140, -92, 1], [0, -84], [140, -92, 1], [140, 20, 1], [-140, 20, 1]], F.arm);
     if (F.arm) sh.line([[-140, -92], [0, -84], [140, -92]], { w: .9 });
   });
   sh.line(P, { closed: true }); if (F.hat) { sh.add('<g transform="translate(2 -192)">'); F.hat(sh, t); sh.add('</g>'); }
+  M.kit.worn(c, 'ear').forEach(e => { const p = M.kit.earAt(P, -e.side); put(sh, p[0], p[1], .9, () => e.draw(sh), -e.side * 12); }); const pack = M.kit.worn(c, 'back');
   const w = Math.sin(t * 1.9), tail = [[6, -34], [40, -14 - w * 4], [84, -20 - w * 14], [104 + w * 10, -62 - w * 12]], Q = []; for (let i = 0; i < 9; i++) { const u = i / 8, v = 1 - u; Q.push([0, 1].map(d => v * v * v * tail[0][d] + 3 * v * v * u * tail[1][d] + 3 * v * u * u * tail[2][d] + u * u * u * tail[3][d])); }
   limb(sh, Q, 20, 18, c.coat, { round: 1, tip: c.tip || c.base, marks: c.plainTail ? null : c.tailMarks ? (m, nn) => c.tailMarks(sh, m, nn) : null });
+  pack.forEach(e => put(sh, 0, -14, 1.02, () => e.draw(sh, true)));
 }
 
 // ---------- pieces the cat uses ----------
@@ -45,7 +47,7 @@ function book(sh, x, y, flip) { put(sh, x, y, 1, () => {
 const PURPLE = '#6f5cc0';
 
 // Sits on the floor like a cat, or on a chair like a person. The chair is set just before drawing.
-let CHAIR = false;
+let CHAIR = false, WAVES = false, ITEM = '', TO = null;   // TO is the point a paw goes to, when two cats touch
 const settle = (sh, c, fit, t, o) => { if (CHAIR) seat(sh, c, fit, t, o); else { shadow(sh, 0, 104); sit(sh, c, fit, t, o); } };
 const drawn = (sh, cat, fit, t, o) => drawCat(sh, cat, fit, t, o);
 // ---------- lying down: the whole cat is one plump oval with a face, two ears and a tail ----------
@@ -62,6 +64,11 @@ function loaf(sh, cat, fit, t) {
   const b = Math.sin(t / 12 * TAU * 4), look = ease(span(t, 5, 5.5)) * (1 - ease(span(t, 7.4, 7.9))), shut = t < 4.8 || t > 9, flick = Math.max(0, Math.sin(t * 6)) * (t % 4 > 3 ? 1 : 0); shadow(sh, 0, 106);
   nub(sh, cat, [[94, -26], [124, -14], [146, -22 - flick * 6], [150, -42 - flick * 12]]);
   plump(sh, cat, fit, t, { body: LOAF, sx: 1.2 + b * .012, sy: .7 + b * .012, blink: !shut, face: shut ? 'Calm' : 'Bored', turn: look * .6, look: [look * .8, 0] });
+}
+// Fast asleep, curled up small.
+function doze(sh, cat, fit, t) {
+  const b = Math.sin(t / 2.4 * TAU), r = 9 + 8 * (b + 1) / 2; shadow(sh, 0, 106); nub(sh, cat, [[94, -26], [124, -14], [146, -22], [150, -42]]);
+  plump(sh, cat, fit, t, { body: LOAF, sx: 1.2 - .012 * b, sy: .7 + .018 * b, blink: false, face: 'Asleep' }); sh.oval(16 + r * .8, -82 + r * .5, r, r, '#d6effb', { w: .6 }); sh.dot(16 + r * .5, -86 + r * .3, r * .2, '#fff');
 }
 // Rolled over with its belly up, rocking from side to side. It goes still for a while with its eyes shut.
 function belly(sh, cat, fit, t) {
@@ -98,9 +105,90 @@ const reach = left => (sh, c, fit, t) => {
   group(sh, left ? 'scale(-1 1)' : 'scale(1 1)', () => group(sh, `translate(${f1(5 * b)} 0)`, () => M.kit.side(sh, c, fit, t, { blink: false, look: [1, .25 * b + .1 * w], lean: .08 * b, sx: 1, sy: 1 + .015 * b, sway: .2 - .7 * b, L: [-68 - 7 * b, -33 - 4 * Math.max(0, b)], R: swing(M.kit.EDGE, [d + w * 5, r + w * 2]), elbow: [null, [-1, .9]], wrist: [0, clamp(-v * .012, -.6, .6) + w * .3] })));
 };
 
+// ---------- with another cat ----------
+// Side on, facing right, saying something with one paw. mood: what its face does.
+const REST = [70, 54];
+const chat = (mood, talks) => (sh, c, fit, t) => {
+  const k = talks ? act(t, .3, .6, 1.5, 1.8) : 0, v = Math.sin(t * 9) * k, nod = talks ? 0 : Math.max(0, Math.sin(t * 5)) * .1, ha = mood === 'Laughing' ? Math.abs(Math.sin(t * 9)) : 0; shadow(sh, 0, 86);
+  M.kit.side(sh, c, fit, t, { face: talks && Math.sin(t * 13) > -.2 && t > .3 && t < 1.8 ? 'Nibble' : mood, blink: true, look: [1, nod * 3], pitch: -nod, sx: 1, sy: 1 + .012 * Math.sin(t * 3) + ha * .025, lean: .02 + .03 * k, R: swing(M.kit.EDGE, [lerp(REST[0], -8, k) + v * 14, 54]), L: [-68, -33], wrist: [0, v * .3] });
+};
+// Whacks the other cat's paw, which is at TO.
+function highFive(sh, c, fit, t) {
+  const p = TO || [112, -134], [a, r] = ARC(p), [d, l] = keys(t, [[0, REST], [.2, REST], [.55, [a + 62, r * .8]], [.7, [a, r]], [.92, [a, r]], [1.25, [a + 60, r * .85]], [1.6, REST]]), hit = span(t, .7, 1.05); shadow(sh, 0, 86);
+  M.kit.side(sh, c, fit, t, { face: t > .72 ? 'Happy' : 'Bored', blink: false, look: [1, -.3], sx: 1, sy: 1 + .03 * act(t, .5, .7, .9, 1.2), lean: .06 * act(t, .45, .7, .9, 1.3), pin: 1, R: swing(M.kit.EDGE, [d, l]), L: [-70, -34] });
+  if (p[2] && hit > 0 && hit < 1) each(7, i => { const q = i / 7 * TAU + .3, r0 = 16 + hit * 14, r1 = r0 + 15 * (1 - hit); sh.line([[p[0] + Math.cos(q) * r0, p[1] + Math.sin(q) * r0], [p[0] + Math.cos(q) * r1, p[1] + Math.sin(q) * r1]], { w: 1.5 }); });
+}
+
+// Sits at the edge of the pond, staring down. It wiggles, slaps the water, and the fish jumps right over it. The water is at its feet.
+function fishing(sh, c, fit, t) {
+  const HIT = [2.2, 5.2], hit = HIT.map(a => act(t, a - .5, a, a + .12, a + .5)), slap = Math.max(...hit), ready = HIT.some(a => t > a - 1.3 && t < a - .3), j = span(t, 2.5, 3.9), jump = j > 0 && j < 1, fx = lerp(120, -128, j), fy = 24 - Math.sin(j * Math.PI) * 300, wet = t > 6 && t < 7.6, shake = wet ? Math.sin(t * 34) : 0;
+  shadow(sh, 0, 104);
+  sit(sh, c, fit, t, { face: jump ? 'Shocked' : wet ? 'Sulking' : 'Bored', blink: false, turn: jump ? lerp(.7, -.7, j) : shake * .25, look: jump ? [lerp(.9, -.9, j), -.9] : [Math.sin(t * 1.6) * .5, .95], pitch: jump ? .3 : -.42 - .1 * slap, lean: ready ? Math.sin(t * 15) * .025 : shake * .03, sy: 1 - .04 * slap, sx: 1.02 + .02 * slap,
+    S: [[-34, -66], [66, -74]], R: [lerp(ready ? 78 : 19, 52, slap), lerp(ready ? -104 : -20, 14, slap)], elbow: [null, [1, .3, 10]] });
+  HIT.forEach(a => { const k = span(t, a, a + .6); if (k > 0 && k < 1) { sh.add(`<g opacity="${f1(1 - k * .7)}">`); sh.line([[52 - 46 * k, 22], [52, 27 + 4 * k], [52 + 46 * k, 22]], { w: 1.2, col: '#ffffff' }); sh.add('</g>'); each(7, i => { const d = (i - 3) * 15; sh.oval(52 + d * (.4 + k), 16 - Math.sin(k * Math.PI) * (44 - Math.abs(i - 3) * 8), 4, 5.4, '#bfe6f7', { w: .6 }); }); } });
+  if (jump) put(sh, fx, fy, 1, () => { sh.shape([[-27, 0], [-12, -14], [7, -8], [25, -17, 1], [21, 0], [25, 17, 1], [7, 8], [-12, 14]], '#ff9a3c'); sh.dot(-15, -3, 2.6); sh.line([[-5, -8], [-1, 0], [-5, 8]], { w: .7 }); }, lerp(62, -62, j));
+  if (wet) each(6, i => { const k = (t * 2.4 + i / 6) % 1, d = i % 2 ? 1 : -1; sh.oval(d * (84 + k * 54), -150 + i * 16 + k * k * 34, 3.4, 4.6, '#bfe6f7', { w: .5 }); });
+}
+// Pushes dough about on a counter, shapes it, and there is a loaf. The counter is somebody else's: it hides everything below the paws.
+function knead(sh, c, fit, t) {
+  const a = t < 6 ? Math.sin(t * 5.2) : 0, k = Math.abs(a), roll = span(t, 6, 6.5), bread = t > 6.7, up = ease(span(t, 6.7, 7.2)) * (1 - ease(span(t, 9.4, 9.9))), y = -80 - up * 16, p = d => [d * (30 + up * 16) + a * 8, bread ? y + 4 : -90 + (a * d > 0 ? 9 * k : -7 * k)]; shadow(sh, 0, 86);
+  drawn(sh, c, fit, t, { face: bread ? 'Happy' : 'Bored', blink: !bread, look: [a * .25, .95], pitch: bread ? 0 : -.3, lean: a * .035, sy: 1 - .02 * k, L: p(-1), R: p(1), S: [[-74, -78], [74, -78]], elbow: [[-1, .5, 13], [1, .5, 13]], hold: () => {
+    if (!bread) { group(sh, 'translate(0 18)', () => { const w = lerp(46 + 9 * k, 40, roll), h = lerp(17 - 5 * k, 20, roll); sh.shape([[-w + a * 7, -88], [-w * .8 + a * 7, -92 - h], [a * 9, -94 - h * 1.25], [w * .8 + a * 7, -92 - h], [w + a * 7, -88], [0, -82]], '#fbeccb'); sh.line([[-14 + a * 9, -100], [a * 11, -97], [16 + a * 9, -101]], { w: .6 }); }); }
+    else put(sh, 0, y + 8, 1.7, () => { sh.shape([[-25, 0, 1], [-28, -14], [-16, -22], [16, -22], [28, -14], [25, 0, 1]], '#e0a35a'); [-12, 0, 12].forEach(q => sh.line([[q - 4, -18], [q + 4, -9]], { w: .7 })); });
+  }, over: () => { if (bread) steam(sh, 0, y - 36, t); else if (k > .8) [-1, 1].forEach(d => sh.blob(a * 9 + d * 58, -88, 7, 5, '#ffffffaa')); } });
+}
+const skewer = (sh, n = 3) => { sh.line([[0, 34], [0, -36]], { w: 1.8, col: '#d9a566' }); for (let i = 0; i < n; i++) sh.shape([[-10, 8 - i * 17], [-6, 0 - i * 17], [7, -1 - i * 17], [11, 8 - i * 17], [5, 15 - i * 17], [-7, 14 - i * 17]], i % 2 ? '#c9793f' : '#a85a2c', { w: .8 }); };
+// Looks after a grill with one paw and fans it with the other. The grill is on a cart in front of it, about level with its chest.
+function grill(sh, c, fit, t) {
+  const f = Math.sin(t * 11), q = t % 4, turn = act(q, .4, .8, 1.5, 1.9), x = lerp(-88, -62, act(t % 8, 3.9, 4.3, 7.4, 7.8)); shadow(sh, 0, 86);
+  drawn(sh, c, fit, t, { face: 'Bored', blink: true, look: [q > 2.6 ? .8 : -.4, q > 2.6 ? 0 : .8], pitch: q > 2.6 ? 0 : -.2, turn: q > 2.6 ? .3 : -.1, sy: 1 + .01 * Math.sin(t * 3), L: [x, -122 - turn * 16], R: [104 + f * 5, -128 - f * 7], S: [[-74, -78], [76, -80]], elbow: [[-1, .4, 12], [1, .4, 14]], wrist: [0, f * .3],
+    over: (R, L) => { put(sh, L[0] - 2, L[1] - 12, .8, () => skewer(sh), turn * 60); put(sh, R[0] + 4, R[1] - 6, 1, () => { sh.shape([[-5, 4, 1], [-30, -34, 1], [-14, -46], [6, -49], [24, -42], [34, -28, 1], [5, 4, 1]], YEL); [-16, 4, 20].forEach((p, i) => sh.line([[0, 0], [p, -38 + Math.abs(i - 1) * 4]], { w: .6 })); }, f * 16); } });
+}
+// Holds a skewer up and eats it bit by bit.
+function eatSkewer(sh, c, fit, t) {
+  const B = [1, 2.3, 3.6], left = 3 - B.filter(b => t > b + .15).length, near = Math.max(0, ...B.map(b => 1 - Math.abs(t - b - .1) / .4)), up = ease(clamp(near)), chew = t > 1.3 && t < 4.8 && near < .1 ? Math.abs(Math.sin(t * 11)) : 0, R = [lerp(62, 50, up), lerp(-70, -96, up)]; shadow(sh, 0, 86);
+  drawn(sh, c, fit, t, { face: t > 4.8 ? 'Happy' : near > .25 ? 'Nibble' : 'Bored', blink: false, look: t > 4.8 ? [0, 0] : [.4, .7], sy: 1 - .02 * chew, L: [-66, -34], R, S: [[-72, -76], [78, -78]], elbow: [null, [1, .7, 15]], hold: () => put(sh, R[0] - 8, R[1] - 12, 1, () => skewer(sh, left), lerp(8, -52, up)) });
+}
+// Rides a bicycle with a loaf in the basket. It rings its bell, or waves at somebody.
+function cycle(sh, c, fit, t) {
+  const cat = typeof c === 'object' ? c : M.CATS[c] || M.CATS.Marmalade, a = t * 7, b = Math.sin(t * 14) * 1.2, UP = 52, foot = q => [2 + Math.cos(q) * 14, -34 + Math.sin(q) * 14], hi = WAVES, shin = q => { const f = foot(q); limb(sh, flat(curve([[2, -72], [22, -62 + Math.sin(q) * 5], [f[0] + 4, f[1] - 4]])), 19, 17, cat.armRc || cat.coat, { round: 1 }); sh.shape([[f[0] - 9, f[1] - 9], [f[0] + 8, f[1] - 9], [f[0] + 17, f[1] - 1], [f[0] + 14, f[1] + 5], [f[0] - 8, f[1] + 5]], cat.paws || cat.base); };
+  const tube = (P, col, w = 5) => { sh.line(P, { w, pen: { taper: 0 } }); sh.line(P, { w: (w - 1.9) / 1.4, col, pen: { taper: 0 } }); };
+  shadow(sh, 0, 104); [-36, -84, -132].forEach((y, i) => { const q = ((t * 2.4 + i * .37) % 1) * 60; sh.line([[-128 - q, y], [-160 - q - i * 8, y]], { w: 1 }); });
+  group(sh, `translate(0 ${f1(b)})`, () => {
+    shin(a + Math.PI);
+    [-66, 68].forEach(x => { sh.oval(x, -32, 32, 32, '#ffffff66', { w: 2.4 }); sh.line([[x - 27, -32], [x - 27, -32.1]], { w: .1 }); each(3, i => { const q = a * .8 + i / 3 * Math.PI, u = Math.cos(q) * 29, v = Math.sin(q) * 29; sh.line([[x - u, -32 - v], [x + u, -32 + v]], { w: .55 }); }); sh.oval(x, -32, 5, 5, GREY, { w: .7 }); });
+    tube([[-66, -32], [2, -34], [56, -74], [-22, -66], [-66, -32]], ROSE); tube([[-28, -76], [2, -34]], ROSE); tube([[68, -32], [54, -96], [44, -104]], ROSE); sh.oval(2, -34, 8, 8, YEL, { w: .8 }); sh.shape([[-48, -80], [-30, -86], [-8, -80], [-16, -74], [-42, -73]], '#5a4632');
+    put(sh, 92, -72, .9, () => { put(sh, 8, -20, 1.2, () => { sh.shape([[-7, 16, 1], [-11, -34], [-2, -46], [9, -36], [8, 16, 1]], '#e0a35a'); [-28, -16, -4].forEach(y => sh.line([[-6, y], [5, y - 5]], { w: .7 })); }, 18); sh.shape([[-24, -20, 1], [28, -20, 1], [21, 16, 1], [-17, 16, 1]], WOOD); [-7, 5].forEach(y => sh.line([[-20, y], [24, y]], { w: .6 })); [-8, 4, 16].forEach(x => sh.line([[x, -19], [x * .8 + 1, 15]], { w: .6 })); });
+    group(sh, `translate(-20 ${-UP})`, () => M.kit.side(sh, c, fit, t, { face: hi ? 'Happy' : 'Bored', blink: !hi, turn: hi ? .5 : .85, look: [1, .1], sx: .94, sy: .95 + .01 * Math.sin(a), lean: .07, legs: [], L: [72, -50], R: hi ? [112 + Math.sin(t * 12) * 12, -140] : [74, -56], elbow: [[-.2, 1, 10], [hi ? 1 : -.3, 1, 10]], sway: -1 }));
+    shin(a);
+  });
+}
+
 const LIFE = {
+  'Fish': [8, fishing], 'Knead': [10, knead], 'Grill': [8, grill], 'Eat a skewer': [6, eatSkewer], 'Cycle': [4, cycle],
+  // One paw up, side to side. On a chair or standing.
+  'Wave': [2.4, (sh, c, fit, t) => {
+    const k = act(t, .25, .6, 1.8, 2.1), v = Math.sin(t * 12) * k, S = [[-72, -76], [76, -80]], o = { face: k > .5 ? 'Happy' : 'Bored', blink: false, turn: .3, look: [.6, -.2], sy: 1 + .015 * k, S, L: CHAIR ? [-58, -40] : [-66, -34], R: arcTo(S[1], CHAIR ? [60, -40] : [78, -34], [112 + v * 12, -140], k), elbow: [null, [1, .2, 14]], wrist: [0, v * .35] };
+    if (CHAIR) seat(sh, c, fit, t, o); else { shadow(sh, 0, 86); drawn(sh, c, fit, t, o); }
+  }],
+  'Talk': [2, chat('Bored', true)], 'Listen': [2, chat('Bored', false)], 'Laugh': [2, chat('Laughing', false)], 'High five': [2, highFive],
+  // Reaches out for a croissant and brings it back to its chest.
+  'Take': [2.6, (sh, c, fit, t) => {
+    const p = ARC(TO || [118, -124]), [d, r] = keys(t, [[0, REST], [.5, REST], [1.05, p], [1.5, p], [2.05, [14, 44]], [2.6, [14, 44]]]), k = act(t, .6, 1.05, 1.5, 1.95); shadow(sh, 0, 86);
+    M.kit.side(sh, c, fit, t, { face: t > 1.5 ? 'Happy' : 'Bored', blink: false, look: [1, -.3 * k], sx: 1, lean: .06 * k, R: swing(M.kit.EDGE, [d, r]), L: [-68, -33], carry: q => { if (t > 1.45) ITEM === 'skewer' ? put(sh, q[0] + 4, q[1] - 14, 1, () => skewer(sh)) : put(sh, q[0] + 12, q[1] + 12, .8, () => Food().draw(sh, ITEM || 'Croissant')); } });
+  }],
+  // Bobs from side to side with its paws going up in turn.
+  'Dance': [3.2, (sh, c, fit, t) => {
+    const s = Math.sin(t / 1.6 * TAU), b = Math.abs(Math.sin(t / .8 * TAU / 2)), S = [[-76, -78], [76, -78]], up = d => arcTo(S[d < 0 ? 0 : 1], [d * 92, -44], [d * 112, -136], (1 + d * s) / 2); shadow(sh, 0, 86);
+    drawn(sh, c, fit, t, { face: 'Bored', blink: false, turn: s * .35, look: [s * .8, .2], lean: s * .07, sy: 1 - .04 * b, L: up(-1), R: up(1), S, elbow: [[-1, .4, 13], [1, .4, 13]], sway: s, legs: [[-24, -Math.max(0, -s) * 9], [24, -Math.max(0, s) * 9]] });
+  }],
   'Make coffee': [8.4, brew], 'Fry a fish': [7.2, stoveFry], 'Reach left': [2.2, reach(true)], 'Reach right': [2.2, reach(false)],
-  'Loaf': [12, loaf], 'Belly up': [10, belly],
+  'Loaf': [12, loaf], 'Belly up': [10, belly], 'Doze': [4.8, doze],
+  // Looks up at the night sky. Near the end it sees something, and points.
+  'Stargaze': [12, (sh, c, fit, t) => {
+    const k = act(t, 7.1, 7.5, 9.2, 9.8), wow = t > 7 && t < 9.4, x = wow ? lerp(.55, -.45, ease(span(t, 7.2, 8.2))) : Math.sin(t / 12 * TAU) * .4, S = [[-72, -76], [74, -78]];
+    settle(sh, c, fit, t, { face: t > 7.2 && t < 10 ? 'Starstruck' : 'Begging', blink: !wow, turn: x, look: [x, -.95], pitch: .62 + .12 * k, sy: 1 + .012 * Math.sin(t * 2.6) + .02 * k, S, L: [-84, -30], R: arcTo(S[1], [86, -30], [104, -158], k), elbow: [[-1, .2, 11], [1, .2, 14]] });
+  }],
   // Leans back with its paws on the arms, yawns, then looks about.
   'Relax': [12, (sh, c, fit, t) => {
     const x = ease(span(t, 6.4, 7)) * (1 - ease(span(t, 8.4, 9))) - ease(span(t, 9.2, 9.8)) * (1 - ease(span(t, 10.6, 11))), yawn = t > 3.6 && t < 5.1, k = act(t, 3.3, 3.75, 4.95, 5.45), S = [[-72, -76], [74, -78]];
@@ -153,5 +241,5 @@ function sleep(sh, cat, fit, t, toy, bed) {
   sh.oval(16 + r * .8, -92 + r * .5, r, r, '#d6effb', { w: .6 }); sh.dot(16 + r * .5, -96 + r * .3, r * .2, '#fff');
 }
 const dressed = f => f === 'Auto' || !f ? 'None' : f;
-root.Life = { draw(sh, n, c, fit, t, chair, which) { const [len, f] = LIFE[n]; CHAIR = !!chair; MACHINE = which; f(sh, c, n === 'Fry a fish' && fit === 'Auto' ? 'Chef' : dressed(fit), ((t % len) + len) % len); }, sleep: (sh, c, fit, t, toy, bed) => sleep(sh, c, fit === 'Auto' || !fit ? 'Pyjamas' : fit, ((t % 4.8) + 4.8) % 4.8, toy, bed), plush: (sh, n) => plush(sh, n, 0, 0, 1), NAMES: Object.keys(LIFE), SECONDS: Object.fromEntries(Object.entries(LIFE).map(([n, l]) => [n, l[0]])), PLUSHES: Object.keys(PLUSH) };
+root.Life = { draw(sh, n, c, fit, t, chair, which, to, waves, item) { const [len, f] = LIFE[n]; CHAIR = !!chair; MACHINE = which; TO = to || null; WAVES = !!waves; ITEM = item || ''; f(sh, c, n === 'Fry a fish' && fit === 'Auto' ? 'Chef' : dressed(fit), ((t % len) + len) % len); }, sleep: (sh, c, fit, t, toy, bed) => sleep(sh, c, fit === 'Auto' || !fit ? 'Pyjamas' : fit, ((t % 4.8) + 4.8) % 4.8, toy, bed), plush: (sh, n) => plush(sh, n, 0, 0, 1), NAMES: Object.keys(LIFE), SECONDS: Object.fromEntries(Object.entries(LIFE).map(([n, l]) => [n, l[0]])), PLUSHES: Object.keys(PLUSH) };
 })(typeof module !== 'undefined' ? module.exports : window);

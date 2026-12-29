@@ -1,12 +1,27 @@
+import EventKit
 import SwiftUI
 
+/// The app is upright everywhere but on the street, which can be looked at with the phone on its side.
+final class Turning: NSObject, UIApplicationDelegate {
+    private static var mask = UIInterfaceOrientationMask.portrait
+    func application(_ app: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask { Self.mask }
+    static func allow(sideways: Bool) {
+        mask = sideways ? .allButUpsideDown : .portrait
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            for w in scene.windows { var v = w.rootViewController; while let c = v { c.setNeedsUpdateOfSupportedInterfaceOrientations(); v = c.presentedViewController } }
+        }
+    }
+}
+
 @main struct ChorecatApp: App {
-    @State private var store = Store()
+    @UIApplicationDelegateAdaptor(Turning.self) private var turning
+    @State private var store = Store(book: AppleReminders())
     @Environment(\.scenePhase) private var phase
     var body: some Scene {
         WindowGroup {
             Group { if store.save.started { HomeView() } else { PickCatView() } }
-                .modifier(SmallPhone()).environment(store).preferredColorScheme(.light).tint(Pen.ink).onChange(of: phase) { store.refreshDay() }
+                .modifier(SmallPhone()).environment(store).preferredColorScheme(.light).tint(Pen.ink).onChange(of: phase, initial: true) { store.refreshDay(); if phase == .active { Task { await store.sync() } } }
+                .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in Task { await store.sync() } }
         }
     }
 }
@@ -52,9 +67,10 @@ struct HomeView: View {
     @State private var cover: Cover?
     @State private var editing: Chore?
     @State private var workout = false
+    @State private var linking = false
     @State private var pending: Battle?
     // The house
-    @State private var at = 0
+    @State private var at = Catalog.shared.house.outdoors.count   // the living room, with the street on its left
     @State private var decorating = false
     @State private var spot = "left"
     @State private var trying: [String: String] = [:]
@@ -63,26 +79,32 @@ struct HomeView: View {
     @State private var meal: HouseView.Meal?
     @State private var full = false    // the list is put away
     @State private var whole = false   // looking at the house from outside
+    /// The shop the cat is in, what is picked on its menu, and what has just been bought.
+    @State private var shop: House.Shop?
+    @State private var picked = ""
+    @State private var bought: ShopView.Bought?
     @State private var holding = false   // true from ticking a chore until its mess has gone
 
     var body: some View {
         GeometryReader { outer in
-            let screen = outer.size.height + outer.safeAreaInsets.top + outer.safeAreaInsets.bottom, low = outer.safeAreaInsets.bottom, tall = full ? screen : min(460, (screen - low) * 0.53)
+            let screen = outer.size.height + outer.safeAreaInsets.top + outer.safeAreaInsets.bottom, low = outer.safeAreaInsets.bottom, side = outer.size.width > outer.size.height, wide = side && outside && shop == nil, tall = full || side ? screen : min(460, (screen - low) * 0.53)
             VStack(spacing: 0) {
-                HouseView(at: $at, top: outer.safeAreaInsets.top, trying: decorating ? trying : [:], messes: messes, poof: poof, decorating: decorating, full: full, foot: max(low, 16) + 60, meal: meal, zoomOut: { whole = true }) { touch($0) }.frame(height: tall)
-                    .overlay(alignment: .bottom) { if !full { Rectangle().fill(Pen.ink).frame(height: Pen.line) } }
-                    .overlay(alignment: .bottom) { if !decorating { handle.padding(.bottom, full ? max(low, 16) : 0).offset(y: full ? 0 : 17) } }.zIndex(1)
-                if full { EmptyView() } else if decorating { DecoratePanel(room: store.house.rooms[at], spot: $spot, trying: $trying) { withAnimation(.snappy) { decorating = false; trying = [:] } }.transition(.move(edge: .bottom)) } else { list.transition(.move(edge: .bottom)) }
+                HouseView(at: $at, top: outer.safeAreaInsets.top, trying: decorating ? trying : [:], messes: messes, poof: poof, decorating: decorating && !outside, full: full, foot: max(low, 16) + 60, wide: wide, meal: meal, shop: $shop, bought: $bought, pick: { picked = $0; if full { show(list: true) } }, zoomOut: { whole = true }) { touch($0) }.frame(height: tall)
+                    .overlay(alignment: .bottom) { if !full && !side { Rectangle().fill(Pen.ink).frame(height: Pen.line) } }
+                    .overlay(alignment: .bottom) { if !side && (!decorating || outside) { handle.padding(.bottom, full ? max(low, 16) : 0).offset(y: full ? 0 : 17) } }.zIndex(1)
+                if full || side { EmptyView() } else if let shop { ShopPanel(shop: shop, pick: $picked, bought: $bought, packs: { cover = .packs }).transition(.move(edge: .bottom)) } else if decorating && !outside { DecoratePanel(room: store.house.stops[at], spot: $spot, trying: $trying) { withAnimation(.snappy) { decorating = false; trying = [:] } }.transition(.move(edge: .bottom)) } else { list.transition(.move(edge: .bottom)) }
             }
-            .frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea(edges: full ? .vertical : .top)
+            .frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea(edges: side ? .all : full ? .vertical : .top)
             .accessibilityHidden(whole)
             if whole { WholeHouse(at: at, messes: messes, panel: tall, full: full, edges: outer.safeAreaInsets, go: { at = $0 }) { whole = false } }
         }
         .background(Pen.paper.ignoresSafeArea()).foregroundStyle(Pen.ink)
         .onAppear { messes = store.messes; if HouseView.sleepy && store.owns(room: "Bedroom") && !store.allDone { at = index("Bedroom") } else if store.allDone { at = index("Kitchen") } }
         .onChange(of: store.messes) { if !holding { withAnimation(.snappy) { messes = store.messes } } }
-        .onChange(of: at) { trying = [:]; meal = nil; if spot == "plush" { spot = "toys" } }
+        .onChange(of: shop) { picked = ""; bought = nil }
+        .onChange(of: at) { shop = nil; if outside { decorating = false }; trying = [:]; meal = nil; if spot == "plush" { spot = "toys" } }
         .onChange(of: cover?.id) { _, now in if now == nil { tidy() } }
+        .onChange(of: outside && shop == nil && cover == nil && editing == nil && !workout && !linking && !whole, initial: true) { _, free in Turning.allow(sideways: free) }
         .fullScreenCover(item: $cover) { c in
             switch c {
             case .fight(let b): FightView(battle: b) { cover = b.pack ? .packs : nil }
@@ -92,11 +114,12 @@ struct HomeView: View {
             }
         }
         .sheet(item: $editing) { ChoreEditor(chore: $0) }
+        .sheet(isPresented: $linking) { RemindersView() }
         .sheet(isPresented: $workout, onDismiss: { if let b = pending { pending = nil; visit("workout"); cover = .fight(b) } }) { WorkoutView { holding = true; pending = $0; workout = false } }
         #if DEBUG
-        .task { if UserDefaults.standard.string(forKey: "room") != nil { at = min(store.house.rooms.count - 1, UserDefaults.standard.integer(forKey: "room")) }; whole = UserDefaults.standard.bool(forKey: "whole"); full = UserDefaults.standard.bool(forKey: "full"); decorating = UserDefaults.standard.bool(forKey: "decorate")
+        .task { if UserDefaults.standard.string(forKey: "room") != nil { at = min(store.house.stops.count - 1, store.house.outdoors.count + UserDefaults.standard.integer(forKey: "room")) }; if let s = UserDefaults.standard.string(forKey: "stop") { at = index(s) }; if let s = UserDefaults.standard.string(forKey: "shop").flatMap(store.house.shop) { at = index(s.place); try? await Task.sleep(for: .seconds(0.3)); shop = s }; whole = UserDefaults.standard.bool(forKey: "whole"); full = UserDefaults.standard.bool(forKey: "full"); decorating = UserDefaults.standard.bool(forKey: "decorate")
             switch UserDefaults.standard.string(forKey: "open") { case "packs": cover = .packs; case "wardrobe": cover = .wardrobe; case "toybox": cover = .toybox; case "workout": workout = true
-            case let m? where m != "": cover = .fight(Battle(title: "Test fight", monster: m, coins: 10, comeback: 0, pack: false, food: "Egg tart")); default: break } }
+            case "reminders": linking = true; case let m? where m != "": cover = .fight(Battle(title: "Test fight", monster: m, coins: 10, comeback: 0, pack: false, food: "Egg tart")); default: break } }
         #endif
     }
 
@@ -104,24 +127,26 @@ struct HomeView: View {
     private var handle: some View {
         Button { show(list: full) } label: {
             HStack(spacing: 8) {
-                if full { Text(store.allDone ? "All done today" : "Today: \(store.doneCount) of \(store.totalCount) done").font(.body.weight(.semibold)).monospacedDigit().lineLimit(1).fixedSize().transition(.opacity) }
+                if full { Text(shop != nil ? (shop!.menu.isEmpty ? "Packs" : "Menu") : store.allDone ? "All done today" : "Today: \(store.doneCount) of \(store.totalCount) done").font(.body.weight(.semibold)).monospacedDigit().lineLimit(1).fixedSize().transition(.opacity) }
                 Image(systemName: full ? "chevron.up" : "chevron.down").font(.body.weight(.black))
             }
             .padding(.horizontal, full ? 20 : 0).frame(width: full ? nil : 64, height: full ? 48 : 34).background(.white, in: .capsule).overlay(Capsule().stroke(Pen.ink, lineWidth: Pen.line)).padding(full ? 0 : 6).contentShape(.rect).geometryGroup()
         }
-        .buttonStyle(.plain).padding(full ? 0 : -6).accessibilityLabel(full ? "Show today's list" : "Hide the list and see the whole room")
+        .buttonStyle(.plain).padding(full ? 0 : -6).accessibilityLabel(full ? shop != nil ? "Show the menu" : "Show today's list" : "Hide the list and see the whole room")
         .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { v in if v.translation.height > 20 && !full { show(list: false) } else if v.translation.height < -20 && full { show(list: true) } })
     }
     private func show(list: Bool) { guard full == list else { return }; Buzz.hit(.soft); withAnimation(.smooth(duration: 0.45)) { full = !list } }
 
     // MARK: The house
-    private func index(_ room: String) -> Int { store.house.rooms.firstIndex { $0.name == room } ?? 0 }
+    private func index(_ room: String) -> Int { store.house.stops.firstIndex { $0.name == room } ?? store.house.outdoors.count }
+    private var outside: Bool { store.house.isOutside(store.house.stops[at].name) }
     private func touch(_ s: HouseView.Spot) {
-        guard case .piece(let p) = s, store.owns(room: store.house.rooms[at].name) else { return }
+        guard case .piece(let p) = s, store.owns(room: store.house.stops[at].name) else { return }
         if decorating { spot = p; Buzz.hit(.light); return }
-        switch (store.house.rooms[at].name, p) {
+        switch (store.house.stops[at].name, p) {
         case ("Bedroom", "right"): cover = .wardrobe
         case ("Gym", "left"): workout = true
+        case ("Shops", "packs"): cover = .packs
         default: break
         }
     }
@@ -132,7 +157,7 @@ struct HomeView: View {
         guard holding else { return }
         Task {
             try? await Task.sleep(for: .seconds(0.6)); let gone = messes.subtracting(store.messes)
-            if let m = gone.first(where: { store.spot(for: $0)?.room == store.house.rooms[at].name }), let s = store.spot(for: m) { poof = .init(room: s.room, at: s.at); Buzz.hit(.medium) }
+            if let m = gone.first(where: { store.spot(for: $0)?.room == store.house.stops[at].name }), let s = store.spot(for: m) { poof = .init(room: s.room, at: s.at); Buzz.hit(.medium) }
             withAnimation(.easeIn(duration: 0.22)) { messes = store.messes }; holding = false
             if store.allDone { try? await Task.sleep(for: .seconds(1.1)); if cover == nil { withAnimation(.easeInOut(duration: 0.85)) { at = index("Kitchen") } } }
         }
@@ -149,10 +174,10 @@ struct HomeView: View {
     private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                if ["Kitchen", "Coffee corner"].contains(store.house.rooms[at].name) { Larder(busy: meal != nil, eat: eat).padding(.bottom, 6) }
+                if ["Kitchen", "Coffee corner"].contains(store.house.stops[at].name) { Larder(busy: meal != nil, eat: eat).padding(.bottom, 6) }
                 HStack(spacing: 8) {
                     Button { cover = .wardrobe } label: { Text("Wardrobe") }.buttonStyle(InkButton(fill: .white, wide: true))
-                    Button { withAnimation(.snappy) { decorating = true } } label: { Text("Decorate") }.buttonStyle(InkButton(fill: .white, wide: true))
+                    if !outside { Button { withAnimation(.snappy) { decorating = true } } label: { Text("Decorate") }.buttonStyle(InkButton(fill: .white, wide: true)) }
                 }
                 HStack(spacing: 8) {
                     Button { cover = .packs } label: { Text(store.save.packs > 0 ? "Packs (\(store.save.packs))" : "Packs") }.accessibilityLabel("Packs, \(store.save.packs) to open").buttonStyle(InkButton(fill: store.save.packs > 0 ? Pen.yellow : .white, wide: true))
@@ -163,35 +188,43 @@ struct HomeView: View {
                     Button { workout = true } label: { Row(title: "Baseline workout", note: store.workoutDone ? "Done" : "\(store.workoutCount) of \(store.save.exercises.count) done. Wins a pack.", monster: "Kettlebell", done: store.workoutDone) }.buttonStyle(.plain)
                 }
                 ForEach(store.chores) { c in
-                    let done = store.isDone(c)
+                    let done = store.isDone(c), waiting = c.waiting == true
                     ZStack(alignment: .trailing) {
-                        Button { editing = c } label: { Row(title: c.title, note: c.daily ? "Every day" : "Just once", monster: c.kind.monster, done: done) }.buttonStyle(.plain).accessibilityHint("Edits this chore")
+                        Button { if waiting { tick(c) } else { editing = c } } label: { Row(title: c.title, note: note(c), monster: c.kind.monster, done: done, waiting: waiting) }.buttonStyle(.plain).accessibilityHint(waiting ? "Starts the fight" : "Edits this chore")
                         // Only the circle finishes a chore, so scrolling past one cannot tick it by accident.
-                        Button { if done { store.untick(c); Buzz.hit(.light) } else { tick(c) } } label: { Color.clear.frame(width: 64).frame(maxHeight: .infinity).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel(done ? "Mark \(c.title) as not done" : "Finish \(c.title)")
+                        Button { if done && !waiting { store.untick(c); Buzz.hit(.light) } else { tick(c) } } label: { Color.clear.frame(width: 64).frame(maxHeight: .infinity).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel(waiting ? "Start the fight for \(c.title)" : done ? "Mark \(c.title) as not done" : "Finish \(c.title)")
                     }
                 }
-                Button { editing = Chore(title: "", kind: .clean) } label: { Label("Add a chore", systemImage: "plus").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52).contentShape(.rect) }.buttonStyle(.plain)
+                Button { editing = Chore(title: "", kind: .other, daily: false) } label: { Label("Add a chore", systemImage: "plus").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52).contentShape(.rect) }.buttonStyle(.plain)
+                Button { linking = true } label: { Label(store.save.lists.isEmpty ? "Bring in Apple Reminders" : "Apple Reminders lists", systemImage: "checklist").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52).contentShape(.rect) }.buttonStyle(.plain)
                 if !store.hasWorkout { Button { workout = true } label: { Label("Set up a workout", systemImage: "plus").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52).contentShape(.rect) }.buttonStyle(.plain) }
             }
             .padding(16)
         }
     }
     private func tick(_ c: Chore) {
-        guard !store.isDone(c) else { return }
+        guard !store.isDone(c) || c.waiting == true else { return }
         Buzz.hit(.medium)
         holding = true
-        if let b = withAnimation(.snappy, { store.finish(c) }) { Task { try? await Task.sleep(for: .seconds(0.35)); cover = .fight(b); try? await Task.sleep(for: .seconds(0.5)); visit(c.kind.rawValue) } } else { visit(c.kind.rawValue); tidy() }
+        if let b = withAnimation(.snappy, { store.finish(c) }) { Task { try? await Task.sleep(for: .seconds(0.35)); cover = .fight(b); try? await Task.sleep(for: .seconds(0.5)); visit(c.kind.mess) } } else { visit(c.kind.mess); tidy() }
+    }
+    private func note(_ c: Chore) -> String {
+        guard c.linked else { return c.daily ? "Every day" : "Just once" }
+        if c.waiting == true { return "Done in Reminders. Tap to fight." }
+        guard let due = c.due, due < store.today, let d = Store.date(due) else { return "From Reminders, due today" }
+        return "From Reminders, due \(d.formatted(.dateTime.day().month(.abbreviated)))"
     }
 }
 
 private struct Row: View {
     let title: String, note: String, monster: String, done: Bool
+    var waiting = false
     var body: some View {
         HStack(spacing: 12) {
-            InkStill(spec: ["kind": "monster", "name": monster, "mood": done ? "cut" : "idle", "t": 1.0], box: CGRect(x: -115, y: -215, width: 230, height: 230)).frame(width: 46, height: 46).opacity(done ? 0.45 : 1)
+            InkStill(spec: ["kind": "monster", "name": monster, "mood": done && !waiting ? "cut" : "idle", "t": 1.0], box: CGRect(x: -115, y: -215, width: 230, height: 230)).frame(width: 46, height: 46).opacity(done && !waiting ? 0.45 : 1)
             VStack(alignment: .leading, spacing: 1) { Text(title).font(.body.weight(.semibold)).strikethrough(done).multilineTextAlignment(.leading); Text(note).font(.subheadline).foregroundStyle(Pen.ink.opacity(0.7)) }
             Spacer(minLength: 0)
-            ZStack { Circle().fill(done ? Pen.green : .white); Circle().stroke(Pen.ink, lineWidth: Pen.line); if done { Image(systemName: "checkmark").font(.system(size: 14, weight: .black)) } }.frame(width: 30, height: 30)
+            ZStack { Circle().fill(waiting ? Pen.yellow : done ? Pen.green : .white); Circle().stroke(Pen.ink, lineWidth: Pen.line); if done { Image(systemName: "checkmark").font(.system(size: 14, weight: .black)) } }.frame(width: 30, height: 30)
         }
         .padding(.horizontal, 12).padding(.vertical, 10).background(.white, in: .rect(cornerRadius: 14)).contentShape(.rect).accessibilityElement(children: .combine).accessibilityAddTraits(done ? .isSelected : [])
     }
@@ -202,19 +235,21 @@ struct ChoreEditor: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @FocusState private var typing: Bool
+    @State private var picked = false   // the player chose the icon, so typing no longer changes it
+    @State private var timed = false    // the same for how often it comes back
     private var exists: Bool { store.save.chores.contains { $0.id == chore.id } }
     private var title: String { chore.title.trimmingCharacters(in: .whitespacesAndNewlines) }
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextField("Water the plants", text: $chore.title).focused($typing) }
-                Section("Monster") {
-                    HStack(spacing: 0) { ForEach(ChoreKind.allCases) { k in
-                        Button { chore.kind = k; Buzz.hit(.light) } label: { VStack(spacing: 2) { InkStill(spec: ["kind": "monster", "name": k.monster, "mood": "idle", "t": 1.0], box: CGRect(x: -115, y: -215, width: 230, height: 230)); Text(k.label).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7) }.padding(5).overlay(RoundedRectangle(cornerRadius: 10).stroke(Pen.ink, lineWidth: chore.kind == k ? Pen.chosen : 0)) }.buttonStyle(.plain).accessibilityAddTraits(chore.kind == k ? .isSelected : [])
+                Section { if chore.linked { Text(chore.title) } else { TextField("Water the plants", text: $chore.title).focused($typing).onChange(of: chore.title) { if !exists { if !picked { chore.kind = .guess(title) }; if !timed { chore.daily = chore.kind.daily } } } } } footer: { if chore.linked { Text("This one lives in Apple Reminders. Change its name or date there.") } }
+                Section("Icon") {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 6) { ForEach(ChoreKind.allCases) { k in
+                        Button { chore.kind = k; picked = true; if !timed && !exists { chore.daily = k.daily }; Buzz.hit(.light) } label: { VStack(spacing: 2) { InkStill(spec: ["kind": "monster", "name": k.monster, "mood": "idle", "t": 1.0], box: CGRect(x: -115, y: -215, width: 230, height: 230)).frame(width: 52, height: 52); Text(k.label).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7) }.padding(5).frame(maxWidth: .infinity).contentShape(.rect).overlay(RoundedRectangle(cornerRadius: 10).stroke(Pen.ink, lineWidth: chore.kind == k ? Pen.chosen : 0)) }.buttonStyle(.plain).accessibilityAddTraits(chore.kind == k ? .isSelected : [])
                     } }
                 }
-                Section { Toggle("Repeat every day", isOn: $chore.daily).tint(Pen.green) }
-                if exists { Section { Button("Delete chore", role: .destructive) { store.deleteChore(chore); dismiss() } } }
+                if !chore.linked { Section { Toggle("Repeat every day", isOn: Binding { chore.daily } set: { chore.daily = $0; timed = true }).tint(Pen.green) } }
+                if exists && !chore.linked { Section { Button("Delete chore", role: .destructive) { store.deleteChore(chore); dismiss() } } }
             }
             .navigationTitle(exists ? "Edit chore" : "New chore").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Save") { chore.title = title; store.saveChore(chore); dismiss() }.disabled(title.isEmpty) } }

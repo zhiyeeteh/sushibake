@@ -345,6 +345,40 @@ const OUTFITS = {
   },
 };
 
+// ---------- accessories ----------
+// Things only your own cat can have. They go with the cat, not with the outfit, so it keeps them on in every pose and with any clothes.
+// face: over the eyes, x and y as in face(). ear: at the bottom of an ear, side 1 is the right one. back: behind the cat, with front for the straps.
+const EXTRAS = {
+  'Round glasses': { slot: 'face', draw(sh, x, y) {
+    const L = [[x - 33, y - 8, 35], [x + 29, y - 11, 33]], bits = [[[x - 1, y - 14], [x + 1, y - 17], [x - 1 - 1, y - 14]], [[x - 67, y - 13], [x - 84, y - 20]], [[x + 61, y - 16], [x + 78, y - 23]]];
+    L.forEach(([a, b, r]) => sh.fill(ring(a, b, r, r, 0, 14), '#ffffff', { extra: 'opacity=".22"' }));
+    [[7.4, INK], [4, '#ef5160']].forEach(([w, col]) => { bits.forEach(q => sh.line(q, { w: w / 2.4, col })); L.forEach(([a, b, r]) => sh.line(ring(a, b, r, r, 0, 14), { closed: true, w: w / 2.4, col })); });
+  } },
+  'Heart sunglasses': { slot: 'face', draw(sh, x, y) {
+    [[x - 35, y - 7, 41], [x + 33, y - 9, 39]].forEach(([a, b, r]) => { const h = heart(a, b, r); sh.fill(h, '#ff5f98', { extra: 'opacity=".9"' }); sh.line(h, { closed: true, w: 1.25 }); sh.line([[a - r * .58, b - r * .28], [a - r * .48, b - r * .5], [a - r * .28, b - r * .56]], { col: '#ffffff', w: 1.7 }); });
+    [[[x - 74, y - 25], [x - 88, y - 30]], [[x + 70, y - 27], [x + 82, y - 32]]].forEach(q => sh.line(q, { w: 1.5 }));
+  } },
+  Flower: { slot: 'ear', side: 1, draw(sh) {
+    sh.shape([[-8, 14], [-34, 20], [-44, 8], [-26, 2]], '#4f9d62', { w: .9 }); sh.shape([[10, 14], [32, 24], [42, 12], [26, 4]], '#4f9d62', { w: .9 });
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU - .3; sh.oval(Math.cos(a) * 19, Math.sin(a) * 19, 14, 14, '#ff8fb8', { w: .95 }); } sh.oval(0, 0, 12, 12, '#ffd84a', { w: .9 });
+  } },
+  Bow: { slot: 'ear', side: -1, draw(sh) {
+    [-1, 1].forEach(d => { sh.shape([[d * 4, 6, 1], [d * 12, 34, 1], [d * 22, 27, 1], [d * 33, 32, 1], [d * 16, 4]], '#c93d4c', { w: .9 }); sh.shape([[d * 4, 0], [d * 24, -23], [d * 45, -20], [d * 49, 2], [d * 42, 20], [d * 22, 17]], '#ef5160'); sh.line([[d * 13, -2], [d * 28, -8]], { w: .8 }); }); sh.shape([[-11, -11], [11, -11], [12, 11], [-11, 11]], '#ef5160');
+  } },
+  Backpack: { slot: 'back',
+    draw(sh, whole) {   // seen from behind it is all there; from the front it looks out past the side of the cat
+      sh.line([[-20, -112], [-14, -130], [14, -130], [20, -112]], { w: 4.6 }); sh.line([[-20, -112], [-14, -130], [14, -130], [20, -112]], { w: 2.4, col: '#3f6fc9' });
+      if (!whole) sh.shape([[-60, -52], [-74, -46], [-74, -20], [-58, -16]], '#3f6fc9');
+      sh.shape([[-58, -14], [-64, -60], [-54, -98], [-24, -114], [24, -114], [54, -98], [64, -60], [58, -14], [30, -8], [-30, -8]], '#5a8dee');
+      sh.shape([[-59, -86], [-52, -98], [-24, -114], [24, -114], [52, -98], [59, -86], [32, -72], [-32, -72]], '#3f6fc9', { w: 1 }); sh.shape([[-9, -78, 1], [9, -78, 1], [9, -62, 1], [-9, -62, 1]], '#ffd84a', { w: .8 });
+      sh.shape([[-36, -52, 1], [36, -52, 1], [38, -20], [-38, -20]], '#7fa9f3', { w: 1 }); sh.shape(star(0, -35, 11), '#ffd84a', { w: .7 });
+    },
+    front(sh, m) { [[-44, -1], [48, 1]].forEach(([x, d]) => { const q = [[x + d * 84, -100], [x + d * 44, -99], [x + d * 13, -90], [x, -62], [x + d * 6, -40], [x + d * 26, -20], [x + d * 40, -4]].map(m); sh.line(q, { w: 5.2 }); sh.line(q, { w: 3, col: '#3f6fc9' }); const b = m([x, -60]); sh.shape([[b[0] - 9, b[1] - 6, 1], [b[0] + 9, b[1] - 6, 1], [b[0] + 9, b[1] + 6, 1], [b[0] - 9, b[1] + 6, 1]], '#ffd84a', { w: .8 }); }); } },
+};
+const worn = (c, slot) => (c.extras || []).map(n => EXTRAS[n]).filter(e => e && e.slot === slot);
+/// Where an ear meets the head: a third of the way down from its tip.
+const earAt = (P, side) => { const tip = P.filter(q => q[2] && q[0] * side > 0).reduce((a, q) => !a || q[1] < a[1] ? q : a, null) || [side * 74, -234]; return [lerp(tip[0], side * 14, .2), lerp(tip[1], -96, .27)]; };
+
 // ---------- turning the head ----------
 // The head is treated as a drum. turn: -1 (left) to 1 (right). pitch: -1 (down) to 1 (up).
 // Beyond about three quarters round the drawing has no side view, so 1 is the limit.
@@ -409,6 +443,7 @@ function drawCat(sh, catName, outfitName, t, o = {}) {
     const tw = c.tailW || [19, 19];
     limb(sh, flat(curve(tl)), tw[0], tw[1], c.coat, { round: 1, tip: c.tip || c.base, marks: c.plainTail ? null : c.tailMarks ? (m, nn) => c.tailMarks(sh, m, nn) : (m, nn) => { for (let i = 6; i < m.length - 4; i += 9) sh.line([[m[i][0] + nn[i][0] * 20, m[i][1] + nn[i][1] * 20], [m[i][0] - nn[i][0] * 20, m[i][1] - nn[i][1] * 20]], { col: c.dark, w: 1.5 }); } });
   }
+  if (o.arms !== false && o.face !== 'Asleep') worn(c, 'back').forEach(e => { const p = M([-46 - (o.turn || 0) * 30, -8]); group(sh, `translate(${f1(p[0])} ${f1(p[1])}) rotate(-7)`, () => e.draw(sh)); });
   if (o.behind) o.behind(M);
   const paws = c.paws || c.base;
   (o.legs || [[-28, 0], [26, 0]]).forEach(([fx, fy], i) => {
@@ -430,10 +465,12 @@ function drawCat(sh, catName, outfitName, t, o = {}) {
   if (o.body && fit.wear) sh.inside(body, () => fit.wear(sh, M, t));   // clothes are cut for the usual shape
   sh.line(body, { closed: true });
   if (fit.wear && !o.body) fit.wear(sh, M, t);
+  if (o.arms !== false && o.face !== 'Asleep') worn(c, 'back').forEach(e => sh.inside(body, () => e.front(sh, q => M([q[0] + (o.turn || 0) * 12, q[1]]))));
   const f = M(B.face), ex = o.face || 'Bored';
-  sh.add(`<g transform="rotate(${f1(tilt * .6)} ${f1(f[0])} ${f1(f[1])})${o.faceK ? ` translate(${f1(f[0])} ${f1(f[1] + (o.faceY || 0))}) scale(${o.faceK}) translate(${f1(-f[0])} ${f1(-f[1] - (o.faceY || 0))})` : ''}">`); warped(sh, TURN.face, () => face(sh, c, ex, t, f[0], f[1] + (o.faceY || 0), look)); sh.add('</g>');
+  sh.add(`<g transform="rotate(${f1(tilt * .6)} ${f1(f[0])} ${f1(f[1])})${o.faceK ? ` translate(${f1(f[0])} ${f1(f[1] + (o.faceY || 0))}) scale(${o.faceK}) translate(${f1(-f[0])} ${f1(-f[1] - (o.faceY || 0))})` : ''}">`); warped(sh, TURN.face, () => face(sh, c, ex, t, f[0], f[1] + (o.faceY || 0), look)); if (ex !== 'Asleep') warped(sh, TURN.face, () => worn(c, 'face').forEach(e => e.draw(sh, f[0], f[1] + (o.faceY || 0)))); sh.add('</g>');
   if (fit.top) warped(sh, fit.onFace ? TURN.face : NONE, () => fit.top(sh, M, t, tilt));
   if (fit.hat && !o.noHat) { const h = M([-2, -196]); sh.add(`<g transform="translate(${f1(h[0] + (o.turn || 0) * 9)} ${f1(h[1] + 4 + (o.pitch || 0) * 3)}) rotate(${f1(tilt)})">`); fit.hat(sh, t); sh.add('</g>'); }
+  worn(c, 'ear').forEach(e => { const p = M(earAt(BODY, e.side)); group(sh, `translate(${f1(p[0])} ${f1(p[1])}) rotate(${f1(tilt + e.side * 12)})`, () => e.draw(sh)); });
   const fx = (EXPR[ex] || EXTRA[ex]).fx; if (fx) warped(sh, TURN.face, () => FX[fx](sh, t));
   if (o.hold) o.hold(R, L, M);
   if (o.arms !== false) { arm(s[0], L, bend[0], fit.arm || (c.armL ? c.armLc || c.coat : c.base)); if (!o.far) farArm(); else if (o.floor != null) sh.outside(body, o.floor, farArm); }
@@ -616,7 +653,7 @@ const faceView = fit => { const top = Math.min(-272, (OUTFITS[fit] || {}).tall |
 const seed = t => 1 + Math.floor(t * 6) % 3, sheet = (t, still) => new Sheet(B.pen, INK, still ? 1 : seed(t));
 const CLOTHES = ['Puffer', 'Striped tee', 'Hoodie', 'Dungarees', 'Raincoat', 'Office', 'Scarf', 'Gym kit', 'Pyjamas', 'Summer dress', 'Denim jacket', 'Holiday shirt', 'Trench coat', 'Green cap'];
 root.Marker = {
-  kit: { keys, swing, ARC, arcTo, act, drawCat, side, EDGE, elbow, fry, sit, seat, hook, shadow, puff, star, heart, group, B, INK },   // used by game.js
+  EXTRAS, kit: { worn, earAt, keys, swing, ARC, arcTo, act, drawCat, side, EDGE, elbow, fry, sit, seat, hook, shadow, puff, star, heart, group, B, INK },   // used by game.js
   CLOTHES,
   HUES, PATTERNS, paint, FUNKY: [...Object.keys(FUNKY), 'Confetti'],
   CATS, OUTFITS, EXPR, ACTIONS, faceView,

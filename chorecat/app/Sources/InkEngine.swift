@@ -16,7 +16,7 @@ final class InkEngine: @unchecked Sendable {
             context = JSContext()
             context.exceptionHandler = { _, e in assertionFailure("Drawing code failed: \(e?.toString() ?? "?")") }
             context.evaluateScript("var window = this;")
-            for file in ["ink", "marker", "house", "toys", "food", "life", "game"] {
+            for file in ["ink", "marker", "house", "toys", "food", "life", "town", "shops", "game"] {
                 let url = Bundle.main.url(forResource: file, withExtension: "js")!
                 context.evaluateScript(try! String(contentsOf: url, encoding: .utf8))
             }
@@ -27,6 +27,11 @@ final class InkEngine: @unchecked Sendable {
     func lists() -> [String: Any] {
         queue.sync { context.evaluateScript("Game.lists()").toDictionary() as? [String: Any] ?? [:] }
     }
+
+    #if DEBUG
+    /// Asks the drawing code something, for the tests.
+    func ask(_ js: String) -> Any? { queue.sync { context.evaluateScript(js).toObject() } }
+    #endif
 
     /// Draws `spec` and calls back on the main thread.
     func render(_ spec: [String: Any], box: CGRect, scale: CGFloat, done: @escaping (CGImage?) -> Void) {
@@ -166,29 +171,39 @@ enum InkPainter {
 
 // MARK: - Showing drawings in SwiftUI
 
-/// A drawing that moves. `make` gets the seconds since it appeared.
+/// A drawing that moves. `make` gets the seconds since it appeared. If what it gives has a `shift`, the picture is moved along by that many units.
 struct InkLive: UIViewRepresentable {
     var box: CGRect
     var fps = 15.0
+    /// Below 1 for things in the distance, which are drawn with fewer dots.
+    var sharp: CGFloat = 1
     var make: (Double) -> [String: Any]
     func makeUIView(context: Context) -> LiveView { let v = LiveView(); v.isUserInteractionEnabled = false; update(v); return v }
     func updateUIView(_ v: LiveView, context: Context) { update(v) }
-    private func update(_ v: LiveView) { v.box = box; v.fps = fps; v.make = make }
+    private func update(_ v: LiveView) { v.box = box; v.fps = fps; v.sharp = sharp; v.make = make }
 
     final class LiveView: UIView {
-        var box = CGRect.zero, fps = 15.0, make: (Double) -> [String: Any] = { _ in [:] }
-        private var link: CADisplayLink?, start = CACurrentMediaTime(), last = 0.0, busy = false
+        var box = CGRect.zero, fps = 15.0, sharp: CGFloat = 1, make: (Double) -> [String: Any] = { _ in [:] }
+        private let picture = CALayer()
+        private var link: CADisplayLink?, start = CACurrentMediaTime(), last = 0.0, busy = false, faster: Double?
+        override func layoutSubviews() { super.layoutSubviews(); if picture.superlayer == nil { layer.addSublayer(picture) }; place(picture.contents, shift) }
+        private var shift = 0.0
+        private func place(_ image: Any?, _ by: Double) {
+            shift = by; CATransaction.begin(); CATransaction.setDisableActions(true)
+            picture.contents = image; picture.frame = bounds.offsetBy(dx: box.width > 0 ? by * bounds.width / box.width : 0, dy: 0); CATransaction.commit()
+        }
         override func didMoveToWindow() {
             link?.invalidate(); link = nil
             guard window != nil else { return }
             link = CADisplayLink(target: self, selector: #selector(tick)); link?.preferredFrameRateRange = .init(minimum: 15, maximum: 30); link?.add(to: .main, forMode: .common)
         }
         @objc private func tick() {
-            let now = CACurrentMediaTime(); guard !busy, now - last >= 1 / fps - 0.004, bounds.width > 0 else { return }
+            let now = CACurrentMediaTime(); guard !busy, now - last >= 1 / (faster ?? fps) - 0.004, bounds.width > 0 else { return }
             busy = true; last = now
             var spec = make(now - start); if UIAccessibility.isReduceMotionEnabled { spec["t"] = 0.6; spec["still"] = true }
-            InkEngine.shared.render(spec, box: box, scale: bounds.width * (window?.screen.scale ?? 3) / box.width) { [weak self] image in
-                self?.layer.contents = image; self?.busy = false
+            let by = spec["shift"] as? Double ?? 0; faster = spec["fps"] as? Double   // a picture can ask for more of itself for a while
+            InkEngine.shared.render(spec, box: box, scale: bounds.width * (window?.screen.scale ?? 3) * sharp / box.width) { [weak self] image in
+                self?.place(image, by); self?.busy = false
             }
         }
     }
@@ -229,6 +244,10 @@ enum Box {
     static let plush = CGRect(x: -72, y: -146, width: 144, height: 156)
     /// The whole width of a room, so the cat can be anywhere in it.
     static let stroll = CGRect(x: -280, y: -390, width: 560, height: 420)
+    /// The other cats outside: the ones further off than yours, and the ones nearer.
+    static let folk = CGRect(x: -280, y: -330, width: 560, height: 390), folkNear = CGRect(x: -280, y: -230, width: 560, height: 570)
+    /// The same for the whole street at once, from the woods to the front door.
+    static let crowd = CGRect(x: -1400, y: -330, width: 3360, height: 390), crowdNear = CGRect(x: -1400, y: -230, width: 3360, height: 370)
     static let tin = CGRect(x: -80, y: -156, width: 160, height: 166)
     /// A cat on its stand. Tall hats need more room.
     static func figure(_ outfit: String) -> CGRect { let top = min(-262, (Catalog.shared.tall[outfit] ?? 0) - 38); return CGRect(x: -160, y: top, width: 320, height: 26 - top) }
