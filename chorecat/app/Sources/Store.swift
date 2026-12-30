@@ -41,6 +41,10 @@ struct House {
     func about(late: Bool) -> [Neighbour] { neighbours.filter { $0.late == late } }
     /// The left end of the street, counted the way the drawing counts, and where the middle of each place is.
     let west: Double
+    /// What everybody on the street is called, by the name the drawings use.
+    let called: [String: String]
+    /// The ways there are to say hello.
+    let hellos: [String]
     func middle(_ i: Int) -> Double { west + 280 + Double(i) * 560 }
     /// The shops on the street that the cat can go into. `sight` is what to tap on the street, `door` is where the door is there. `order` is where it stands at the counter and `seat` where it sits down to eat, inside.
     struct Shop: Equatable { struct Item: Equatable { let name: String, price: Int, x: Double, y: Double }; let name: String, place: String, sight: String, door: SIMD3<Double>, order: SIMD3<Double>?, seat: SIMD3<Double>?, keeper: String, keeperAt: SIMD3<Double>, guests: [SIMD3<Double>], menu: [Item] }
@@ -51,6 +55,7 @@ struct House {
     func isOutside(_ n: String) -> Bool { outdoors.contains { $0.name == n } }
     init(_ d: [String: Any], town: [String: Any], shops inside: [String: Any]) {
         func three(_ v: Any?) -> SIMD3<Double>? { guard let n = (v as? [NSNumber])?.map(\.doubleValue), n.count == 3 else { return nil }; return SIMD3(n[0], n[1], n[2]) }
+        called = town["called"] as? [String: String] ?? [:]; hellos = town["hellos"] as? [String] ?? ["Wave"]
         west = (town["west"] as? NSNumber)?.doubleValue ?? -280; orderLong = (inside["long"] as? NSNumber)?.doubleValue ?? 5; orderHome = (inside["home"] as? NSNumber)?.doubleValue ?? 6; claw = three(inside["claw"]) ?? [0, 0, 1]
         shops = (inside["shops"] as? [[String: Any]] ?? []).map { s in
             Shop(name: s["name"] as! String, place: s["place"] as! String, sight: s["sight"] as! String, door: three(s["door"])!, order: three(s["order"]), seat: three(s["seat"]), keeper: s["keeper"] as! String, keeperAt: three(s["keeperAt"])!, guests: (s["guests"] as? [Any] ?? []).compactMap(three),
@@ -183,6 +188,12 @@ struct Save: Codable {
     var name = "", extras: Set<String> = ["Round glasses", "Flower", "Bow"], wearing: [String] = []
     /// The lists of Apple Reminders that show up as chores, and the icons the player picked for reminders, by name.
     var lists: Set<String> = [], icons: [String: ChoreKind] = [:]
+    /// The neighbours: how many hearts each has, the last day each got one, the hearts still to give and the day the last came in.
+    var hearts: [String: Int] = [:], seenOn: [String: String] = [:], purse = 0, earnedOn: String?
+    /// The reminder there is now, the last one, the day that was done, and how many days apart they come. Then what has not been opened yet, and the photos.
+    var note: Note?, lastNote: Note?, kindOn: String?, every = 3, gifts: [Gift] = [], photos: [String: Photo] = [:]
+    /// How the cat says hello.
+    var hello = "Wave"
 
     /// Reads a saved game. Anything the file does not mention yet, because it is from an older version, keeps its starting value.
     static func read(_ d: Data) -> Save? {
@@ -217,13 +228,18 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
         if args.bool(forKey: "all") { save.extras = Set(Catalog.shared.extras); save.cats = Set(Catalog.shared.everyday + Catalog.shared.colourful); save.outfits = Set(Catalog.shared.clothes + Catalog.shared.costumes); save.hues = Set(Catalog.shared.hues.keys); save.patterns = Set(Catalog.shared.patterns); save.rooms = Set(Catalog.shared.house.rooms.map(\.name)); for t in Catalog.shared.toys { save.toys.insert(t); standIn(&save, t) }; save.plushes = Set(Catalog.shared.plushes); for f in Catalog.shared.foods { save.food[f] = 2 } }
         if let t = args.string(forKey: "toy"), Catalog.shared.toys.contains(t) { save.toys.insert(t); standIn(&save, t) }
         if args.bool(forKey: "alldone") { bake(&save) }
+        if let h = args.string(forKey: "hearts") { for (i, n) in h.split(separator: ",").compactMap({ Int($0) }).enumerated() where i < residents.count { warm(&save, residents[i].cat, n) }; if !args.bool(forKey: "gifts") { save.gifts.forEach(opened) } }
+        if args.integer(forKey: "purse") > 0 { save.purse = args.integer(forKey: "purse") }
+        if let h = args.string(forKey: "hello") { save.hello = h }
+        if let w = args.string(forKey: "note") { save.note = Note(who: w, idea: 1) }
         if let p = args.string(forKey: "plush") { save.plushes.insert(p); save.plush = p }
         #endif
+        askAround()
     }
     private func write() { if let d = try? JSONEncoder().encode(save) { try? d.write(to: file, options: .atomic) } }
     private func change(_ f: (inout Save) -> Void) { f(&save); write() }
     static func day(_ d: Date) -> String { let c = Calendar.current.dateComponents([.year, .month, .day], from: d); return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!) }
-    func refreshDay() { let d = Store.day(now()); if d != today { today = d } }
+    func refreshDay() { let d = Store.day(now()); if d != today { today = d }; askAround() }
 
     // The cat
     /// The player's cat for the drawing code, with its accessories. The neighbours are only ever a name, so they never have any.
@@ -234,8 +250,9 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
     }
     var catName: String { save.name.isEmpty ? breed : save.name }
     /// Which cat it is, apart from what it is called.
-    var breed: String { if case .named(let n) = save.look { return n }; return "Your cat" }
-    func start(with cat: String) { change { $0.started = true; $0.cats.insert(cat); $0.look = .named(cat) } }
+    var breed: String { Store.breed(save.look) }
+    private static func breed(_ l: Look) -> String { if case .named(let n) = l { return n }; return "Your cat" }
+    func start(with cat: String) { change { $0.started = true; $0.cats.insert(cat); $0.look = .named(cat) }; askAround() }
     func wear(_ o: String) { change { $0.outfit = o } }
     func call(_ name: String) { change { $0.name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(16)) } }
     /// Puts an accessory on or takes it off. One at a time on the face, by the ear and on the back.
@@ -307,7 +324,7 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
         if save.chores[i].doneOn != today, let r = reminder(save.chores[i]) { edits += 1; book?.tick(r) }
         change { s in
             s.chores[i].doneOn = today; s.chores[i].waiting = nil; guard !paid else { return }
-            s.chores[i].paidOn = today
+            s.chores[i].paidOn = today; earnHeart(&s)
             let back = comeback(&s), first = s.fights == 0 && s.opened == 0 && s.packs == 0
             s.coins += 10 + back; if first { s.packs += 1 }
             b = Battle(title: c.title, monster: c.kind.monster, coins: 10, comeback: back, pack: first, food: serve(&s))
@@ -330,7 +347,7 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
     func finishWorkout() -> Battle? {
         guard workoutDone, save.workoutPaidOn != today else { return nil }
         var b: Battle?
-        change { s in s.workoutPaidOn = today; let back = comeback(&s); s.coins += 10 + back; s.packs += 1; b = Battle(title: "Baseline workout", monster: "Kettlebell", coins: 10, comeback: back, pack: true, food: serve(&s)) }
+        change { s in s.workoutPaidOn = today; earnHeart(&s); let back = comeback(&s); s.coins += 10 + back; s.packs += 1; b = Battle(title: "Baseline workout", monster: "Kettlebell", coins: 10, comeback: back, pack: true, food: serve(&s)) }
         bakeIfDone()
         return b
     }
@@ -356,6 +373,42 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
         change { $0.coins -= i.price; $0.food[i.name, default: 0] += 1 }; return true
     }
     func cuddle(_ p: String) { guard save.plushes.contains(p) else { return }; change { $0.plush = p } }
+
+    // Friends
+    /// The first thing done each day brings a heart to give to a neighbour. It keeps until it is given.
+    private func earnHeart(_ s: inout Save) { if s.earnedOn != today, residents.contains(where: { s.hearts[$0.cat, default: 0] < Friendship.full }) { s.purse += 1; s.earnedOn = today } }
+    /// Fills in hearts, and wraps up whatever those bring.
+    private func warm(_ s: inout Save, _ who: String, _ n: Int) {
+        let was = s.hearts[who, default: 0], now = min(Friendship.full, was + n); s.hearts[who] = now; s.seenOn[who] = today
+        for (at, kind) in [(Friendship.photo, Gift.Kind.photo), (Friendship.visits, .visits), (Friendship.toy, .toy)] where was < at && now >= at {
+            s.gifts.append(Gift(who: who, kind: kind)); if kind == .photo { s.photos[who] = Photo(look: s.look, paint: s.paint, outfit: s.outfit, wearing: s.wearing, breed: Store.breed(s.look)) }
+        }
+    }
+    /// Gives a neighbour a heart, once a day each. Says whether there was one to give.
+    @discardableResult func greet(_ who: String) -> Bool {
+        guard save.purse > 0, residents.contains(where: { $0.cat == who }), hearts(who) < Friendship.full, save.seenOn[who] != today else { return false }
+        change { $0.purse -= 1; warm(&$0, who, 1) }; return true
+    }
+    /// The day the next reminder comes, once the last one is done.
+    var nextNote: String? { save.kindOn.flatMap(Store.date).flatMap { Calendar.current.date(byAdding: .day, value: save.every, to: $0) }.map(Store.day) }
+    /// Has a neighbour hold up a reminder when it is time for one. It stays until it is done.
+    private func askAround() {
+        guard save.started, save.note == nil, (nextNote ?? today) <= today else { return }
+        let others = residents.map(\.cat).filter { $0 != save.lastNote?.who }, open = others.filter { hearts($0) < Friendship.full }
+        guard let who = (open.isEmpty ? others : open).randomElement() else { return }; let i = idea(not: save.lastNote?.idea); change { $0.note = Note(who: who, idea: i) }
+    }
+    private func idea(not old: Int?) -> Int { Friendship.ideas.indices.filter { $0 != old }.randomElement() ?? 0 }
+    func anotherIdea() { guard let n = save.note else { return }; let i = idea(not: n.idea); change { $0.note?.idea = i } }
+    func remind(every days: Int) { change { $0.every = days }; askAround() }
+    /// The kind thing is done. Whoever asked for it likes your cat better.
+    func finishNote() -> Warm? {
+        guard let n = save.note else { return nil }; let was = hearts(n.who)
+        change { warm(&$0, n.who, Friendship.kind); $0.lastNote = n; $0.note = nil; $0.kindOn = today }
+        return Warm(who: n.who, hearts: hearts(n.who), new: hearts(n.who) - was)
+    }
+    func sayHello(with n: String) { if house.hellos.contains(n) { change { $0.hello = n } } }
+    func opened(_ g: Gift) { change { s in s.gifts.removeAll { $0.id == g.id }; if g.kind == .toy { s.plushes.insert(toyName(g.who)) } } }
+    func hang(_ who: String) { change { $0.decor["Living room", default: [:]]["art"] = photoName(who) } }
 
     // The house
     var house: House { Catalog.shared.house }

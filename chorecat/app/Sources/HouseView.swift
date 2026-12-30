@@ -23,6 +23,9 @@ struct HouseView: View {
     @Binding var shop: House.Shop?
     /// What has just been bought there, and what is picked on the menu.
     @Binding var bought: ShopView.Bought?
+    /// Somebody the app wants the cat to go and see, and whoever has just come to like it better.
+    @Binding var callOn: String?
+    @Binding var warm: Warm?
     var pick: (String) -> Void = { _ in }
     /// Opens the picture of the whole house.
     var zoomOut: () -> Void = {}
@@ -96,6 +99,11 @@ struct HouseView: View {
                 if !wide { HStack(spacing: 8) { Coins(amount: store.save.coins).animation(.snappy, value: store.save.coins); Spacer(minLength: 0)
                     Button(action: zoomOut) { Image(systemName: "house.fill").font(.body.weight(.black)).frame(width: 42, height: 42).background(.white, in: .circle).overlay(Circle().stroke(Pen.ink, lineWidth: Pen.line)).contentShape(.circle) }.buttonStyle(.plain).accessibilityLabel("See the whole house")
                     switcher }.padding(.horizontal, 16).padding(.top, max(16, top)) }
+                if let warm { WarmTag(warm: warm).id(warm.id).frame(maxWidth: .infinity).padding(.top, wide ? 16 : max(16, top) + 52).transition(.scale(scale: 0.7).combined(with: .opacity)).allowsHitTesting(false) }
+                else if outside, !wide, store.save.purse > 0 {
+                    HStack(spacing: 6) { Image(systemName: "heart.fill").foregroundStyle(Pen.red); Text("\(store.save.purse) to give") }.font(.subheadline.weight(.semibold)).monospacedDigit().padding(.horizontal, 12).frame(height: 34).background(.white, in: .capsule).overlay(Capsule().stroke(Pen.ink, lineWidth: Pen.line)).padding(.leading, 16).padding(.top, max(16, top) + 50).allowsHitTesting(false)
+                        .accessibilityElement(children: .ignore).accessibilityLabel("\(store.save.purse) \(store.save.purse == 1 ? "heart" : "hearts") to give. Visit a neighbour to give one.")
+                }
                 if store.allDone && rooms[at].name == "Kitchen" {
                     Text("All done. \(store.catName) is making \(store.bakedToday.map { ("AEIOU".contains($0.prefix(1)) ? "an " : "a ") + $0.lowercased() } ?? "dinner").").multilineTextAlignment(.center).font(.subheadline.weight(.semibold)).padding(.horizontal, 14).padding(.vertical, 8).background(.white, in: .capsule).overlay(Capsule().stroke(Pen.ink, lineWidth: Pen.line)).frame(maxWidth: .infinity).padding(.top, max(16, top) + 52)
                 }
@@ -106,6 +114,7 @@ struct HouseView: View {
         .clipped().contentShape(.rect).onChange(of: wide) { turned() }
         // Back outside it has a look round first, so that it does not go straight in again.
         .onChange(of: shop) { if outside, let d = life.doing, d.kind == "door" { life.ask([.init(kind: "action", name: "Look around", at: d.at, long: 5)], now: Self.now()) } }
+        .onChange(of: callOn) { call() }.task(id: at) { await greetings() }
         // The door of a shop opens when the cat is in front of it.
         .task(id: outside && shop == nil) {
             while !Task.isCancelled, outside, shop == nil { try? await Task.sleep(for: .seconds(0.1))
@@ -126,27 +135,62 @@ struct HouseView: View {
     private func room(_ r: House.Room, _ here: Bool, _ box: CGRect, _ u: CGFloat, near: Bool) -> some View {
         let set = store.decor(r.name).merging(here ? trying : [:]) { $1 }
         return ZStack(alignment: .topLeading) {
-            if store.house.isOutside(r.name) { street(r.name, box, u, near: near || wide) } else if wide { Color.clear } else { InkStill(spec: ["kind": "room", "name": r.name, "night": Self.night, "set": set, "desk": store.onDesk(in: r.name, except: playing?.toy)], box: box, detail: near ? 1 : 0.4) }
+            if store.house.isOutside(r.name) { street(r.name, box, u, near: near || wide) } else if wide { Color.clear } else { InkStill(spec: store.hung(["kind": "room", "name": r.name, "night": Self.night, "set": set, "desk": store.onDesk(in: r.name, except: playing?.toy)]), box: box, detail: near ? 1 : 0.4)
+                if near, r.name == Self.parlour, let who = store.visitor { guest(who, seat: set["left"], here, box, u) } }
             if !store.owns(room: r.name) { Color(red: 0.12, green: 0.13, blue: 0.3).opacity(0.72).transition(.opacity) }
         }
+    }
+    // MARK: Somebody visiting
+    static let parlour = "Living room"
+    /// The friend who has come round today, when the cat is in the room where they sit.
+    private var company: String? { rooms[at].name == Self.parlour ? store.visitor : nil }
+    static func seat(_ left: String?) -> SIMD3<Double> { CatLife.chair(room: parlour, seat: left) ?? [-190, -30, 0.72] }
+    private func guest(_ who: String, seat left: String?, _ here: Bool, _ box: CGRect, _ u: CGFloat) -> some View {
+        let b = Box.folk, p = Self.seat(left), me = store.breed, mine = store.save.outfit, day = Self.day, life = life, note = store.save.note?.who == who, hello = store.save.hello
+        return InkLive(box: b, fps: here || drag != 0 ? 10 : 2, sharp: 2 / 3) { _ in
+            let now = Self.now(); var s: [String: Any] = ["kind": "guest", "who": who, "me": me, "mine": mine, "day": day, "seat": [p.x, p.y, p.z], "note": note, "hello": hello, "t": now.truncatingRemainder(dividingBy: 86400)]
+            if let m = life.meeting, m.who == "guest" { s["fps"] = 15.0; if let since = m.since { s["meet"] = ["who": "guest", "t": now - since] as [String: Any] } else { s["wait"] = ["who": "guest", "t": max(0, now - m.asked)] as [String: Any] } }
+            return s
+        }.frame(width: b.width * u, height: b.height * u).offset(x: (b.minX - box.minX) * u, y: (b.minY - box.minY) * u).allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private func seeGuest() {
+        guard life.meeting?.who != "guest", meal == nil else { return }
+        Buzz.hit(.light); stopPlaying(); petted = 0; life.ask([CatLife.hello], now: Self.now())
+    }
+    /// Goes to whoever the app asks for, once the cat is in the right place.
+    private func call() {
+        guard let who = callOn else { return }; callOn = nil
+        if who == company { seeGuest() } else if let f = around.first(where: { $0.cat == who && $0.place == rooms[at].name }) { see(who, x: f.at.x, in: at) }
+    }
+    /// The neighbours who are on the street now. A friend who is at your house is not.
+    private var around: [House.Neighbour] { let away = store.visitor; return store.house.about(late: Self.sleepy).filter { $0.cat != away } }
+    /// When the cat is with a neighbour and there is a heart to give, it gives it.
+    private func greetings() async {
+        var was: String?
+        while !Task.isCancelled { try? await Task.sleep(for: .seconds(0.2)); guard !Task.isCancelled else { return }
+            guard let m = life.meeting, m.since != nil else { was = nil; continue }
+            guard m.who != was else { continue }; was = m.who
+            if let who = m.who == "guest" ? company : m.who, store.greet(who) { Buzz.done(); warm = Warm(who: who, hearts: store.hearts(who), new: 1) } }
     }
     // MARK: The street
     /// One place on the street. It is drawn a little wider than it is, so it runs on into the next one without a gap. Places far away are left out until the cat comes nearer.
     @ViewBuilder private func street(_ n: String, _ box: CGRect, _ u: CGFloat, near: Bool) -> some View {
-        if near { InkStill(spec: ["kind": "street", "name": n, "night": Self.night], box: box.insetBy(dx: -3, dy: 0)).frame(width: (box.width + 6) * u, height: box.height * u).padding(.horizontal, -3 * u); if !wide { folk(n, box, u, front: false) } }
-        else { Color(red: 0.75, green: 0.9, blue: 0.97) }
+        if near { InkStill(spec: ["kind": "street", "name": n, "night": Self.night], box: box.insetBy(dx: -3, dy: 0)).frame(width: (box.width + 6) * u, height: box.height * u).background(Self.sky).padding(.horizontal, -3 * u); if !wide { folk(n, box, u, front: false) } }
+        else { Self.sky }
     }
+    /// What shows until a place has been drawn.
+    private static var sky: Color { night ? Color(red: 0.2, green: 0.24, blue: 0.46) : Color(red: 0.75, green: 0.9, blue: 0.97) }
     /// The other cats there. The clock is the same everywhere, so somebody walking out of one place walks into the next.
     @ViewBuilder private func folk(_ n: String, _ box: CGRect, _ u: CGFloat, front: Bool) -> some View {
-        let b = front ? Box.folkNear : Box.folk, me = store.breed, mine = store.save.outfit, here = rooms[at].name == n, moving = drag != 0, hi = greeted, late = Self.sleepy, day = Self.day, life = life, traffic = traffic
+        let b = front ? Box.folkNear : Box.folk, me = store.breed, mine = store.save.outfit, here = rooms[at].name == n, moving = drag != 0, hi = greeted, late = Self.sleepy, day = Self.day, life = life, traffic = traffic, note = store.save.note?.who ?? "", away = store.visitor ?? "", hello = store.save.hello
         InkLive(box: b, fps: here || moving ? 10 : 2, sharp: 2 / 3) { _ in
-            let now = Self.now(); var s: [String: Any] = ["kind": "folk", "name": n, "front": front, "me": me, "mine": mine, "late": late, "day": day, "t": now.truncatingRemainder(dividingBy: 86400)]
+            let now = Self.now(); var s: [String: Any] = ["kind": "folk", "name": n, "front": front, "me": me, "mine": mine, "late": late, "day": day, "note": note, "away": away, "hello": hello, "t": now.truncatingRemainder(dividingBy: 86400)]
             s.merge(traffic.step(now, with: life.meeting, late: late)) { $1 }; if let hi, now - hi.at < 1.8 { s["greet"] = hi.cat }; return s
         }.frame(width: b.width * u, height: b.height * u).offset(x: (b.minX - box.minX) * u, y: (b.minY - box.minY) * u).allowsHitTesting(false).accessibilityHidden(true)
     }
     /// Which neighbour is at a point in a place, if one is.
     private func neighbour(at p: CGPoint, in place: String) -> House.Neighbour? {
-        store.house.about(late: Self.sleepy).last { f in f.place == place && (f.clip?.contains(p) ?? (abs(p.x - f.at.x) < 100 * f.at.z && p.y > f.at.y - 220 * f.at.z && p.y < f.at.y + 20)) }
+        around.last { f in f.place == place && (f.clip?.contains(p) ?? (abs(p.x - f.at.x) < 100 * f.at.z && p.y > f.at.y - 220 * f.at.z && p.y < f.at.y + 20)) }
     }
     private func tapStreet(_ p: CGPoint) {
         if wide { tapWide(p); return }
@@ -183,9 +227,9 @@ struct HouseView: View {
     private func ends(_ across: CGFloat) -> ClosedRange<CGFloat> { let a = CGFloat(at) * 560, lo = across / 2 - 280 - a; return lo...max(lo, CGFloat(store.house.outdoors.count) * 560 - 280 - across / 2 - a) }
     /// Every other cat on the street in one picture, so that nobody is cut in two between places. Only the ones that can be seen are drawn.
     private func crowd(_ u: CGFloat, _ left: CGFloat, _ high: CGFloat, _ w: CGFloat, _ ends: ClosedRange<CGFloat>, front: Bool) -> some View {
-        let b = front ? Box.crowdNear : Box.crowd, me = store.breed, mine = store.save.outfit, hi = greeted, late = Self.sleepy, mid = store.house.middle(at) + min(max(eye, ends.lowerBound), ends.upperBound), half = w / 2 / u, gliding = held, west = store.house.west, day = Self.day, life = life, traffic = traffic
+        let b = front ? Box.crowdNear : Box.crowd, me = store.breed, mine = store.save.outfit, hi = greeted, late = Self.sleepy, mid = store.house.middle(at) + min(max(eye, ends.lowerBound), ends.upperBound), half = w / 2 / u, gliding = held, west = store.house.west, day = Self.day, life = life, traffic = traffic, note = store.save.note?.who ?? "", away = store.visitor ?? "", hello = store.save.hello
         return InkLive(box: b, fps: 10, sharp: 2 / 3) { _ in
-            let now = Self.now(), all = now < gliding; var s: [String: Any] = ["kind": "crowd", "front": front, "me": me, "mine": mine, "late": late, "day": day, "t": now.truncatingRemainder(dividingBy: 86400), "lo": all ? west : Double(mid - half), "hi": all ? 1960 : Double(mid + half)]
+            let now = Self.now(), all = now < gliding; var s: [String: Any] = ["kind": "crowd", "front": front, "me": me, "mine": mine, "late": late, "day": day, "note": note, "away": away, "hello": hello, "t": now.truncatingRemainder(dividingBy: 86400), "lo": all ? west : Double(mid - half), "hi": all ? 1960 : Double(mid + half)]
             s.merge(traffic.step(now, with: life.meeting, late: late)) { $1 }; if let hi, now - hi.at < 1.8 { s["greet"] = hi.cat }; return s
         }.frame(width: b.width * u, height: b.height * u).offset(x: left - CGFloat(at) * 560 * u, y: high + (b.minY - Self.page.minY) * u).frame(width: w, height: 1, alignment: .topLeading).allowsHitTesting(false).accessibilityHidden(true)
     }
@@ -277,24 +321,25 @@ struct HouseView: View {
         withAnimation(calm ? nil : .easeInOut(duration: d)) { at = to; drag = 0 }
     }
     private var cat: some View {
-        let js = store.catJS, fit = store.save.outfit, dressed = fit == "None" ? "Auto" : fit, w = walk, here = rooms[at].name, open = store.owns(room: here), done = store.allDone, bed = store.owns(room: "Bedroom"), seat = store.decor(here)["left"], baked = store.bakedToday, plush = store.save.plush, now = Self.now()
+        let js = store.catJS, fit = store.save.outfit, dressed = fit == "None" ? "Auto" : fit, w = walk, here = rooms[at].name, open = store.owns(room: here), done = store.allDone, bed = store.owns(room: "Bedroom"), seat = store.decor(here)["left"], baked = store.bakedToday, plush = store.save.plush, hello = store.save.hello, guest = company, now = Self.now()
         let order: CatLife.Order? = now - petted < 1.6 ? .init(spec: ["kind": "face", "name": petFace], since: petted) : playing.map { .init(spec: ["kind": "play", "name": $0.toy], since: $0.since) } ?? meal.map { .init(spec: ["kind": "eat", "name": $0.food], since: $0.since, length: Catalog.shared.eatSeconds - 0.05) }
-        let life = life, calm = calm, sleepy = Self.sleepy, chair = open ? CatLife.chair(room: here, seat: seat) : nil
+        let life = life, calm = calm, sleepy = Self.sleepy, chair = open && guest == nil ? CatLife.chair(room: here, seat: seat) : nil   // the seat is taken when there is a guest
         let things = store.onDesk(in: here, except: playing?.toy), wide = wide
         return InkLive(box: Box.stroll) { _ in
-            life.enter("\(here)\(open)\(done)\(bed)\(sleepy)\(seat ?? "")\(baked ?? "")\(plush)") { CatLife.plan(room: here, seat: seat, open: open, sleepy: sleepy, bed: bed, baked: baked, done: done, plush: plush) }
+            life.enter("\(here)\(open)\(done)\(bed)\(sleepy)\(seat ?? "")\(baked ?? "")\(plush)\(guest ?? "")") { CatLife.plan(room: here, seat: seat, open: open, sleepy: sleepy, bed: bed, baked: baked, done: done, plush: plush, guest: guest != nil) }
             let now = Self.now(); var pic = life.picture(now: now, order: order.flatMap { $0.spec["kind"] as? String == "face" && now - $0.since > 1.6 ? nil : $0 }, walking: now < w.until, left: w.left, calm: calm, chair: chair)
             if wide, let a = pic["at"] as? [Double] { pic["at"] = [0, a[1], a[2]]; pic["shift"] = a[0] }   // it can be far from its own place, so the picture goes along with it
             if here == Store.study && life.up > 0.5 { pic["desk"] = things }   // behind the desk, so the desk is drawn in front of it
             if here == "Bedroom", pic["kind"] as? String == "sleep" { pic["bed"] = seat ?? "" }
             if pic["name"] as? String == "Make coffee" { pic["machine"] = seat ?? "" }
+            if pic["kind"] as? String == "meet" { pic["hello"] = hello; if guest != nil { let p = Self.seat(seat); pic["seat"] = [p.x, p.y, p.z] } }
             return pic.merging(["cat": js, "fit": pic["kind"] as? String != "face" && pic["name"] as? String == life.doing?.name && life.doing?.dress == true ? dressed : fit]) { a, _ in a }
         }
         .accessibilityElement().accessibilityLabel("\(store.catName) \(here == "Café" || here == "Shops" ? "at" : here == "Picnic lawn" ? "on" : "in") the \(here.lowercased())").accessibilityHint("Double tap to pet").accessibilityAction { petCat() }
         .accessibilityActions { ForEach(store.toys(in: here).filter { !$0.isEmpty && open }, id: \.self) { n in Button("Play with the \(n.lowercased())") { play(n) } }
             if outside { ForEach((store.house.sights[here] ?? [:]).keys.sorted(), id: \.self) { k in if let l = CatLife.sightNames[k] { Button(l) { visit(k) } } }
-                ForEach(store.house.about(late: Self.sleepy).filter { $0.place == here }, id: \.cat) { f in Button("Go and see \(f.cat == store.breed ? "Popsicle" : f.cat)") { see(f.cat, x: f.at.x, in: at) } } }
-            else if open { ForEach(CatLife.Thing.allCases, id: \.self) { t in if let l = CatLife.label(t, room: here, set: store.decor(here)), t != .table || here == "Living room" { Button(l) { send(to: t) } } } } }
+                ForEach(around.filter { $0.place == here }, id: \.cat) { f in Button("Go and see \(store.called(f.cat))") { see(f.cat, x: f.at.x, in: at) } } }
+            else if open { if let g = company { Button("Go and see \(store.called(g))") { seeGuest() } }; ForEach(CatLife.Thing.allCases, id: \.self) { t in if let l = CatLife.label(t, room: here, set: store.decor(here)), t != .table || here == "Living room" { Button(l) { send(to: t) } } } } }
         // Left alone, the cat now and then picks up a toy, but only between two other things.
         .task(id: "\(at)\(decorating)") { life.finished = 0
             while !Task.isCancelled { try? await Task.sleep(for: .seconds(0.4))
@@ -307,12 +352,15 @@ struct HouseView: View {
         let here = rooms[at].name
         if store.owns(room: here), let i = [0, 1].first(where: { let n = store.toys(in: here)[$0]; return !n.isEmpty && n != playing?.toy && Self.toyHit(n, $0, here).contains(p) }) { if decorating { tapped(.piece("toys")) } else { play(store.toys(in: here)[i]) }; return }
         if abs(p.x - life.spot.x) < 100 * life.spot.z && p.y > life.spot.y - 250 * life.spot.z && p.y < life.spot.y + 30 { petCat(); tapped(.cat); return }
+        if !decorating, company != nil { let s = Self.seat(store.decor(here)["left"]); if abs(p.x - s.x) < 104 * s.z, p.y > s.y - 240 * s.z, p.y < -14 { ring = Ring(at: p); seeGuest(); return } }
         if !decorating, store.owns(room: here) { ring = Ring(at: p); send(to: CatLife.thing(at: p, room: here)) }
         if p.y < 20 { tapped(.piece(p.x < 0 ? (p.y < -250 ? "art" : "left") : p.y < -250 ? "walls" : "right")) } else { tapped(.piece("rug")) }
     }
     /// Sends the cat to something in the room. Food comes first, so nothing happens while it is eating what you gave it.
     private func send(to t: CatLife.Thing) {
-        let here = rooms[at].name, d = CatLife.asked(t, room: here, set: store.decor(here), plush: store.save.plush, not: life.doing?.name); guard !d.isEmpty, meal == nil else { return }
+        if company != nil, [.left, .art, .chair].contains(t) { seeGuest(); return }
+        var set = store.decor(rooms[at].name); if company != nil { set["left"] = nil }
+        let here = rooms[at].name, d = CatLife.asked(t, room: here, set: set, plush: store.save.plush, not: life.doing?.name); guard !d.isEmpty, meal == nil else { return }
         Buzz.hit(.light); stopPlaying(); petted = 0; life.ask(d, now: Self.now())
     }
     private func petCat() { stopPlaying(); petFace = ["Happy", "In love", "Wink", "Blep", "Embarrassed"].randomElement()!; petted = Self.now(); Buzz.hit(.soft) }
@@ -344,7 +392,7 @@ struct DecoratePanel: View {
     var close: () -> Void
     @Environment(Store.self) private var store
     var body: some View {
-        let now = store.decor(room.name), pick = trying[spot] ?? now[spot] ?? "", all = room.things[spot] ?? [], chosen = all.first { $0.name == pick }
+        let now = store.decor(room.name), pick = trying[spot] ?? now[spot] ?? "", all = (room.things[spot] ?? []) + (spot == "art" && room.name != "Attic" ? store.photoThings : []), chosen = all.first { $0.name == pick }
         VStack(spacing: 0) {
             HStack { Text("Decorate").font(Pen.title(30)); Spacer(); Button("Done", action: close).buttonStyle(InkButton(fill: .white)) }.padding(.horizontal, 16).padding(.top, 12)
             if store.owns(room: room.name) {
@@ -359,7 +407,7 @@ struct DecoratePanel: View {
                         ForEach(all, id: \.self) { t in
                             Button { choose(t) } label: {
                                 VStack(spacing: 2) {
-                                    InkStill(spec: ["kind": "thing", "room": room.name, "spot": spot, "name": t.name], box: store.house.views[spot]!).frame(height: 78).frame(maxWidth: .infinity).padding(.top, 8)
+                                    InkStill(spec: spot == "art" ? store.photo(named: t.name).map { ["kind": "photo", "photo": $0] } ?? ["kind": "thing", "room": room.name, "spot": spot, "name": t.name] : ["kind": "thing", "room": room.name, "spot": spot, "name": t.name], box: store.house.views[spot]!).frame(height: 78).frame(maxWidth: .infinity).padding(.top, 8)
                                     Text(t.name).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
                                     Text(store.owns(t) ? "Yours" : "\(t.price) coins").font(.footnote).monospacedDigit().foregroundStyle(Pen.ink.opacity(0.7)).padding(.bottom, 8)
                                 }.padding(.horizontal, 4).background(.white, in: .rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Pen.ink, lineWidth: pick == t.name ? Pen.chosen : 0)).contentShape(.rect)
@@ -402,9 +450,9 @@ struct DecoratePanel: View {
     private var plushes: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("\(store.catName) sleeps with one of these. More come out of packs.").font(.subheadline.weight(.medium))
+                Text("\(store.catName) sleeps with one of these. More come out of packs and from best friends.").font(.subheadline.weight(.medium))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                    ForEach(Catalog.shared.plushes, id: \.self) { n in
+                    ForEach(store.littles + Catalog.shared.plushes, id: \.self) { n in
                         let has = store.save.plushes.contains(n), on = store.save.plush == n
                         Button { store.cuddle(n); Buzz.hit(.light) } label: {
                             VStack(spacing: 2) {

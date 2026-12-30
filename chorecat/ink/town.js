@@ -214,9 +214,13 @@ const FOLK = [
   { place: 'Shops', cat: 'Sorbet', fits: ['Holiday shirt', 'Green cap', 'Dungarees'], at: [-172, -44, .64], over: cart, days: [[['life', 'Grill', 32], ['stand', '', 5]], [['life', 'Grill', 24], ['action', 'Look around', 5.2]]] },
   { place: 'Shops', cat: 'Calico', fits: ['Chef'], at: [192, -82, .45], clip: [128, -198, 256, -94], over: bakes, days: [[['life', 'Knead', 20], ['stand', '', 6]], [['life', 'Knead', 10], ['action', 'Look around', 5.2], ['life', 'Knead', 10]]] },
   { place: 'Café', cat: 'Siamese', fits: ['Trench coat', 'Office', 'Hoodie'], at: [-222, -44, .6], chair: true, days: [[['play', 'Laptop', 20], ['life', 'Sip coffee', 5.6], ['play', 'Laptop', 10], ['life', 'Relax', 12]], [['play', 'Laptop', 15], ['eat', 'Cinnamon roll', 6.4], ['life', 'Sip coffee', 11.2]], [['life', 'Read', 14], ['play', 'Laptop', 20], ['eat', 'Egg tart', 6.4]]] },
-  { place: 'Café', cat: 'Tuxedo', fits: ['None'], at: [125, -200, .4], clip: [84, -302, 166, -206], days: [[['stand', '', 14], ['action', 'Look around', 10.4]], [['life', 'Loaf', 24], ['stand', '', 9]], [['life', 'Look out', 12], ['action', 'Look around', 5.2], ['eat', 'Milk', 6.4]]] },
+  { place: 'Café', cat: 'Tuxedo', fits: ['None'], at: [125, -200, .4], clip: [84, -302, 166, -206], aside: [-76, 62], days: [[['stand', '', 14], ['action', 'Look around', 10.4]], [['life', 'Loaf', 24], ['stand', '', 9]], [['life', 'Look out', 12], ['action', 'Look around', 5.2], ['eat', 'Milk', 6.4]]] },
   { place: 'Front yard', cat: 'Blueberry', fits: ['Dungarees', 'Striped tee', 'Holiday shirt', 'Hoodie'], at: [-206, 4, .58], days: [[['action', 'Look around', 10.4], ['action', 'Sit', 12], ['play', 'Headphones', 9.6]], [['play', 'Guitar', 14.4], ['action', 'Sit', 12]], [['play', 'Yo-yo', 12], ['action', 'Look around', 5.2]], [['play', 'Film camera', 12], ['action', 'Sit', 12]]] },
 ];
+// What everybody is called. The ones that are only a breed in the drawings have a name of their own here.
+const NAMED = { Ragdoll: 'Clover', Tabby: 'Pumpkin', Calico: 'Peaches', Siamese: 'Cleo', Tuxedo: 'Domino' }, called = cat => NAMED[cat] || cat;
+// The cat to draw for somebody who lives here. me is your cat: if it is the same sort, the other one looks different.
+const resident = (cat, me) => cat === me ? 'Popsicle' : PAINT[cat] || cat;
 // Who is about from ten at night until six. Most have gone home, and the others have come out for the night. off: how far into its turn somebody is, for the two that watch the sky together.
 const by = cat => FOLK.find(f => f.cat === cat), NIGHT = [
   { ...by('Waffle'), fits: ['Pyjamas', 'None', 'Striped tee'], days: [[['life', 'Doze', 24]]] },
@@ -307,6 +311,8 @@ const MEET = {
   Sorbet: { mine: { at: [-22, 8, .74] }, says: [['mine', 'skewer', .2, 1.7, [66, -212]], ['theirs', 'heart', 5, 7, [6, -186]]], does: [['life', 'Listen', 1.8], ['life', 'Take', 2.6], ['life', 'Eat a skewer', 6]], theirs: [['life', 'Grill', 4.4], ['life', 'Wave', 2.4], ['life', 'Grill', 3.6]] },
   walker0: { mine: { at: [0, 8, .74] }, gap: 182, five: [82, -84], does: FIVE.mine, theirs: FIVE.theirs, says: [['mine', 'fish', .3, 2, [0, -214]], ['theirs', 'heart', 2.3, 4, [0, -190]]] },
   walker1: { mine: { at: [0, 16, .76] }, gap: 198, five: [95, -60], does: FIVE.mine, theirs: FIVE.theirs, says: [['mine', 'yarn', .3, 2, [0, -220]], ['theirs', 'star', 2.3, 4, [0, -222]]] },
+  // A friend who has come to your house, and sits in the armchair on the left.
+  guest: { mine: { at: [14, 4, .84] }, says: [['mine', 'fish', .3, 2.1, [70, -226]], ['theirs', 'mug', 2.5, 4.3, [0, -190]], ['mine', 'heart', 6.6, 8.3, [70, -226]]], does: [['life', 'Wave', 2.4], ['life', 'Listen', 2], ['life', 'Talk', 2], ['life', 'Laugh', 2]], theirs: [['life', 'Wave', 2.4], ['life', 'Sip coffee', 4], ['face', 'Happy', 2]] },
   skater: { mine: { at: [0, 8, .76] }, does: [['life', 'Wave', 2.4]], theirs: [['play', 'Skateboard', 2.4]], says: [['mine', 'star', .4, 2.1, [0, -220]]] },
 };
 // What is different at night. left: the other one is on the left of yours. also: what somebody else there does, and where it moves to so that yours can get past.
@@ -326,6 +332,7 @@ const ICON = {
   sun: sh => { each(8, i => { const a = i / 8 * TAU; sh.line([[Math.cos(a) * 18, Math.sin(a) * 18], [Math.cos(a) * 25, Math.sin(a) * 25]], { w: 1.1 }); }); sh.oval(0, 0, 13, 13, YEL); },
   note: sh => { sh.line([[-8, 14], [-8, -16], [14, -20], [14, 9]], { w: 1.6 }); sh.oval(-14, 15, 8, 6, '#17171a'); sh.oval(8, 10, 8, 6, '#17171a'); },
   photo: sh => { sh.shape(box(-22, -13, 22, 17), DARK, { w: .8 }); sh.shape(box(-9, -20, 9, -12), DARK, { w: .8 }); sh.oval(0, 2, 11, 11, SKY, { w: .9 }); sh.dot(16, -7, 2.6, YEL); }, onigiri: sh => put(sh, 0, 19, .42, () => Food.draw(sh, 'Onigiri')), cake: sh => put(sh, 0, 19, .42, () => Food.draw(sh, 'Strawberry shortcake')),
+  letter: sh => { sh.shape(box(-25, -16, 25, 18), CREAM, { w: .9 }); sh.line([[-24, -15], [0, 6], [24, -15]], { w: .9 }); sh.fill(heart(0, 4, 9), ROSE); },
   mug: sh => mug(sh, 0, 12, ROSE, 1.2), skewer: sh => put(sh, 0, 2, .72, () => stick3(sh), 40),
 };
 // A bubble with a picture in it. It pops up, and a point at the bottom shows whose it is.
@@ -336,34 +343,58 @@ function bubble(sh, x, y, icon, t, from, to, draw, own) {
 const says = (sh, m, who, at, t, draw) => m.says.filter(s => s[0] === who).forEach(([, icon, from, to, [dx, dy]]) => bubble(sh, at[0] + dx, at[1] + dy, icon, t, from, to, draw));
 // Where the paws touch, from yours (which looks right) and from the other one.
 const touch = (m, w) => { const [dx, y] = m.five, [, my, mk] = m.mine.at; return { mine: [(m.gap - dx) / mk, (y - my) / mk, 1], theirs: [dx / w.k, (y - w.y) / w.k] }; };
+// How your cat says hello can be picked. Whoever it says hello to does the same. This gives the two halves of it, or nothing when it is a wave.
+// a and b are where the two stand. When their paws can reach each other they meet in between; when not, each is held out towards the other.
+const HELLOS = ['Wave', 'Finger guns', 'Fist bump'], other = hi => hi !== 'Wave' && HELLOS.includes(hi);
+function bump(a, b) {
+  const s = b[0] < a[0] ? -1 : 1, A = [a[0] + s * 82 * a[2], a[1] - 84 * a[2]], C = [b[0] - s * 82 * b[2], b[1] - 84 * b[2]], dx = (C[0] - A[0]) * s, dy = C[1] - A[1], d = Math.hypot(dx, dy), K = a[2] + b[2], half = (S, w, k, H, ok) => [w * (H[0] - (S[0] - w * 82 * k)) / k, (H[1] - (S[1] + 84 * k)) / k, ok];
+  if (dx > 34 * K && Math.abs(dy) < dx * 1.6 && d < 71 * K + 6) { const u = [(C[0] - A[0]) / d, dy / d], one = (S, w, k, q) => { const r = Math.min(58 * k, d * k / K - 13 * k); return half(S, w, k, [S[0] + u[0] * q * r, S[1] + u[1] * q * r], 1); }; return [one(A, s, a[2], 1), one(C, -s, b[2], -1)]; }
+  // Too close for a straight arm: the fists go up between the two heads, as long as they are about as high as each other.
+  if (dx <= 34 * K && dx > -40 * K && Math.abs(dy) < 60 * K) { const P = [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2 - 8 * K], one = (S, w, k) => half(S, w, k, [P[0] - w * 13 * k, P[1]], 1); return [one(A, s, a[2]), one(C, -s, b[2])]; }
+  const one = (S, w, k, up) => { const q = Math.max(-.6, Math.min(.6, up)); return half(S, w, k, [S[0] + w * Math.cos(q) * 57 * k, S[1] + Math.sin(q) * 57 * k], 0); }, up = Math.atan2(dy, Math.max(20, Math.abs(dx))); return [one(A, s, a[2], up), one(C, -s, b[2], -up)];
+}
+// One half of saying hello, for a cat at a that says it to one at b. t is counted from the start of it.
+const greets = (hi, a, b, t) => ({ kind: 'life', name: hi, t, to: hi === 'Fist bump' ? bump(a, b)[0] : null, flip: b[0] < a[0] });
 // The ones to the right of yours turn round to face it.
-const MIRROR = new Set(['Pickle', 'Ragdoll', 'Tabby', 'Tuxedo']), LEFT = new Set(['Miso', 'Siamese', 'Blueberry', 'Watermelon', 'Sorbet']), TURNS = new Set(['Wave', 'Laugh', 'Listen', 'Take']);   // and these are on the left of it
+const MIRROR = new Set(['Pickle', 'Ragdoll', 'Tabby', 'Tuxedo']), LEFT = new Set(['guest', 'Miso', 'Siamese', 'Blueberry', 'Watermelon', 'Sorbet']), TURNS = new Set(['Wave', 'Laugh', 'Listen', 'Take']);   // and these are on the left of it
 // Your cat's half. It is drawn round its own feet, so the bubble is made as big as it would be on the street. side is -1 when the other one is on its left.
 function meet(sh, o, draw) {
   const m = met(o.name, o.late), k = m.mine.at[2], w = /^walker/.test(o.name) ? WALKERS[+o.name[6]] : null, s = now(m.does, o.t || 0);
   if (s.name === 'Take') { const [x, y] = o.name === 'Sorbet' ? [-108, -104] : [142, -94]; s.to = [Math.abs(x - m.mine.at[0]) / k, (y - m.mine.at[1]) / k]; if (o.name === 'Sorbet') s.item = 'skewer'; } if (s.name === 'High five') s.to = touch(m, w).mine;
-  sh.add(draw({ ...s, sit: true, cat: o.cat, fit: o.fit, chair: !!m.mine.chair, still: o.still, flip: s.kind === 'life' && (o.side < 0 || (m.left || LEFT.has(o.name)) && TURNS.has(s.name)) }));
+  const f = !w && about(o.late).find(f => f.cat === o.name), it = o.name === 'guest' ? o.seat || [-168, -88, .72] : w ? [m.mine.at[0] + (o.side < 0 ? -1 : 1) * m.gap, w.y, w.k] : f ? m.at || f.at : [m.mine.at[0] + (o.side < 0 ? -200 : 200), 94, .62];
+  if (other(o.hello) && (s.name === 'Wave' || s.name === 'High five')) sh.add(draw({ cat: o.cat, fit: o.fit, chair: !!m.mine.chair, still: o.still, ...greets(o.hello, m.mine.at, it, s.name === 'Wave' ? s.t : s.t * 1.2) }));
+  else sh.add(draw({ ...s, sit: true, cat: o.cat, fit: o.fit, chair: !!m.mine.chair, still: o.still, flip: s.kind === 'life' && (o.side < 0 || (m.left || LEFT.has(o.name)) && TURNS.has(s.name)) }));
   put(sh, 0, 0, 1 / k, () => says(sh, m, 'mine', [0, 0], o.t || 0, draw));
 }
 // The other cats at one place, at the time t. front picks the ones nearer than your cat. me is your cat, so you never meet yourself, and mine is what it has on. greet is the one that was just greeted.
 // What somebody does while your cat is visiting: it is with them, or with the one they share a blanket with.
 const with_ = (meet, cat, late) => { const m = meet && met(meet.who, late); return !m ? null : meet.who === cat ? m : m.also && m.also[cat] ? { theirs: m.also[cat], says: [], at: m.aside && m.aside[cat], slow: 1.2 } : null; };
+// Somebody who has a reminder for you holds one up until it is done.
+const envelope = (sh, [x, y, k], t, draw) => bubble(sh, x, y - 262 * k - 26 + Math.sin(t * 2.6) * 4, 'letter', 1, 0, 9, draw);
+// A friend in your house. o.who is who it is and o.seat where it sits.
+const CALLS = [[['life', 'Relax', 12], ['life', 'Sip coffee', 11.2]], [['life', 'Read', 21], ['life', 'Relax', 12]], [['eat', 'Cinnamon roll', 6.4], ['life', 'Relax', 12], ['life', 'Read', 14]], [['play', 'Game console', 18], ['life', 'Relax', 12]]];
+function guest(sh, o, draw) {
+  const f = FOLK.find(f => f.cat === o.who); if (!f) return; const day = o.day || 0, does = nth(CALLS, day + FOLK.indexOf(f)), m = o.meet && o.meet.who === 'guest' ? MEET.guest : null, all = long(does); let q = (o.t || 0) % all, k = 0; while (q >= does[k][2]) q -= does[k++][2];
+  const g = m && other(o.hello) && now(m.does, o.meet.t), s = g && g.name === 'Wave' ? greets(o.hello, o.seat, m.mine.at, g.t) : m ? now(m.theirs, o.meet.t) : o.wait && o.wait.who === 'guest' ? { kind: 'face', name: 'Happy', t: o.wait.t } : { kind: does[k][0], name: does[k][1], t: q };
+  sh.add(draw({ ...s, sit: true, chair: true, cat: resident(f.cat, o.me), fit: unlike(nth(f.fits, day), o.mine), at: o.seat, still: o.still })); if (m) says(sh, m, 'theirs', o.seat, o.meet.t, draw); else if (o.note) envelope(sh, o.seat, o.t || 0, draw);
+}
 function regulars(sh, o, draw) {
   const X = PLACES[o.name], t = o.t || 0, near = !!o.front;
-  about(o.late).filter(f => f.place === o.name && !!f.front === near).forEach((f, i) => {
+  about(o.late).filter(f => f.place === o.name && !!f.front === near && f.cat !== o.away).forEach((f, i) => {
     const D = today(f, o.day || 0), all = long(D.does); let q = (t + (f.off ?? i * 7) + X * .013) % all, k = 0; while (q >= D.does[k][2]) q -= D.does[k++][2];
-    const [kind, name] = D.does[k], cat = f.cat === o.me ? 'Popsicle' : PAINT[f.cat] || f.cat, who = { cat, fit: unlike(D.fit, o.mine), at: f.at, chair: !!f.chair, still: o.still }, m = with_(o.meet, f.cat, o.late), T = m ? o.meet.t : 0, all2 = m ? long(m.theirs) : 0;
+    const [kind, name] = D.does[k], cat = resident(f.cat, o.me), who = { cat, fit: unlike(D.fit, o.mine), at: f.at, chair: !!f.chair, still: o.still }, m = with_(o.meet, f.cat, o.late), T = m ? o.meet.t : 0, g = m && o.meet.who === f.cat && other(o.hello) && now(m.does, T), hey = g && g.name === 'Wave', all2 = m ? long(m.theirs) : 0;
     if (m && m.at) who.at = m.at.map((v, j) => lerp(f.at[j], v, ease(span(T, 0, m.slow || .45)) * (1 - ease(span(T, all2 - (m.slow || .45), all2)))));
-    const low = f.chair || kind === 'eat' || ['Belly up', 'Loaf', 'Doze', 'Stargaze', 'Sit', 'Fish'].includes(name), seen = m ? now(m.theirs, T).name : o.greet === f.cat ? 'Happy' : name, spec = m ? { ...who, ...now(m.theirs, T), ...(now(m.theirs, T).kind === 'face' ? { sit: !!f.chair || ['Tabby', 'Biscuit', 'Olive', 'Pickle', 'Waffle'].includes(f.cat) } : {}), aim: [-.8, .3], flip: now(m.theirs, T).name === 'Walk' ? T > 2 : MIRROR.has(f.cat) && !m.left && now(m.theirs, T).name !== 'Headphones' } : o.greet === f.cat ? { ...who, kind: 'face', name: 'Happy', sit: !!low, t } : { ...who, kind, name, t: q, aim: [Math.sin(t * .4) * .5, .1] };
+    const low = f.chair || kind === 'eat' || ['Belly up', 'Loaf', 'Doze', 'Stargaze', 'Sit', 'Fish'].includes(name), seen = hey ? 'Happy' : m ? now(m.theirs, T).name : o.greet === f.cat ? 'Happy' : name, DOWN = ['Tabby', 'Biscuit', 'Olive', 'Pickle', 'Waffle'].includes(f.cat), spec = hey ? { ...who, low: DOWN && !f.chair, ...greets(o.hello, m.at || f.at, m.mine.at, g.t) } : m ? { ...who, ...now(m.theirs, T), ...(now(m.theirs, T).kind === 'face' ? { sit: !!f.chair || DOWN } : {}), aim: [-.8, .3], flip: now(m.theirs, T).name === 'Walk' ? T > 2 : MIRROR.has(f.cat) && !m.left && now(m.theirs, T).name !== 'Headphones' } : o.greet === f.cat ? { ...who, kind: 'face', name: 'Happy', sit: !!low, t } : { ...who, kind, name, t: q, aim: [Math.sin(t * .4) * .5, .1] };
     if (f.clip) { sh.inside(box(...f.clip), () => sh.add(draw(spec))); if (f.over) f.over(sh, seen, t, spec.t); else sh.line(box(...f.clip), { closed: true, w: 1.1 }); } else { sh.add(draw(spec)); if (f.over) f.over(sh, seen, t, spec.t); }
     if (m) { if (f.cat === 'Calico' && T > 1.9 && T < 3.05) { const q = ease(span(T, 2, 2.6)); croissant(sh, lerp(176, 150, q), lerp(-134, -86, q) - Math.sin(q * Math.PI) * 14, .7); } says(sh, m, 'theirs', who.at, T, draw); }
+    else if (o.note === f.cat) envelope(sh, f.aside ? [f.at[0] + f.aside[0], f.at[1] + f.aside[1], f.at[2]] : f.at, t, draw);   // beside a high window, so that it is not behind the buttons
   });
 }
 // The ones on their way somewhere, who are between lo and hi on the whole street. X is what counts as the middle.
 function passers(sh, o, draw, X, lo, hi) {
   movers(o.t || 0, o.me, o.late, o.mine, o.clocks, o.day).filter(m => m.front === !!o.front && m.x > lo && m.x < hi).sort((a, b) => a.y - b.y).forEach(w => {
     const at = [w.x - X, w.y, w.k], base = { kind: w.kind, name: w.name, cat: w.cat, fit: w.fit, t: w.t, flip: w.back, still: o.still, at }, who = o.meet && o.meet.who === w.id ? o.meet : null, i = +w.id.slice(-1), m = who ? MEET[w.id] : null;
-    if (who && w.id !== 'skater') { const s = now(m.theirs, who.t); if (s.name === 'High five') s.to = touch(m, w).theirs; sh.add(draw({ ...base, ...s, flip: who.side > 0 })); says(sh, m, 'theirs', at, who.t, draw); }
+    if (who && w.id !== 'skater') { const s = now(m.theirs, who.t); if (s.name === 'High five') s.to = touch(m, w).theirs; const g = other(o.hello) && s.name === 'High five' ? greets(o.hello, at, [at[0] - (who.side < 0 ? -1 : 1) * m.gap, m.mine.at[1], m.mine.at[2]], s.t * 1.2) : null; sh.add(draw({ ...base, ...s, flip: who.side > 0, ...g })); says(sh, m, 'theirs', at, who.t, draw); }
     else if (who) sh.add(draw({ ...base, wave: true }));
     else if (o.wait && o.wait.who === w.id) sh.add(draw({ ...base, ...(o.wait.t < 2.4 ? { kind: 'life', name: 'Wave' } : { kind: 'life', name: 'Listen' }), t: o.wait.t, flip: o.wait.side > 0 }));
     else if (o.chat && w.id !== 'skater') { sh.add(draw({ ...base, ...now(CHAT.does[i], o.chat.t), flip: i === 0 ? o.chat.side < 0 : o.chat.side > 0 })); const [icon, a, b] = CHAT.says[i]; bubble(sh, at[0], at[1] - 262 * w.k - 26, icon, o.chat.t, a, b, draw); }
@@ -387,7 +418,7 @@ const SIGHTS = {
 };
 // Where your cat sits at the cafe.
 const SEAT = [-58, -44, .7];
-root.Town = { kit: { win, drapes, blooms, croissant, loaf, fishy, table, seat, flags, basket, mushroom, bubble, PAINT, PASSERS, WEAR, nth, unlike, now, long, box }, outfits: (long, me, mine) => { const out = new Set([...FOLK, ...NIGHT].flatMap(f => f.fits.map(x => unlike(x, mine)))); for (let day = 0; day < 6; day++) for (let t = 0; t < long; t += 3) movers(t, me, false, mine, null, day).forEach(x => out.add(x.fit)); return [...out]; }, today, PLACES, FOLK, NIGHT, met, SIGHTS, SEAT, movers, folk, crowd, meet, MEET, CHAT,
+root.Town = { greets, other, HELLOS, kit: { win, drapes, blooms, croissant, loaf, fishy, table, seat, flags, basket, mushroom, bubble, PAINT, PASSERS, WEAR, nth, unlike, now, long, box }, outfits: (long, me, mine) => { const out = new Set([...FOLK, ...NIGHT].flatMap(f => f.fits.map(x => unlike(x, mine)))); for (let day = 0; day < 6; day++) for (let t = 0; t < long; t += 3) movers(t, me, false, mine, null, day).forEach(x => out.add(x.fit)); return [...out]; }, today, PLACES, FOLK, NIGHT, met, called, resident, guest, SIGHTS, SEAT, movers, folk, crowd, meet, MEET, CHAT,
   // One place without any cats. The ground and the hills are always drawn all the way along, so that they meet exactly at the edges.
   street(sh, name, night) {
     const X = PLACES[name], x0 = -1820, x1 = 2400; lights = []; group(sh, `translate(${-X} 0)`, () => {
@@ -396,5 +427,5 @@ root.Town = { kit: { win, drapes, blooms, croissant, loaf, fishy, table, seat, f
       if (night) { sh.add(`<path d="M${x0} -960L${x1} -960L${x1} 360L${x0} 360Z" fill="${NAVY}" opacity="0.5"/>`); lights.forEach(f => f()); }
     });
   },
-  lists: () => ({ street: { start: START, end: END, walkers: WALKERS.map(w => ({ ...w, late: !!w.late, front: !!w.front })), skater: SKATER, chat: CHAT.long }, meets: [...Object.entries(MEET), ...Object.entries(MEET2).map(e => [...e, true])].map(([who, m, late]) => ({ who, late: !!late, at: m.mine.at, chair: !!m.mine.chair, long: long(m.does), gap: m.gap || 0, says: m.says.filter(s => s[0] === 'mine').map(s => [s[2], s[3]]), low: who === 'Tabby' || m.does[1] && m.does[1][1] === 'Doze' ? m.does[0][2] : 0 })), places: Object.keys(PLACES), sights: SIGHTS, seat: SEAT, west: PLACES.Woods - 280, folk: [false, true].flatMap(late => about(late).map(f => ({ place: f.place, cat: f.cat, at: f.at, clip: f.clip || [], late, front: !!f.front }))) }) };
+  lists: () => ({ hellos: HELLOS, called: Object.fromEntries(FOLK.map(f => [f.cat, called(f.cat)])), street: { start: START, end: END, walkers: WALKERS.map(w => ({ ...w, late: !!w.late, front: !!w.front })), skater: SKATER, chat: CHAT.long }, meets: [...Object.entries(MEET), ...Object.entries(MEET2).map(e => [...e, true])].map(([who, m, late]) => ({ who, late: !!late, at: m.mine.at, chair: !!m.mine.chair, long: long(m.does), gap: m.gap || 0, says: m.says.filter(s => s[0] === 'mine').map(s => [s[2], s[3]]), low: who === 'Tabby' || m.does[1] && m.does[1][1] === 'Doze' ? m.does[0][2] : 0 })), places: Object.keys(PLACES), sights: SIGHTS, seat: SEAT, west: PLACES.Woods - 280, folk: [false, true].flatMap(late => about(late).map(f => ({ place: f.place, cat: f.cat, at: f.at, clip: f.clip || [], late, front: !!f.front }))) }) };
 })(typeof module !== 'undefined' ? module.exports : window);

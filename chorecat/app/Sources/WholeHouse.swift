@@ -69,7 +69,7 @@ struct WholeHouse: View {
     private func room(_ r: House.Room, _ q: CGRect, _ u: CGFloat, cat: Bool) -> some View {
         let tall = q.height / u, box = CGRect(x: -280, y: 84 - tall, width: 560, height: tall)
         return ZStack(alignment: .topLeading) {
-            InkStill(spec: ["kind": "room", "name": r.name, "night": HouseView.night, "set": store.decor(r.name), "desk": store.onDesk(in: r.name), "mini": true, "pen": 1.7], box: box)
+            InkStill(spec: store.hung(["kind": "room", "name": r.name, "night": HouseView.night, "set": store.decor(r.name), "desk": store.onDesk(in: r.name), "mini": true, "pen": 1.7]), box: box)
             life(r, box, u, cat: cat)
             cover(r)
         }

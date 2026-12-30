@@ -37,7 +37,7 @@ final class CatLife {
     static func chair(room: String, seat: String?) -> SIMD3<Double>? { Catalog.shared.seats[room == "Living room" ? seat ?? "" : room] }
 
     /// The kind of thing that goes on in each room. The first room of the day starts with something different from last time.
-    static func plan(room: String, seat: String?, open: Bool, sleepy: Bool, bed: Bool, baked: String?, done: Bool, plush: String) -> [Doing] {
+    static func plan(room: String, seat: String?, open: Bool, sleepy: Bool, bed: Bool, baked: String?, done: Bool, plush: String, guest: Bool = false) -> [Doing] {
         let sit = Doing(kind: "action", name: "Sit", long: 12, sits: true), look = Doing(kind: "action", name: "Look around", long: 6), sleep = Doing(kind: "sleep", name: plush, long: 24, dress: true), tucked = inBed(plush, 24)
         func life(_ n: String, _ times: Double, _ x: Double = 0, _ y: Double = 0, _ k: Double = 1, sits: Bool = false) -> Doing { Doing(name: n, at: [x, y, k], long: (Catalog.shared.lives[n] ?? 6) * times, sits: sits) }
         let chair = chair(room: room, seat: seat)
@@ -55,6 +55,8 @@ final class CatLife {
         case "Kitchen" where done: return (baked.map { [Doing(kind: "make", name: $0, long: 9.6, dress: true)] } ?? []) + [Doing(kind: "action", name: "Cook a fish", long: 9, dress: true), Doing(kind: "action", name: "Eat noodles", long: 9, dress: true)]
         case "Bedroom": return sleepy ? [tucked] : [tucked, up("Read", 2), up("Relax", 1), belly, look]
         case _ where sleepy && !bed && room == "Living room": return [sleep]
+        case "Living room" where guest:   // somebody else has the seat, so it keeps to the right of that
+            return [life("Relax", 1, 34, 2, 0.88, sits: true), life("Read", 2, 34, 2, 0.88, sits: true), life("Look out", 2, 62, -22, 0.9), life("Push a cup", 1), life("Loaf", 1, 30, 8, 0.8, sits: true), Doing(kind: "action", name: "Sit", at: [36, 2, 0.88], long: 12, sits: true), hello]
         case "Living room":
             let read = chair == nil ? life("Read", 2, -174, -22, 0.8, sits: true) : up("Read", 2)
             return [up("Relax", 1), up("Sip coffee", 2), read, life("Look out", 2, 52, -22, 0.92), life("Water the plant", 2, -34, 4), life("Push a cup", 1), sit, loaf, belly]
@@ -66,6 +68,8 @@ final class CatLife {
         }
     }
 
+    /// Over to the friend in the living room, for a chat.
+    static var hello: Doing { meet("guest", x: -168, from: [0, 0, 1]).first ?? Doing(kind: "action", name: "Look around", long: 6) }
     /// On the fallen tree in the woods, and on the free blanket on the lawn.
     static func log(_ n: String, _ times: Double) -> Doing { Doing(name: n, at: [70, -40, 0.72], long: (Catalog.shared.lives[n] ?? 6) * times, sits: true, chair: true) }
     static func picnic(_ food: String) -> Doing { Doing(kind: "eat", name: food, at: [168, 8, 0.72], long: Catalog.shared.eatSeconds, sits: true) }
@@ -188,7 +192,7 @@ final class CatLife {
         guard let m = Catalog.shared.house.meet(who, late: late) else { return [] }
         var at = m.at, side = x >= feet.x ? 1.0 : -1
         if who == "skater" { at = SIMD3(min(max(feet.x, -190), 190), max(feet.y, 2), feet.z) }
-        else if m.gap > 0 { at.x = x - side * m.gap; if abs(at.x) > 190 { side = -side; at.x = x - side * m.gap } } else { side = 1 }
+        else if m.gap > 0 { at.x = x - side * m.gap; if abs(at.x) > 190 { side = -side; at.x = x - side * m.gap } } else { side = who == "guest" ? -1 : 1 }
         return [Doing(kind: "meet", name: who, at: at, long: m.long, sits: m.chair, chair: m.chair, side: side, late: late)]
     }
     /// Something to do as soon as it is in the next place, and how much quicker than usual it walks there.

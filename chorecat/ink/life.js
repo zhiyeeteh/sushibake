@@ -16,7 +16,13 @@ const PLUSH = {
   Bunny(sh) { [-1, 1].forEach(d => { const a = d < 0 ? -.12 : .5; sh.shape(rotAt([[-9, 0], [-12, -30], [0, -52], [12, -30], [9, 0]], d * 14, -84, a), CREAM); sh.fill(rotAt([[-4, -6], [-6, -28], [0, -42], [6, -28], [4, -6]], d * 14, -84, a), PINK); sh.oval(d * 30, -32, 9, 15, CREAM, { rot: -d * .5 }); sh.oval(d * 20, -7, 17, 11, CREAM); }); sh.oval(0, -28, 28, 28, CREAM); sh.oval(0, -68, 32, 27, CREAM); eyes(sh, -13, 13, -72); sh.shape([[-4, -63], [4, -63], [0, -58]], PINK, { w: .5 }); sh.line([[-6, -53], [0, -57], [6, -53]], { w: .7 }); cheeks(sh, -21, 21, -62); sh.fill(heart(0, -26, 10), ROSE); },
   Octopus(sh) { [-46, -27, -9, 9, 27, 46].forEach((x, i) => sh.shape([[x * .6 - 8, -34], [x - 9, -12], [x - 7, -1], [x + 7, -1], [x + 9, -12], [x * .6 + 8, -34]], i % 2 ? '#a48fe0' : LILAC, { w: .9 })); sh.shape([[-40, -30], [-46, -62], [-28, -90], [0, -98], [28, -90], [46, -62], [40, -30], [0, -22]], LILAC); eyes(sh, -15, 15, -56); sh.line([[-6, -46], [0, -42], [6, -46]], { w: .8 }); cheeks(sh, -25, 25, -46); [[-14, -84, 5], [2, -90, 3.5], [16, -80, 4]].forEach(([x, y, r]) => sh.dot(x, y, r, '#cfc0f5')); sh.shape([[24, -92], [38, -104], [36, -90], [48, -84], [32, -82]], YEL, { w: .7 }); },
 };
-const plush = (sh, n, x, y, k, a = 0) => put(sh, x, y, k, () => (PLUSH[n] || PLUSH.Fish)(sh), a);
+// A soft toy of a friend is called "Little" and its name. friend looks up which cat that is.
+let friend = () => null;
+function little(sh, cat) {
+  put(sh, 0, 0, .46, () => plump(sh, cat, 'None', 1, { body: LOAF, sx: 1.16, sy: .86, blink: false, face: 'Calm' }));
+  sh.shape([[44, -20, 1], [62, -26, 1], [66, -12, 1], [48, -7, 1]], YEL, { w: .7 }); stitch(sh, [-40, -26], [-24, -12]); sh.fill(heart(56, -17, 4), ROSE);
+}
+const plush = (sh, n, x, y, k, a = 0) => put(sh, x, y, k, () => { const c = !PLUSH[n] && friend(n); c ? little(sh, c) : (PLUSH[n] || PLUSH.Fish)(sh); }, a);
 
 // ---------- the cat from behind, for looking out of the window ----------
 function back(sh, cat, fit, t, o) {
@@ -47,7 +53,7 @@ function book(sh, x, y, flip) { put(sh, x, y, 1, () => {
 const PURPLE = '#6f5cc0';
 
 // Sits on the floor like a cat, or on a chair like a person. The chair is set just before drawing.
-let CHAIR = false, WAVES = false, ITEM = '', TO = null;   // TO is the point a paw goes to, when two cats touch
+let CHAIR = false, WAVES = false, ITEM = '', TO = null, LOW = false;   // TO is the point a paw goes to, when two cats touch
 const settle = (sh, c, fit, t, o) => { if (CHAIR) seat(sh, c, fit, t, o); else { shadow(sh, 0, 104); sit(sh, c, fit, t, o); } };
 const drawn = (sh, cat, fit, t, o) => drawCat(sh, cat, fit, t, o);
 // ---------- lying down: the whole cat is one plump oval with a face, two ears and a tail ----------
@@ -119,6 +125,34 @@ function highFive(sh, c, fit, t) {
   if (p[2] && hit > 0 && hit < 1) each(7, i => { const q = i / 7 * TAU + .3, r0 = 16 + hit * 14, r1 = r0 + 15 * (1 - hit); sh.line([[p[0] + Math.cos(q) * r0, p[1] + Math.sin(q) * r0], [p[0] + Math.cos(q) * r1, p[1] + Math.sin(q) * r1]], { w: 1.5 }); });
 }
 
+// ---------- other ways to say hello ----------
+// Turned towards somebody on its right, standing, sitting down or on a chair, with both arms free.
+const facing = (sh, c, fit, t, o) => {
+  if (!CHAIR && !LOW) { shadow(sh, 0, 86); return M.kit.side(sh, c, fit, t, o); }
+  const k = span((o.L || [-68, 0])[0], -60, 80), p = { turn: .9, far: 1, elbow: [k > 0 ? [-.3, 1, 14] : null, [-.6, 1, 12]], bend: [lerp(7, 8, k), 0], ...o, S: [[lerp(-57, 34, k), lerp(-64, -60, k)], M.kit.EDGE] };
+  if (CHAIR) seat(sh, c, fit, t, p); else { shadow(sh, 0, 104); sit(sh, c, fit, t, p); }
+};
+// A paw rolled up, and one with a toe pointing and a thumb up.
+const curled = (sh, x, y, a, col, r, toes) => { sh.shape(rotAt([[-r * .6, -r * .8], [r * .2, -r * 1.12], [r * 1.02, -r * .86], [r * 1.24, 0], [r * 1.02, r * .9], [r * .2, r * 1.14], [-r * .6, r * .8]], x, y, a), col); toes.forEach(q => sh.line(rotAt([[r * 1.18, r * q], [r * .5, r * q * .94]], x, y, a), { w: .72 })); };
+const fist = (sh, x, y, a, col, r) => { curled(sh, x, y, a, col, r * 1.06, [-.36, .34]); sh.line(rotAt([[-r * .1, r * .74], [r * .32, r * .3], [r * .42, -r * .3]], x, y, a), { w: .72 }); };
+const gun = (sh, x, y, a, col, r) => {
+  sh.shape(rotAt([[-r * .36, -r * .5], [-r * .3, -r * 1.7], [r * .06, -r * 2.05], [r * .42, -r * 1.7], [r * .46, -r * .5]], x, y, a), col); sh.shape(rotAt([[r * .3, -r * 1.02], [r * 2.2, -r * .94], [r * 2.62, -r * .5], [r * 2.2, -r * .08], [r * .3, 0]], x, y, a), col); curled(sh, x, y, a, col, r, [.22, .66]);
+};
+// Both paws come up, and each fires a little heart, with a wink.
+function fingerGuns(sh, c, fit, t) {
+  const up = act(t, .3, .62, 1.9, 2.2), SHOT = [1.42, .98], kick = SHOT.map(a => t < a ? 0 : Math.exp(-(t - a) * 9)), tips = [], hand = i => up > .4 ? (sh, x, y, a, col, r) => { gun(sh, x, y, a, col, r); tips[i] = [rotAt([[r * 3, -r * .5]], x, y, a)[0], a]; } : null;
+  facing(sh, c, fit, t, { face: t > .8 && t < 1.95 ? 'Wink' : t >= 1.95 ? 'Happy' : 'Bored', blink: false, look: [1, -.1], sx: 1, sy: 1 + .02 * up, lean: .05 * up - .05 * (kick[0] + kick[1]), hand: [hand(0), hand(1)], wrist: [-.5 * kick[0] - .1 * up, -.5 * kick[1]],
+    L: [lerp(-68, 88 - 9 * kick[0], up), lerp(-33, -58, up)], R: swing(M.kit.EDGE, [lerp(REST[0], -12, up) - 9 * kick[1], lerp(54, 57 - 12 * kick[1], up)]) });
+  SHOT.forEach((at, i) => { const k = span(t, at, at + .62); if (!tips[i] || k <= 0 || k >= 1) return; const [[x, y]] = tips[i], s = Math.sin(Math.min(1, k * 1.5) * Math.PI * .75) * 9; if (k < .3) [-.6, 0, .6].forEach(q => sh.line([[x + 5, y + q * 9], [x + 14 - Math.abs(q) * 4, y + q * 20]], { w: 1.2 })); sh.add(`<g opacity="${f1(Math.min(1, (1 - k) * 2.5))}">`); sh.shape(heart(x + 14 + k * 34, y - k * 16, s), ROSE, { w: .8 }); sh.add('</g>'); });
+}
+// Draws a fist back and bumps the other one at TO. When that is too far away it holds the fist out. Then the paw flies open.
+function fistBump(sh, c, fit, t) {
+  const p = TO ? [TO[0], TO[1] - (LOW && !CHAIR ? 14 : 0)] : swing(M.kit.EDGE, [-8, 57]), [a, r] = ARC(p), touch = TO && TO[2], [d, l] = keys(t, [[0, REST], [.2, REST], [.62, [a + 44, Math.max(26, r * .5)]], [.8, [a + 44, Math.max(26, r * .5)]], [.95, [a, r]], [1.3, [a, r]], [1.62, [a - 6, r * .74]], [1.85, [a - 6, r * .74]], [2.25, REST], [2.4, REST]]), hit = span(t, .95, 1.35), open = span(t, 1.36, 1.75); let q = null;
+  facing(sh, c, fit, t, { face: t > .97 ? 'Happy' : 'Bored', blink: false, look: [1, -.15], sx: 1, sy: 1 + .02 * act(t, .75, .95, 1.2, 1.5), lean: -.03 * act(t, .3, .6, .75, .95) + .06 * act(t, .8, .96, 1.25, 1.5), pin: 1, far: Math.hypot(p[0] - 82, p[1] + 84) > 46 ? 1 : 0, R: swing(M.kit.EDGE, [d, l]), L: [-70, -34], hand: [null, t > .3 && t < 1.4 ? fist : null], over: R => { q = R; } });
+  const lines = (x, y, n, r0, r1) => each(n, i => { const w = i / n * TAU + .3; sh.line([[x + Math.cos(w) * r0, y + Math.sin(w) * r0], [x + Math.cos(w) * r1, y + Math.sin(w) * r1]], { w: 1.5 }); }), g = [p[0] + Math.cos(a / 360 * TAU) * 13, p[1] + Math.sin(a / 360 * TAU) * 13 + (LOW && !CHAIR ? 14 : 0)];
+  if (touch && hit > 0 && hit < 1) lines(...g, 8, 19 + hit * 14, 19 + hit * 14 + 14 * (1 - hit)); if (open > 0 && open < 1 && q) lines(q[0] + 6, q[1] + (LOW && !CHAIR ? 14 : 0), 7, 17 + open * 13, 17 + open * 13 + 9 * (1 - open));
+}
+
 // Sits at the edge of the pond, staring down. It wiggles, slaps the water, and the fish jumps right over it. The water is at its feet.
 function fishing(sh, c, fit, t) {
   const HIT = [2.2, 5.2], hit = HIT.map(a => act(t, a - .5, a, a + .12, a + .5)), slap = Math.max(...hit), ready = HIT.some(a => t > a - 1.3 && t < a - .3), j = span(t, 2.5, 3.9), jump = j > 0 && j < 1, fx = lerp(120, -128, j), fy = 24 - Math.sin(j * Math.PI) * 300, wet = t > 6 && t < 7.6, shake = wet ? Math.sin(t * 34) : 0;
@@ -171,7 +205,7 @@ const LIFE = {
     const k = act(t, .25, .6, 1.8, 2.1), v = Math.sin(t * 12) * k, S = [[-72, -76], [76, -80]], o = { face: k > .5 ? 'Happy' : 'Bored', blink: false, turn: .3, look: [.6, -.2], sy: 1 + .015 * k, S, L: CHAIR ? [-58, -40] : [-66, -34], R: arcTo(S[1], CHAIR ? [60, -40] : [78, -34], [112 + v * 12, -140], k), elbow: [null, [1, .2, 14]], wrist: [0, v * .35] };
     if (CHAIR) seat(sh, c, fit, t, o); else { shadow(sh, 0, 86); drawn(sh, c, fit, t, o); }
   }],
-  'Talk': [2, chat('Bored', true)], 'Listen': [2, chat('Bored', false)], 'Laugh': [2, chat('Laughing', false)], 'High five': [2, highFive],
+  'Talk': [2, chat('Bored', true)], 'Listen': [2, chat('Bored', false)], 'Laugh': [2, chat('Laughing', false)], 'High five': [2, highFive], 'Finger guns': [2.4, fingerGuns], 'Fist bump': [2.4, fistBump],
   // Reaches out for a croissant and brings it back to its chest.
   'Take': [2.6, (sh, c, fit, t) => {
     const p = ARC(TO || [118, -124]), [d, r] = keys(t, [[0, REST], [.5, REST], [1.05, p], [1.5, p], [2.05, [14, 44]], [2.6, [14, 44]]]), k = act(t, .6, 1.05, 1.5, 1.95); shadow(sh, 0, 86);
@@ -241,5 +275,5 @@ function sleep(sh, cat, fit, t, toy, bed) {
   sh.oval(16 + r * .8, -92 + r * .5, r, r, '#d6effb', { w: .6 }); sh.dot(16 + r * .5, -96 + r * .3, r * .2, '#fff');
 }
 const dressed = f => f === 'Auto' || !f ? 'None' : f;
-root.Life = { draw(sh, n, c, fit, t, chair, which, to, waves, item) { const [len, f] = LIFE[n]; CHAIR = !!chair; MACHINE = which; TO = to || null; WAVES = !!waves; ITEM = item || ''; f(sh, c, n === 'Fry a fish' && fit === 'Auto' ? 'Chef' : dressed(fit), ((t % len) + len) % len); }, sleep: (sh, c, fit, t, toy, bed) => sleep(sh, c, fit === 'Auto' || !fit ? 'Pyjamas' : fit, ((t % 4.8) + 4.8) % 4.8, toy, bed), plush: (sh, n) => plush(sh, n, 0, 0, 1), NAMES: Object.keys(LIFE), SECONDS: Object.fromEntries(Object.entries(LIFE).map(([n, l]) => [n, l[0]])), PLUSHES: Object.keys(PLUSH) };
+root.Life = { draw(sh, n, c, fit, t, chair, which, to, waves, item, low) { const [len, f] = LIFE[n]; CHAIR = !!chair; MACHINE = which; TO = to || null; WAVES = !!waves; ITEM = item || ''; LOW = !!low; f(sh, c, n === 'Fry a fish' && fit === 'Auto' ? 'Chef' : dressed(fit), ((t % len) + len) % len); }, sleep: (sh, c, fit, t, toy, bed) => sleep(sh, c, fit === 'Auto' || !fit ? 'Pyjamas' : fit, ((t % 4.8) + 4.8) % 4.8, toy, bed), plush: (sh, n) => plush(sh, n, 0, 0, 1), friends: f => { friend = f; }, NAMES: Object.keys(LIFE), SECONDS: Object.fromEntries(Object.entries(LIFE).map(([n, l]) => [n, l[0]])), PLUSHES: Object.keys(PLUSH) };
 })(typeof module !== 'undefined' ? module.exports : window);

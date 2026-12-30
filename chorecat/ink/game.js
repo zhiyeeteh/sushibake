@@ -13,6 +13,19 @@ const painted = {};
 // A cat is a name, a mix of colours, or either of those with accessories: { name, extras } or { fur, pattern, ..., extras }.
 const who = c => typeof c === 'string' ? c : painted[JSON.stringify(c)] || (painted[JSON.stringify(c)] = { ...(c.name ? M.CATS[c.name] || M.CATS.Marmalade : M.paint(c)), id: c.name, extras: c.extras });
 
+// Somebody who lives on the street, as a cat to draw.
+const local = (n, me) => who(Town.resident(n, me));
+Life.friends(n => { const f = Town.FOLK.find(f => 'Little ' + Town.called(f.cat) === n); return f && local(f.cat); });
+// A photo as the app sends it: { cat, fit } is yours, { friend, wore } the other one.
+const snap = p => p && { a: [who(p.cat), p.fit || 'None'], b: [local(p.friend, p.me), p.wore || 'None'], i: Town.FOLK.findIndex(f => f.cat === p.friend) };
+// A present: a box with a lid that comes off.
+function gift(sh, part) {
+  if (part !== 'lid') { sh.shape([[-62, -78, 1], [62, -78, 1], [58, 0, 1], [-58, 0, 1]], '#8fd6bd'); sh.shape([[-11, -78, 1], [11, -78, 1], [10, 0, 1], [-10, 0, 1]], '#ef5160', { w: .9 }); [[-38, -50], [36, -28], [-34, -18], [38, -58]].forEach(([x, y]) => sh.fill(heart(x, y, 8), '#ffffff')); }
+  if (part === 'body') return;
+  sh.shape([[-70, -102, 1], [70, -102, 1], [68, -76, 1], [-68, -76, 1]], '#6fc4a8'); sh.shape([[-12, -102, 1], [12, -102, 1], [12, -76, 1], [-12, -76, 1]], '#ef5160', { w: .9 });
+  [-1, 1].forEach(d => { sh.shape([[0, -104], [d * 18, -134], [d * 46, -138], [d * 48, -114], [d * 24, -102]], '#ef5160'); sh.line([[d * 8, -108], [d * 30, -124]], { w: .8 }); }); sh.oval(0, -106, 11, 10, '#f07a86');
+}
+
 // ---------- the hero ----------
 // k runs 0 to 1 through the pose. Feet are at 0,0; the app moves the whole picture.
 // The sword arm starts at the edge of the body and stays outside it. The blade turns a little further than the arm, from the wrist.
@@ -224,14 +237,19 @@ function draw(o) {
     case 'monster': monster(sh, o.name, o.mood || 'idle', t, o.boss); break;
     case 'pack': pack(sh, o.part, o.name, o.wrap); break;
     case 'bit': BITS[o.name](sh); break;
-    case 'room': House.room(sh, o.name, o.night, o.set, o.mini, o.desk); break;
+    case 'room': House.room(sh, o.name, o.night, o.set, o.mini, o.desk, snap(o.photo)); break;
     case 'loft': House.loft(sh, o.night, o.set, o.roof, o.desk); break;
     case 'street': Town.street(sh, o.name, o.night); break;
     case 'folk': Town.folk(sh, o, flipped); break;
+    case 'guest': Town.guest(sh, o, flipped); break;
+    case 'local': M.kit.drawCat(sh, local(o.name, o.me), o.fit || 'None', t, { blink: false, face: o.face || 'Bored' }); break;
+    case 'photo': House.photo(sh, snap(o.photo)); break;
+    case 'gift': gift(sh, o.part); break;
     case 'crowd': Town.crowd(sh, o, flipped); break;
     case 'shop': Shops.room(sh, o, flipped); break;
     case 'staff': Shops.staff(sh, o, flipped); break;
     case 'order': Shops.order(sh, o, flipped); break;
+    case 'hello': Shops.hello(sh, o, flipped); break;
     case 'garden': House.garden(sh, o.w, o.h, o.y, o.night); break;
     case 'outside': House.outside(sh, o); break;
     case 'mess': House.mess(sh, o.name); break;
@@ -244,7 +262,7 @@ function draw(o) {
     case 'food': Food.draw(sh, o.name); break;
     case 'eat': Food.eat(sh, o.name, who(o.cat), o.fit, t, o.chair); break;
     case 'make': Food.make(sh, o.name, who(o.cat), o.fit, t); break;
-    case 'life': Life.draw(sh, o.name, who(o.cat), o.fit, t, o.chair, o.machine, o.to, o.wave, o.item); break;
+    case 'life': Life.draw(sh, o.name, who(o.cat), o.fit, t, o.chair, o.machine, o.to, o.wave, o.item, o.low); break;
     case 'meet': Town.meet(sh, o, flipped); break;
     case 'sleep': Life.sleep(sh, who(o.cat), o.fit, t, o.plush, o.bed); break;
     case 'plush': Life.plush(sh, o.name); break;

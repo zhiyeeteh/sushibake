@@ -279,15 +279,23 @@ function floor(sh, kind) {
   rows.slice(1).forEach(y => sh.line([[-300, y], [300, y]], o));
   if (kind === 'cream' || kind === 'blue') for (let i = -8; i <= 8; i++) sh.line([[i * 58, -48], [i * 119, 370]], o); else rows.slice(1).forEach((y, r) => { for (let x = -240 + (r % 2) * 110; x < 290; x += 220) sh.line([[x, rows[r]], [x, y]], o); });
 }
+// A photo of two cats, in a frame on the wall where the picture goes. a is yours and b is the friend, each [cat, outfit].
+const PHOTO = [[ROSE, SKY], [YEL, PINK], [BLUE, '#fff3b0'], [MINT, '#ffd9c2'], [LILAC, '#d8f0d0']];
+function photo(sh, { a, b, i = 0 }) {
+  const [c, back] = PHOTO[i % PHOTO.length]; frame(sh, c, () => {
+    sh.fill(box(-240, -370, -130, -268), back); sh.shape([[-244, -262, 1], [-244, -288], [-186, -297], [-128, -286], [-128, -262, 1]], '#a9dc9f', { w: .8 });
+    put(sh, -163, -262, .3, () => drawCat(sh, b[0], b[1], 1, { blink: false, face: 'Happy', turn: -.25, look: [-.3, 0], tail: false })); put(sh, -209, -258, .32, () => drawCat(sh, a[0], a[1], 1, { blink: false, face: 'Happy', turn: .25, look: [.3, 0], tail: false }));
+  }); sh.fill(heart(-186, -376, 9), ROSE); sh.line(heart(-186, -376, 9), { closed: true, w: .7 });
+}
 function doorway(sh, x) {   // half of a wall seen end-on, with an opening the cat walks through
   const d = Math.sign(x), P = box(x - d * 15, -920, x + d * 30, -352); sh.fill(P, CREAM); sh.line([[x - d * 15, -920], [x - d * 15, -352, 1], [x + d * 30, -352]]); sh.fill(box(x - d * 7, -352, x + d * 20, -46), '#fffaf0'); sh.line([[x - d * 7, -352], [x - d * 7, -46]], { w: .9 }); sh.fill([[x - d * 7, -48, 1], [x + d * 20, -48, 1], [x + d * 20, 370, 1], [x - d * 32, 370, 1]], '#fffaf0'); sh.line([[x - d * 7, -48], [x - d * 32, 370]], { w: .9 });
 }
 const SPOTS = ['walls', 'rug', 'left', 'right', 'art'];
 const start = n => { const r = ROOMS[n]; return { walls: r.start[0], rug: r.start[1], left: Object.keys(r.left)[0], right: Object.keys(r.right)[0], art: Object.keys(r.art)[0] }; };
 const things = (n, spot) => spot === 'walls' ? WALLS : spot === 'rug' ? RUGS : ROOMS[n][spot];
-function room(sh, name, night, set, mini, things_on = []) {   // mini: for the whole-house view, where walls are drawn round it
+function room(sh, name, night, set, mini, things_on = [], pic) {   // mini: for the whole-house view, where walls are drawn round it
   const s = { ...start(name), ...(set || {}) }, put = k => (things(name, k)[s[k]] || Object.values(things(name, k))[0])[1](sh);
-  put('walls'); floor(sh, ROOMS[name].floor); sh.shape(box(-310, -62, 310, -46), CREAM); ROOMS[name].fixed(sh, night); put('art'); put('left'); put('right'); if (ROOMS[name].over) ROOMS[name].over(sh); put('rug'); if (ROOMS[name].chair) ROOMS[name].chair(sh); if (ROOMS[name].desk) { office(sh); desk(sh, things_on); } if (!mini) { doorway(sh, -280); doorway(sh, 280); }
+  put('walls'); floor(sh, ROOMS[name].floor); sh.shape(box(-310, -62, 310, -46), CREAM); ROOMS[name].fixed(sh, night); if (pic) photo(sh, pic); else put('art'); put('left'); put('right'); if (ROOMS[name].over) ROOMS[name].over(sh); put('rug'); if (ROOMS[name].chair) ROOMS[name].chair(sh); if (ROOMS[name].desk) { office(sh); desk(sh, things_on); } if (!mini) { doorway(sh, -280); doorway(sh, 280); }
 }
 // The attic as the house view shows it: under the point of the roof. P is the shape of the roof's inside, in room units.
 function loft(sh, night, set, P, on = []) {
@@ -348,6 +356,6 @@ function garden(sh, w, h, y, night) {
 // Where the cat stands to use the coffee machine.
 const BARISTA = [18, -12, .8];
 const SEATS = { 'Coffee machine': BARISTA, Bed: BED, Attic: DESK, Bedroom: [6, -84, .8], Kitchen: [-10, -86, .8], 'Coffee corner': [2, -86, .8], 'Purple armchair': [-168, -88, .72], 'Pink armchair': [-168, -88, .72], 'Blue sofa': [-161, -88, .76] };
-root.House = { kit: { box, each, plant, hang, sock, slab, sky, paw, machine, dome, jar, floor, shopWindow, roundWindow, spots }, room, BED, tuck, counter, desk, laptopBack, DESK, dust, SEATS, BARISTA, loft, garden, outside, put, mug, TABLE, thing, wall: (sh, n) => (WALLS[n] || WALLS['Mint stripes'])[1](sh), mess: (sh, n) => MESS[n](sh), ROOMS, SPOTS, PLACES, start, VIEWS, MESS: Object.keys(MESS), things,
+root.House = { photo, kit: { box, each, plant, hang, sock, slab, sky, paw, machine, dome, jar, floor, shopWindow, roundWindow, spots }, room, BED, tuck, counter, desk, laptopBack, DESK, dust, SEATS, BARISTA, loft, garden, outside, put, mug, TABLE, thing, wall: (sh, n) => (WALLS[n] || WALLS['Mint stripes'])[1](sh), mess: (sh, n) => MESS[n](sh), ROOMS, SPOTS, PLACES, start, VIEWS, MESS: Object.keys(MESS), things,
   lists: () => ({ rooms: Object.entries(ROOMS).map(([name, r]) => ({ name, price: r.price, labels: ['Wallpaper', 'Rug', ...r.labels], start: start(name), things: Object.fromEntries(SPOTS.map(s => [s, strip(things(name, s))])) })), places: PLACES, views: VIEWS, spots: SPOTS }) };
 })(typeof module !== 'undefined' ? module.exports : window);

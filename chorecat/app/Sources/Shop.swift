@@ -52,19 +52,20 @@ struct ShopView: View {
     private func part(_ p: String, _ u: CGFloat) -> some View { InkStill(spec: ["kind": "shop", "part": p, "name": shop.name, "night": HouseView.night, "late": HouseView.sleepy, "day": HouseView.day], box: HouseView.page).frame(width: HouseView.page.width * u, height: HouseView.page.height * u).allowsHitTesting(false).accessibilityHidden(true) }
     /// Everybody else in the shop: the one behind the counter, or with `front` the customer, who is nearer than your cat.
     private func staff(_ b: CGRect, front: Bool, _ u: CGFloat) -> some View {
-        let me = store.breed, mine = store.save.outfit, late = HouseView.sleepy, day = HouseView.day, life = life, name = shop.name
+        let me = store.breed, mine = store.save.outfit, late = HouseView.sleepy, day = HouseView.day, life = life, name = shop.name, hello = store.save.hello
         return InkLive(box: b, fps: 10, sharp: 2 / 3) { _ in
-            let now = HouseView.now(); var s: [String: Any] = ["kind": "staff", "name": name, "front": front, "me": me, "mine": mine, "late": late, "day": day, "t": now.truncatingRemainder(dividingBy: 86400)]
-            if life.there, let d = life.doing { if d.kind == "order", let i = d.item { s["serve"] = ["t": now - life.since, "item": i] as [String: Any]; s["fps"] = 15.0 }; if d.kind == "hello", (d.side < 0) == front { s["greet"] = now - life.since; s["fps"] = 15.0 } }
+            let now = HouseView.now(); var s: [String: Any] = ["kind": "staff", "name": name, "front": front, "me": me, "mine": mine, "late": late, "day": day, "hello": hello, "t": now.truncatingRemainder(dividingBy: 86400)]
+            if life.there, let d = life.doing { if d.kind == "order", let i = d.item { s["serve"] = ["t": now - life.since, "item": i] as [String: Any]; s["fps"] = 15.0 }; if d.kind == "hello", (d.side < 0) == front { s["greet"] = now - life.since; s["from"] = [d.at.x, d.at.y, d.at.z]; s["fps"] = 15.0 } }
             return s
         }.frame(width: b.width * u, height: b.height * u).allowsHitTesting(false).accessibilityHidden(true)
     }
     private var cat: some View {
-        let js = store.catJS, fit = store.save.outfit, life = life, calm = calm, shop = shop, petted = petted, face = face, claw = Catalog.shared.house.claw
+        let js = store.catJS, fit = store.save.outfit, life = life, calm = calm, shop = shop, petted = petted, face = face, claw = Catalog.shared.house.claw, hello = store.save.hello
         return InkLive(box: Box.stroll) { _ in
             life.enter(shop.name) { CatLife.browse(shop) }
             let now = HouseView.now(); var pic = life.picture(now: now, order: now - petted < 1.6 ? .init(spec: ["kind": "face", "name": face], since: petted) : nil, walking: false, left: false, calm: calm, chair: shop.seat)
             if pic["kind"] as? String == "play" { pic["at"] = [claw.x, claw.y, claw.z] }   // this picture has the machine in it, so it goes exactly over the one in the shop
+            if let d = life.doing, d.kind == "hello", pic["name"] as? String == d.name { pic["kind"] = "hello"; pic["name"] = shop.name; pic["front"] = d.side < 0; pic["day"] = HouseView.day; pic["hello"] = hello }   // which way it faces depends on who it says hello to
             return pic.merging(["cat": js, "fit": fit]) { a, _ in a }
         }
         .allowsHitTesting(false).accessibilityElement().accessibilityLabel("\(store.catName) in the \(shop.name.lowercased())").accessibilityHint("Double tap to pet").accessibilityAction { pet() }

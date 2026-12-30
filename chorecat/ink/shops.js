@@ -3,7 +3,7 @@
 (function (root) {
 'use strict';
 const Ink = root.Ink || require('./ink.js').Ink, M = root.Marker || require('./marker.js').Marker, House = root.House || require('./house.js').House, Food = root.Food || require('./food.js').Food, Toys = root.Toys || require('./toys.js').Toys, Town = root.Town || require('./town.js').Town;
-const { lerp, TAU, ease, span } = Ink.kit, { star, heart } = M.kit, { put, mug } = House, { box, each, plant, hang, slab, sky, paw, machine, dome, jar, floor, shopWindow, spots } = House.kit, { croissant, loaf, fishy, table, seat, flags, bubble, PASSERS, WEAR, nth, unlike, now, long } = Town.kit;
+const { lerp, TAU, ease, span } = Ink.kit, { star, heart } = M.kit, { put, mug } = House, { box, each, plant, hang, slab, sky, paw, machine, dome, jar, floor, shopWindow, spots } = House.kit, { croissant, loaf, fishy, table, seat, flags, bubble, PASSERS, WEAR, nth, unlike, now, long } = Town.kit, { greets, other } = Town;
 const RED = '#e2543a', CORAL = '#f07a5e', PINK = '#f7a6c2', ROSE = '#ef5160', BLUE = '#5a8dee', SKY = '#bfe6f7', YEL = '#ffd84a', CREAM = '#fff6e6', WOOD = '#c98b52', DWOOD = '#a9693c', GREEN = '#4f9d62', MINT = '#8fd6bd', LILAC = '#b9a5ec', PURPLE = '#6f5cc0', GREY = '#c9d2d8', DARK = '#4b4a57', NAVY = '#2c3568';
 const FLOOR = -48, TOP = -136;   // TOP is the top of a counter
 
@@ -98,14 +98,18 @@ function staff(sh, o, draw) {
   const s = SHOPS[o.name], day = o.day || 0, t = o.t || 0, T = o.serve ? o.serve.t : 0;
   const play = (f, off) => { const all = long(f.does); let q = (t + off) % all, k = 0; while (q >= f.does[k][2]) q -= f.does[k++][2]; return { kind: f.does[k][0], name: f.does[k][1], t: q }; };
   if (o.front) {
-    if (!o.late) { const f = guest(s, day), pool = PASSERS.filter(c => c !== o.me), fit = unlike(nth(WEAR, day * 3 + s.place.length), o.mine); sh.add(draw({ ...(o.greet ? { kind: 'life', name: 'Wave', t: o.greet } : play(f, 3)), cat: nth(pool, day * 2 + Object.keys(SHOPS).indexOf(o.name)), fit, chair: !!f.bag, at: f.at, still: o.still, aim: [-.4, 0] })); }
+    if (!o.late) { const f = guest(s, day), pool = PASSERS.filter(c => c !== o.me), fit = unlike(nth(WEAR, day * 3 + s.place.length), o.mine); sh.add(draw({ ...(o.greet ? hey(o, f.at) : play(f, 3)), cat: nth(pool, day * 2 + Object.keys(SHOPS).indexOf(o.name)), fit, chair: !!f.bag, at: f.at, still: o.still, aim: [-.4, 0] })); }
     if (o.serve) bubble(sh, s.order[0] - 40, s.order[1] - 232 * s.order[2] - 34, 'food', T, .25, 1.9, draw, x => put(x, 0, 19, .4, () => Food.draw(x, o.serve.item)));
     return;
   }
   const f = s.keeper, cat = f.cat === o.me ? 'Popsicle' : f.paint || f.cat, who = { cat, fit: unlike(nth(f.fits, day), o.mine), at: f.at, still: o.still };
   if (o.serve) { sh.add(draw({ ...who, kind: 'face', name: T > 1.4 ? 'Happy' : 'Bored', t, look: [-1, 0] })); return; }
-  sh.add(draw(o.greet ? { ...who, kind: 'life', name: 'Wave', t: o.greet } : { ...who, ...play(f, 0), aim: [Math.sin(t * .4) * .5 - .3, .1] }));
+  sh.add(draw(o.greet ? { ...who, ...hey(o, f.at) } : { ...who, ...play(f, 0), aim: [Math.sin(t * .4) * .5 - .3, .1] }));
 }
+// Somebody in the shop says hello back, the way your cat did. o.from is where your cat is.
+const hey = (o, at) => other(o.hello) && o.from ? greets(o.hello, at, o.from, o.greet) : { kind: 'life', name: 'Wave', t: o.greet };
+// Your cat says hello, to the keeper or with front to the customer.
+function hello(sh, o, draw) { const s = SHOPS[o.name], me = { cat: o.cat, fit: o.fit, still: o.still }; sh.add(draw({ ...me, ...(other(o.hello) ? greets(o.hello, o.at, o.front ? guest(s, o.day || 0).at : s.keeper.at, o.t || 0) : { kind: 'life', name: 'Wave', t: o.t || 0 }) })); }
 // Your cat at the counter: it says what it would like, and is handed it. Drawn round its own feet.
 function order(sh, o, draw) {
   const s = SHOPS[o.name], t = o.t || 0, [x, y, k] = s.order, me = { cat: o.cat, fit: o.fit, still: o.still };
@@ -114,6 +118,6 @@ function order(sh, o, draw) {
   const to = [(s.hand[0] - x) / k, (s.hand[1] - y) / k], u = t - 2, slide = ease(span(u, .55, 1.15));
   sh.add(draw({ ...me, kind: 'life', name: 'Take', t: u, to, item: o.item })); if (u < 1.45) put(sh, lerp(to[0] + 60, to[0] + 10, slide), lerp(to[1] + 14, to[1] + 14, slide) - Math.sin(slide * Math.PI) * 12, .8 * ease(span(u, .1, .5)) + .001, () => Food.draw(sh, o.item));
 }
-root.Shops = { room, staff, order, SHOPS,
+root.Shops = { room, staff, order, hello, SHOPS,
   lists: () => ({ claw: [-136.2, 8, .92], names: Object.keys(SHOPS), long: LONG, home: HOME, shops: Object.entries(SHOPS).map(([name, s]) => ({ name, place: s.place, sight: s.sight, door: s.door, order: s.order || [], seat: s.seat || [], keeper: s.keeper.cat, keeperAt: s.keeper.at, menu: Object.entries(s.menu).map(([n, price]) => ({ name: n, price, x: s.stock[n][0] + (s.stock === BOARD ? 14 : 0), y: s.stock === BOARD ? -256 : -53 })), guests: s.guests.map(g => g.at) })) }) };
 })(typeof module !== 'undefined' ? module.exports : window);
