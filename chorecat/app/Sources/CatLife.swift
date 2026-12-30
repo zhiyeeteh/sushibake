@@ -48,6 +48,7 @@ final class CatLife {
         switch room {
         case "Front yard": return [act("Look around", 8, 12), act("Sit", 12, 16, 2, sits: true), life("Loaf", 1, 10, 6, 0.72, sits: true), life("Look out", 1.5, -92, 4, 0.76)]
         case "Café": return [up("Sip coffee", 3), up("Relax", 1), Doing(kind: "eat", name: "Strawberry shortcake", at: chair ?? [0, 0, 1], long: Catalog.shared.eatSeconds, sits: true, chair: true), act("Look around", 6, 96)]
+        case "Arcade": return [act("Look around", 6, 30), life("Look out", 1.5, 79, -14, 0.72), act("Sit", 12, 24, 2, sits: true), life("Loaf", 1, 20, 6, 0.72, sits: true)]
         case "Shops": return [act("Look around", 6, 92), life("Look out", 1.5, 188, 4, 0.76), act("Sit", 12, 92, 2, sits: true)]   // clear of the cart and whoever is waiting at it
         case "Woods": return [log("Read", 2), log("Relax", 1), act("Look around", 6, 20), life("Look out", 1.5, 0, -10, 0.72)]
         case "Picnic lawn": return [picnic(["Egg tart", "Onigiri", "Strawberry milk"].randomElement()!), life("Read", 2, 168, 8, 0.72, sits: true), life("Loaf", 1, 168, 10, 0.7, sits: true), act("Look around", 6, 30), life("Dance", 2, 32, 10, 0.72)]
@@ -140,6 +141,7 @@ final class CatLife {
         case "door": return []
         case "postbox": return [life("Reach left", 1, -160, 10)]
         case "table": return [up("Sip coffee", 2), have("Strawberry shortcake", seat, chair: true)]
+        case "sweets": return [life("Look out", 0.7, 150, -8, 0.72), life("Laugh", 1.5, 120, 4, 0.72)]
         case "neighbours": return [life("Look out", 1, 150)]
         case "letterbox": return [life("Reach left", 1, -34, 6)]
         case "bins": return [life("Reach right", 1, 6, 6)]
@@ -160,7 +162,7 @@ final class CatLife {
         }
     }
     /// The things on the street in words, for VoiceOver.
-    static let sightNames = ["pond": "Try to catch a fish", "bench": "Go to the bench", "tree": "Look at the kite", "apples": "Go to the apple tree", "postbox": "Go to the post box", "packs": "Go into the pack shop", "bakery": "Go into the bakery", "log": "Sit on the fallen tree", "stream": "Look at the stream", "mushrooms": "Look at the mushrooms", "owl": "Look at the owl", "pines": "Look at the trees", "picnic": "Have a picnic", "blossom": "Look at the blossom", "flags": "Dance under the flags", "table": "Sit at the café table", "neighbours": "Visit next door", "cafe": "Go into the café", "door": "Go inside", "letterbox": "Check the letterbox", "bins": "Go to the bins", "washing": "Look at the washing"]
+    static let sightNames = ["pond": "Try to catch a fish", "bench": "Go to the bench", "tree": "Look at the kite", "apples": "Go to the apple tree", "postbox": "Go to the post box", "packs": "Go into the pack shop", "bakery": "Go into the bakery", "arcade": "Go into the arcade", "sweets": "Look at the sweets machine", "log": "Sit on the fallen tree", "stream": "Look at the stream", "mushrooms": "Look at the mushrooms", "owl": "Look at the owl", "pines": "Look at the trees", "picnic": "Have a picnic", "blossom": "Look at the blossom", "flags": "Dance under the flags", "table": "Sit at the café table", "neighbours": "Visit next door", "cafe": "Go into the café", "door": "Go inside", "letterbox": "Check the letterbox", "bins": "Go to the bins", "washing": "Look at the washing"]
     /// How a tap on something is put into words, for VoiceOver.
     static func label(_ t: Thing, room: String, set: [String: String]) -> String? {
         switch (room, t) {

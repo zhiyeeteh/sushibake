@@ -15,12 +15,12 @@ final class Turning: NSObject, UIApplicationDelegate {
 
 @main struct ChorecatApp: App {
     @UIApplicationDelegateAdaptor(Turning.self) private var turning
-    @State private var store = Store(book: AppleReminders())
+    @State private var store = Store(book: AppleReminders(), post: ApplePost())
     @Environment(\.scenePhase) private var phase
     var body: some Scene {
         WindowGroup {
             Group { if store.save.started { HomeView() } else { PickCatView() } }
-                .modifier(SmallPhone()).environment(store).preferredColorScheme(.light).tint(Pen.ink).onChange(of: phase, initial: true) { store.refreshDay(); if phase == .active { Task { await store.sync() } } }
+                .modifier(SmallPhone()).environment(store).preferredColorScheme(.light).tint(Pen.ink).onChange(of: phase, initial: true) { store.refreshDay(); if phase == .active { store.post?.clear(); Task { await store.sync() } } }
                 .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in Task { await store.sync() } }
         }
     }
@@ -63,11 +63,12 @@ struct PickCatView: View {
 
 struct HomeView: View {
     @Environment(Store.self) private var store
-    enum Cover: Identifiable { case fight(Battle), packs, wardrobe, toybox, friends, gift(Gift); var id: String { switch self { case .friends: return "friends"; case .gift(let g): return g.id.uuidString; case .fight(let b): return b.id.uuidString; case .packs: return "packs"; case .wardrobe: return "wardrobe"; case .toybox: return "toybox" } } }
+    enum Cover: Identifiable { case fight(Battle), packs, wardrobe, toybox, claw, friends, gift(Gift); var id: String { switch self { case .friends: return "friends"; case .gift(let g): return g.id.uuidString; case .fight(let b): return b.id.uuidString; case .packs: return "packs"; case .wardrobe: return "wardrobe"; case .toybox: return "toybox"; case .claw: return "claw" } } }
     @State private var cover: Cover?
     @State private var editing: Chore?
     @State private var workout = false
     @State private var linking = false
+    @State private var messaging = false
     @State private var pending: Battle?
     // The house
     @State private var at = Catalog.shared.house.outdoors.count   // the living room, with the street on its left
@@ -95,7 +96,7 @@ struct HomeView: View {
                 HouseView(at: $at, top: outer.safeAreaInsets.top, trying: decorating ? trying : [:], messes: messes, poof: poof, decorating: decorating && !outside, full: full, foot: max(low, 16) + 60, wide: wide, meal: meal, shop: $shop, bought: $bought, callOn: $callOn, warm: $warm, pick: { picked = $0; if full { show(list: true) } }, zoomOut: { whole = true }) { touch($0) }.frame(height: tall)
                     .overlay(alignment: .bottom) { if !full && !side { Rectangle().fill(Pen.ink).frame(height: Pen.line) } }
                     .overlay(alignment: .bottom) { if !side && (!decorating || outside) { handle.padding(.bottom, full ? max(low, 16) : 0).offset(y: full ? 0 : 17) } }.zIndex(1)
-                if full || side { EmptyView() } else if let shop { ShopPanel(shop: shop, pick: $picked, bought: $bought, packs: { cover = .packs }).transition(.move(edge: .bottom)) } else if decorating && !outside { DecoratePanel(room: store.house.stops[at], spot: $spot, trying: $trying) { withAnimation(.snappy) { decorating = false; trying = [:] } }.transition(.move(edge: .bottom)) } else { list.transition(.move(edge: .bottom)) }
+                if full || side { EmptyView() } else if let shop { ShopPanel(shop: shop, pick: $picked, bought: $bought, packs: { cover = .packs }, play: { cover = .claw }).transition(.move(edge: .bottom)) } else if decorating && !outside { DecoratePanel(room: store.house.stops[at], spot: $spot, trying: $trying) { withAnimation(.snappy) { decorating = false; trying = [:] } }.transition(.move(edge: .bottom)) } else { list.transition(.move(edge: .bottom)) }
             }
             .frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea(edges: side ? .all : full ? .vertical : .top)
             .accessibilityHidden(whole)
@@ -107,13 +108,14 @@ struct HomeView: View {
         .onChange(of: shop) { picked = ""; bought = nil }
         .onChange(of: at) { shop = nil; if outside { decorating = false }; trying = [:]; meal = nil; if spot == "plush" { spot = "toys" } }
         .onChange(of: cover?.id) { _, now in if now == nil { tidy() } }
-        .onChange(of: outside && shop == nil && cover == nil && editing == nil && !workout && !linking && !whole, initial: true) { _, free in Turning.allow(sideways: free) }
+        .onChange(of: outside && shop == nil && cover == nil && editing == nil && !workout && !linking && !messaging && !whole, initial: true) { _, free in Turning.allow(sideways: free) }
         .fullScreenCover(item: $cover) { c in
             switch c {
             case .fight(let b): FightView(battle: b) { cover = b.pack ? .packs : nil }
             case .packs: PackView { cover = nil }.modifier(SmallPhone())
             case .wardrobe: WardrobeView { cover = nil }
             case .toybox: ToyBoxView { cover = nil }.modifier(SmallPhone())
+            case .claw: ClawView { cover = nil }.modifier(SmallPhone())
             case .friends: FriendsView(go: { who in cover = nil; call(on: who) }) { cover = nil }.modifier(SmallPhone())
             case .gift(let g): GiftView(gift: g) { cover = nil }.modifier(SmallPhone())
             }
@@ -123,11 +125,13 @@ struct HomeView: View {
         .task(id: warm?.id) { guard warm != nil else { return }; try? await Task.sleep(for: .seconds(3.4)); if !Task.isCancelled { withAnimation(.smooth(duration: 0.3)) { warm = nil } } }
         .sheet(item: $editing) { ChoreEditor(chore: $0) }
         .sheet(isPresented: $linking) { RemindersView() }
+        .sheet(isPresented: $messaging) { MessagesView() }
+        .task(id: store.knock) { if let k = store.knock { store.knock = nil; answer(k) } }
         .sheet(isPresented: $workout, onDismiss: { if let b = pending { pending = nil; visit("workout"); cover = .fight(b) } }) { WorkoutView { holding = true; pending = $0; workout = false } }
         #if DEBUG
         .task { if UserDefaults.standard.string(forKey: "room") != nil { at = min(store.house.stops.count - 1, store.house.outdoors.count + UserDefaults.standard.integer(forKey: "room")) }; if let s = UserDefaults.standard.string(forKey: "stop") { at = index(s) }; if let s = UserDefaults.standard.string(forKey: "shop").flatMap(store.house.shop) { at = index(s.place); try? await Task.sleep(for: .seconds(0.3)); shop = s }; whole = UserDefaults.standard.bool(forKey: "whole"); full = UserDefaults.standard.bool(forKey: "full"); decorating = UserDefaults.standard.bool(forKey: "decorate")
-            switch UserDefaults.standard.string(forKey: "open") { case "packs": cover = .packs; case "wardrobe": cover = .wardrobe; case "toybox": cover = .toybox; case "friends": cover = .friends; case "workout": workout = true
-            case "reminders": linking = true; case let m? where m != "": cover = .fight(Battle(title: "Test fight", monster: m, coins: 10, comeback: 0, pack: false, food: "Egg tart")); default: break } }
+            switch UserDefaults.standard.string(forKey: "open") { case "packs": cover = .packs; case "wardrobe": cover = .wardrobe; case "toybox": cover = .toybox; case "friends": cover = .friends; case "claw": cover = .claw; case "workout": workout = true
+            case "reminders": linking = true; case "messages": messaging = true; case let m? where m != "": cover = .fight(Battle(title: "Test fight", monster: m, coins: 10, comeback: 0, pack: false, food: "Egg tart")); default: break } }
         #endif
     }
 
@@ -135,7 +139,7 @@ struct HomeView: View {
     private var handle: some View {
         Button { show(list: full) } label: {
             HStack(spacing: 8) {
-                if full { Text(shop != nil ? (shop!.menu.isEmpty ? "Packs" : "Menu") : store.allDone ? "All done today" : "Today: \(store.doneCount) of \(store.totalCount) done").font(.body.weight(.semibold)).monospacedDigit().lineLimit(1).fixedSize().transition(.opacity) }
+                if full { Text(shop != nil ? (shop!.game ? "Prizes" : shop!.menu.isEmpty ? "Packs" : "Menu") : store.allDone ? "All done today" : "Today: \(store.doneCount) of \(store.totalCount) done").font(.body.weight(.semibold)).monospacedDigit().lineLimit(1).fixedSize().transition(.opacity) }
                 Image(systemName: full ? "chevron.up" : "chevron.down").font(.body.weight(.black))
             }
             .padding(.horizontal, full ? 20 : 0).frame(width: full ? nil : 64, height: full ? 48 : 34).background(.white, in: .capsule).overlay(Capsule().stroke(Pen.ink, lineWidth: Pen.line)).padding(full ? 0 : 6).contentShape(.rect).geometryGroup()
@@ -147,12 +151,18 @@ struct HomeView: View {
 
     // MARK: Friends
     /// Whether nothing else is open or going on.
-    private var quiet: Bool { cover == nil && editing == nil && !workout && !linking && !whole && !holding && !decorating }
+    private var quiet: Bool { cover == nil && editing == nil && !workout && !linking && !messaging && !whole && !holding && !decorating }
     /// Takes the cat to somebody, wherever they are now. At night some of them have gone home, and then it stays where it is.
     private func call(on who: String) {
         let stop = store.visitor == who ? HouseView.parlour : store.house.about(late: HouseView.sleepy).first { $0.cat == who }?.place
         guard let stop, meal == nil else { return }; withAnimation(.snappy) { shop = nil; decorating = false }; let move = at != index(stop); at = index(stop)
         Task { try? await Task.sleep(for: .seconds(move ? 1.2 : 0.4)); if at == index(stop), cover == nil { callOn = who } }
+    }
+    /// Goes to what a message on the phone was about. A fight, a pack or a present is never cut short.
+    private func answer(_ a: Message.About) {
+        switch cover { case .fight, .packs, .gift: return; default: break }
+        guard !holding else { return }; cover = nil; editing = nil; workout = false; linking = false; messaging = false; whole = false; shop = nil; decorating = false; show(list: true)
+        if a == .friends, let who = store.save.note?.who, let stop = store.visitor == who ? HouseView.parlour : store.house.about(late: HouseView.sleepy).first(where: { $0.cat == who })?.place { at = index(stop) }
     }
     private func kindness() {
         guard let w = withAnimation(.snappy, { store.finishNote() }) else { return }; Buzz.done()
@@ -169,6 +179,7 @@ struct HomeView: View {
         case ("Bedroom", "right"): cover = .wardrobe
         case ("Gym", "left"): workout = true
         case ("Shops", "packs"): cover = .packs
+        case ("Arcade", "claw"): cover = .claw
         default: break
         }
     }
@@ -221,6 +232,7 @@ struct HomeView: View {
                 }
                 Button { editing = Chore(title: "", kind: .other, daily: false) } label: { Label("Add a chore", systemImage: "plus").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52).contentShape(.rect) }.buttonStyle(.plain)
                 Button { linking = true } label: { Label(store.save.lists.isEmpty ? "Bring in Apple Reminders" : "Apple Reminders lists", systemImage: "checklist").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52).contentShape(.rect) }.buttonStyle(.plain)
+                Button { messaging = true } label: { Label("Phone messages", systemImage: "bell").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52).contentShape(.rect) }.buttonStyle(.plain)
                 if !store.hasWorkout { Button { workout = true } label: { Label("Set up a workout", systemImage: "plus").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 52).contentShape(.rect) }.buttonStyle(.plain) }
             }
             .padding(16)

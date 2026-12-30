@@ -5,22 +5,34 @@ final class Catalog {
     static let shared = Catalog()
     /// Things only the player's cat can have, and where each one goes: "face", "ear" or "back".
     let extras: [String], extraSlots: [String: String]
-    let everyday: [String], colourful: [String], clothes: [String], costumes: [String], patterns: [String], hues: [String: String], hueOrder: [String], tall: [String: CGFloat], house: House
-    let toys: [String], rareToys: [String], toySizes: [String: CGFloat], toyTall: [String: CGFloat], toySeconds: [String: Double], foods: [String], foodSorts: [String: String], foodTall: [String: CGFloat], sips: [String], eatSeconds: Double, plushes: [String], lives: [String: Double], seats: [String: SIMD3<Double>], lapToys: [String], windows: [String: CGRect]
+    let everyday: [String], colourful: [String], patterns: [String], hues: [String: String], hueOrder: [String], house: House
+    /// Clothes come in pieces, one for each part of the cat. `slots` are the parts, from the head down, and `slot` says where a piece goes. A set is a whole outfit made of pieces, and a costume is one that is more for fun.
+    struct Outfit { let name: String, pieces: [String], costume: Bool }
+    let slots: [String], wardrobe: [String: [String]], slot: [String: String], sets: [Outfit], costumes: Set<String>, hats: [String: CGFloat]
+    let toys: [String], rareToys: [String], toySizes: [String: CGFloat], toyTall: [String: CGFloat], toySeconds: [String: Double], foods: [String], foodSorts: [String: String], foodTall: [String: CGFloat], sips: [String], eatSeconds: Double, plushes: [String], prizes: [String], lives: [String: Double], seats: [String: SIMD3<Double>], lapToys: [String], windows: [String: CGRect]
     private init() {
         let l = InkEngine.shared.lists(), funky = l["funky"] as? [String] ?? []
         extras = l["extras"] as? [String] ?? []; extraSlots = l["extraSlots"] as? [String: String] ?? [:]
         colourful = funky; everyday = (l["cats"] as? [String] ?? []).filter { !funky.contains($0) }
         house = House(l["house"] as? [String: Any] ?? [:], town: l["town"] as? [String: Any] ?? [:], shops: l["shops"] as? [String: Any] ?? [:])
-        clothes = l["clothes"] as? [String] ?? []; costumes = l["costumes"] as? [String] ?? []; patterns = l["patterns"] as? [String] ?? []
-        hues = l["hues"] as? [String: String] ?? [:]; tall = (l["tall"] as? [String: Double] ?? [:]).mapValues { CGFloat($0) }
+        let parts = (l["pieces"] as? [[String: Any]] ?? []).map { ($0["slot"] as! String, $0["names"] as! [String]) }
+        slots = parts.map(\.0); wardrobe = Dictionary(uniqueKeysWithValues: parts); slot = Dictionary(uniqueKeysWithValues: parts.flatMap { p in p.1.map { ($0, p.0) } })
+        sets = (l["sets"] as? [[String: Any]] ?? []).map { Outfit(name: $0["name"] as! String, pieces: $0["pieces"] as! [String], costume: $0["costume"] as! Bool) }
+        costumes = Set(sets.filter(\.costume).flatMap(\.pieces)); hats = (l["tall"] as? [String: Double] ?? [:]).mapValues { CGFloat($0) }
+        patterns = l["patterns"] as? [String] ?? []
+        hues = l["hues"] as? [String: String] ?? [:];
         toys = l["toys"] as? [String] ?? []; rareToys = l["rareToys"] as? [String] ?? []; toySizes = (l["toySizes"] as? [String: Double] ?? [:]).mapValues { CGFloat($0) }; toyTall = (l["toyTall"] as? [String: Double] ?? [:]).mapValues { CGFloat($0) }; toySeconds = l["toySeconds"] as? [String: Double] ?? [:]
         foods = l["foods"] as? [String] ?? []; foodSorts = l["foodSorts"] as? [String: String] ?? [:]; foodTall = (l["foodTall"] as? [String: Double] ?? [:]).mapValues { CGFloat($0) }; sips = l["sips"] as? [String] ?? []; eatSeconds = l["eatSeconds"] as? Double ?? 6.4
-        plushes = l["plushes"] as? [String] ?? []; lives = l["lives"] as? [String: Double] ?? [:]; lapToys = l["lapToys"] as? [String] ?? []
+        plushes = l["plushes"] as? [String] ?? []; prizes = l["prizes"] as? [String] ?? []; lives = l["lives"] as? [String: Double] ?? [:]; lapToys = l["lapToys"] as? [String] ?? []
         seats = (l["seats"] as? [String: [NSNumber]] ?? [:]).mapValues { SIMD3($0[0].doubleValue, $0[1].doubleValue, $0[2].doubleValue) }
         windows = (l["windows"] as? [String: [NSNumber]] ?? [:]).mapValues { CGRect(x: $0[0].doubleValue, y: $0[1].doubleValue, width: $0[2].doubleValue - $0[0].doubleValue, height: $0[3].doubleValue - $0[1].doubleValue) }
         hueOrder = ["White", "Cream", "Yellow", "Orange", "Coral", "Pink", "Magenta", "Lilac", "Purple", "Navy", "Blue", "Sky", "Mint", "Green", "Grey"].filter { l["hues"] != nil && (l["hues"] as! [String: String])[$0] != nil }
     }
+    /// What a cat has on is one word for the drawing code: "None", the name of a set, or pieces with a + before each, like "+Hoodie+Jeans".
+    func pieces(of outfit: String) -> [String] { outfit.hasPrefix("+") ? outfit.split(separator: "+").map(String.init) : sets.first { $0.name == outfit }?.pieces ?? [] }
+    func outfit(_ pieces: [String]) -> String { let on = slots.compactMap { s in pieces.last { slot[$0] == s } }; return on.isEmpty ? "None" : on.map { "+" + $0 }.joined() }
+    /// How far up the hat goes.
+    func tall(_ outfit: String) -> CGFloat { pieces(of: outfit).compactMap { hats[$0] }.min() ?? 0 }
 }
 
 /// The rooms, what can go in them, and where each kind of mess lies. All of it comes from house.js.
@@ -46,9 +58,11 @@ struct House {
     /// The ways there are to say hello.
     let hellos: [String]
     func middle(_ i: Int) -> Double { west + 280 + Double(i) * 560 }
-    /// The shops on the street that the cat can go into. `sight` is what to tap on the street, `door` is where the door is there. `order` is where it stands at the counter and `seat` where it sits down to eat, inside.
-    struct Shop: Equatable { struct Item: Equatable { let name: String, price: Int, x: Double, y: Double }; let name: String, place: String, sight: String, door: SIMD3<Double>, order: SIMD3<Double>?, seat: SIMD3<Double>?, keeper: String, keeperAt: SIMD3<Double>, guests: [SIMD3<Double>], menu: [Item] }
+    /// The shops on the street that the cat can go into. `sight` is what to tap on the street, `door` is where the door is there. `order` is where it stands at the counter and `seat` where it sits down to eat, inside. In the arcade `machine` is the big claw machine, and `play` is where the cat stands at it.
+    struct Shop: Equatable { struct Item: Equatable { let name: String, price: Int, x: Double, y: Double }; let name: String, place: String, sight: String, door: SIMD3<Double>, order: SIMD3<Double>?, seat: SIMD3<Double>?, game: Bool, machine: SIMD3<Double>?, play: SIMD3<Double>?, keeper: String, keeperAt: SIMD3<Double>, guests: [SIMD3<Double>], menu: [Item] }
     let shops: [Shop], orderLong: Double, orderHome: Double, claw: SIMD3<Double>
+    /// The big claw machine: what you see into, how far right the way out for prizes goes, how high the wall beside it is, and where the claw lets go.
+    let glass: CGRect, pen: (wall: Double, high: Double, home: Double)
     func shop(_ n: String) -> Shop? { shops.first { $0.name == n } }
     /// Everywhere the cat can go, from left to right: along the street, in at the front door, and through the house.
     var stops: [Room] { outdoors + rooms }
@@ -57,8 +71,9 @@ struct House {
         func three(_ v: Any?) -> SIMD3<Double>? { guard let n = (v as? [NSNumber])?.map(\.doubleValue), n.count == 3 else { return nil }; return SIMD3(n[0], n[1], n[2]) }
         called = town["called"] as? [String: String] ?? [:]; hellos = town["hellos"] as? [String] ?? ["Wave"]
         west = (town["west"] as? NSNumber)?.doubleValue ?? -280; orderLong = (inside["long"] as? NSNumber)?.doubleValue ?? 5; orderHome = (inside["home"] as? NSNumber)?.doubleValue ?? 6; claw = three(inside["claw"]) ?? [0, 0, 1]
+        let g = (inside["glass"] as? [NSNumber] ?? [0, 0, 1, 1]).map(\.doubleValue), pit = inside["pen"] as? [String: NSNumber] ?? [:]; glass = CGRect(x: g[0], y: g[1], width: g[2], height: g[3]); pen = (pit["wall"]?.doubleValue ?? 0, pit["high"]?.doubleValue ?? 0, pit["home"]?.doubleValue ?? 0)
         shops = (inside["shops"] as? [[String: Any]] ?? []).map { s in
-            Shop(name: s["name"] as! String, place: s["place"] as! String, sight: s["sight"] as! String, door: three(s["door"])!, order: three(s["order"]), seat: three(s["seat"]), keeper: s["keeper"] as! String, keeperAt: three(s["keeperAt"])!, guests: (s["guests"] as? [Any] ?? []).compactMap(three),
+            Shop(name: s["name"] as! String, place: s["place"] as! String, sight: s["sight"] as! String, door: three(s["door"])!, order: three(s["order"]), seat: three(s["seat"]), game: s["game"] as? Bool ?? false, machine: three(s["machine"]), play: three(s["play"]), keeper: s["keeper"] as! String, keeperAt: three(s["keeperAt"])!, guests: (s["guests"] as? [Any] ?? []).compactMap(three),
                  menu: (s["menu"] as? [[String: Any]] ?? []).map { .init(name: $0["name"] as! String, price: ($0["price"] as! NSNumber).intValue, x: ($0["x"] as! NSNumber).doubleValue, y: ($0["y"] as! NSNumber).doubleValue) })
         }
         func rect(_ n: [NSNumber]) -> CGRect { CGRect(x: n[0].doubleValue, y: n[1].doubleValue, width: n[2].doubleValue, height: n[3].doubleValue) }
@@ -140,13 +155,13 @@ struct Exercise: Codable, Identifiable, Hashable {
 }
 
 enum Prize: Codable, Hashable, Identifiable {
-    case cat(String), outfit(String), extra(String), hue(String), pattern(String), toy(String), plush(String), food(String), coins(Int)
+    case cat(String), piece(String), extra(String), hue(String), pattern(String), toy(String), plush(String), food(String), coins(Int)
     var id: String { "\(self)" }
-    var name: String { switch self { case .cat(let n), .outfit(let n), .extra(let n), .hue(let n), .pattern(let n), .toy(let n), .plush(let n), .food(let n): return n; case .coins(let c): return "\(c) coins" } }
+    var name: String { switch self { case .cat(let n), .piece(let n), .extra(let n), .hue(let n), .pattern(let n), .toy(let n), .plush(let n), .food(let n): return n; case .coins(let c): return "\(c) coins" } }
     var what: String {
         switch self {
         case .cat: return "Cat"
-        case .outfit(let n): return Catalog.shared.clothes.contains(n) ? "Clothes" : "Costume"
+        case .piece(let n): return Catalog.shared.slot[n] ?? "Clothes"
         case .extra: return "Accessory"
         case .hue: return "Colour"
         case .pattern: return "Pattern"
@@ -159,7 +174,7 @@ enum Prize: Codable, Hashable, Identifiable {
     var rarity: Rarity {
         switch self {
         case .cat(let n): return Catalog.shared.colourful.contains(n) ? .rare : .uncommon
-        case .outfit(let n): return Catalog.shared.clothes.contains(n) ? .common : .uncommon
+        case .piece(let n): return Catalog.shared.costumes.contains(n) ? .uncommon : .common
         case .pattern, .plush, .extra: return .uncommon
         case .toy(let n): return Catalog.shared.rareToys.contains(n) ? .rare : .uncommon
         case .hue, .food, .coins: return .common
@@ -176,12 +191,14 @@ struct Save: Codable {
     var exercises = [Exercise(title: "10 squats"), Exercise(title: "10 push-ups"), Exercise(title: "30 second plank")]
     var workoutPaidOn: String?, lastActive: String?
     var look = Look.named("Marmalade"), paint = Paint(), outfit = "None"
-    var cats: Set<String> = [], outfits: Set<String> = [], hues: Set<String> = ["White", "Cream", "Grey", "Orange", "Yellow"], patterns: Set<String> = ["Plain"]
+    var cats: Set<String> = [], pieces: Set<String> = [], hues: Set<String> = ["White", "Cream", "Grey", "Orange", "Yellow"], patterns: Set<String> = ["Plain"]
     var rooms: Set<String> = [], things: Set<String> = [], decor: [String: [String: String]] = [:], box = false
     /// Toys found, and which ones stand in which room. A room holds two; "" is an empty place.
     var toys: Set<String> = [], floors: [String: [String]] = [:]
     /// Food waiting to be eaten, by name. Soft toys found, and the one the cat sleeps with.
     var food: [String: Int] = [:], plushes: Set<String> = ["Fish"], plush = "Fish"
+    /// How many times in a row the claw in the arcade came up with nothing.
+    var misses = 0
     /// What the cat made on the last day everything was done.
     var baked: String?, bakedOn: String?
     /// What the player calls the cat, whichever cat it is. Accessories found, and the ones it has on.
@@ -192,13 +209,19 @@ struct Save: Codable {
     var hearts: [String: Int] = [:], seenOn: [String: String] = [:], purse = 0, earnedOn: String?
     /// The reminder there is now, the last one, the day that was done, and how many days apart they come. Then what has not been opened yet, and the photos.
     var note: Note?, lastNote: Note?, kindOn: String?, every = 3, gifts: [Gift] = [], photos: [String: Photo] = [:]
+    /// Who has the reminder after this one, picked early so a message on the phone can say it, and the day the one there is now came.
+    var nextUp: Note?, askedOn: String?
     /// How the cat says hello.
     var hello = "Wave"
+    /// The messages on the phone: whether each kind comes, and at how many minutes after midnight.
+    var friendMessage = false, friendAt = 10 * 60, choreMessage = false, choreAt = 19 * 60
 
     /// Reads a saved game. Anything the file does not mention yet, because it is from an older version, keeps its starting value.
     static func read(_ d: Data) -> Save? {
-        guard let old = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let fresh = try? JSONEncoder().encode(Save()), let base = try? JSONSerialization.jsonObject(with: fresh) as? [String: Any],
-              let both = try? JSONSerialization.data(withJSONObject: base.merging(old) { $1 }) else { return nil }
+        guard var old = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let fresh = try? JSONEncoder().encode(Save()), let base = try? JSONSerialization.jsonObject(with: fresh) as? [String: Any] else { return nil }
+        // Outfits used to be found whole. Whoever had one gets every piece of it, and keeps on what the cat was wearing.
+        if old["pieces"] == nil, let had = old["outfits"] as? [String] { let c = Catalog.shared; old["pieces"] = Array(Set(had.flatMap(c.pieces(of:)))); old["outfit"] = c.outfit(c.pieces(of: old["outfit"] as? String ?? "None")) }
+        guard let both = try? JSONSerialization.data(withJSONObject: base.merging(old) { $1 }) else { return nil }
         return try? JSONDecoder().decode(Save.self, from: both)
     }
 }
@@ -210,12 +233,19 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
     static let packPrice = 40
     private(set) var save: Save
     private(set) var today: String
-    private let file: URL, now: () -> Date
+    private let file: URL
+    let now: () -> Date
     @ObservationIgnored let book: ReminderBook?
+    @ObservationIgnored let post: Post?
+    @ObservationIgnored private var sent: [Message]?
+    /// What Apple Reminders has for the days after today.
+    private(set) var coming: [Reminder] = []
+    /// The message on the phone that was just tapped, until the app has gone there.
+    var knock: Message.About?
     @ObservationIgnored private var edits = 0   // counts ticks, so an answer from Reminders that is older than a tick is thrown away
 
-    init(file: URL = .documentsDirectory.appending(path: "save.json"), book: ReminderBook? = nil, now: @escaping () -> Date = Date.init) {
-        self.file = file; self.now = now; self.book = book; today = Store.day(now())
+    init(file: URL = .documentsDirectory.appending(path: "save.json"), book: ReminderBook? = nil, post: Post? = nil, now: @escaping () -> Date = Date.init) {
+        self.file = file; self.now = now; self.book = book; self.post = post; today = Store.day(now())
         let args = UserDefaults.standard
         if !args.bool(forKey: "fresh"), let d = try? Data(contentsOf: file), let s = Save.read(d) { save = s } else { save = Save() }
         #if DEBUG
@@ -224,8 +254,9 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
         if args.integer(forKey: "packs") > 0 { save.packs = args.integer(forKey: "packs") }
         if args.bool(forKey: "alldone") { for i in save.chores.indices { save.chores[i].doneOn = today }; for i in save.exercises.indices { save.exercises[i].doneOn = today } }
         if let x = args.string(forKey: "wearing") { save.wearing = x.split(separator: ",").map(String.init); save.extras.formUnion(save.wearing) }
+        if let f = args.string(forKey: "fit") { save.pieces.formUnion(f.split(separator: ",").map(String.init)); save.outfit = Catalog.shared.outfit(f.split(separator: ",").map(String.init)) }
         if let n = args.string(forKey: "name") { save.name = n }
-        if args.bool(forKey: "all") { save.extras = Set(Catalog.shared.extras); save.cats = Set(Catalog.shared.everyday + Catalog.shared.colourful); save.outfits = Set(Catalog.shared.clothes + Catalog.shared.costumes); save.hues = Set(Catalog.shared.hues.keys); save.patterns = Set(Catalog.shared.patterns); save.rooms = Set(Catalog.shared.house.rooms.map(\.name)); for t in Catalog.shared.toys { save.toys.insert(t); standIn(&save, t) }; save.plushes = Set(Catalog.shared.plushes); for f in Catalog.shared.foods { save.food[f] = 2 } }
+        if args.bool(forKey: "all") { save.extras = Set(Catalog.shared.extras); save.cats = Set(Catalog.shared.everyday + Catalog.shared.colourful); save.pieces = Set(Catalog.shared.slot.keys); save.hues = Set(Catalog.shared.hues.keys); save.patterns = Set(Catalog.shared.patterns); save.rooms = Set(Catalog.shared.house.rooms.map(\.name)); for t in Catalog.shared.toys { save.toys.insert(t); standIn(&save, t) }; save.plushes = Set(Catalog.shared.plushes + Catalog.shared.prizes); for f in Catalog.shared.foods { save.food[f] = 2 } }
         if let t = args.string(forKey: "toy"), Catalog.shared.toys.contains(t) { save.toys.insert(t); standIn(&save, t) }
         if args.bool(forKey: "alldone") { bake(&save) }
         if let h = args.string(forKey: "hearts") { for (i, n) in h.split(separator: ",").compactMap({ Int($0) }).enumerated() where i < residents.count { warm(&save, residents[i].cat, n) }; if !args.bool(forKey: "gifts") { save.gifts.forEach(opened) } }
@@ -234,12 +265,17 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
         if let w = args.string(forKey: "note") { save.note = Note(who: w, idea: 1) }
         if let p = args.string(forKey: "plush") { save.plushes.insert(p); save.plush = p }
         #endif
-        askAround()
+        post?.tapped = { [weak self] in self?.refreshDay(); self?.knock = $0 }
+        askAround(); send()
     }
     private func write() { if let d = try? JSONEncoder().encode(save) { try? d.write(to: file, options: .atomic) } }
-    private func change(_ f: (inout Save) -> Void) { f(&save); write() }
+    func change(_ f: (inout Save) -> Void) { f(&save); write(); send() }
+    /// Gives the phone the new messages, if anything about them changed.
+    private func send() { guard let post else { return }; let m = messages; if m != sent { sent = m; post.send(m) } }
+    func message(_ a: Message.About, on: Bool) { change { if a == .friends { $0.friendMessage = on } else { $0.choreMessage = on } } }
+    func message(_ a: Message.About, at t: Int) { change { if a == .friends { $0.friendAt = t } else { $0.choreAt = t } } }
     static func day(_ d: Date) -> String { let c = Calendar.current.dateComponents([.year, .month, .day], from: d); return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!) }
-    func refreshDay() { let d = Store.day(now()); if d != today { today = d }; askAround() }
+    func refreshDay() { let d = Store.day(now()); if d != today { today = d }; askAround(); sent = nil; send() }
 
     // The cat
     /// The player's cat for the drawing code, with its accessories. The neighbours are only ever a name, so they never have any.
@@ -253,7 +289,13 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
     var breed: String { Store.breed(save.look) }
     private static func breed(_ l: Look) -> String { if case .named(let n) = l { return n }; return "Your cat" }
     func start(with cat: String) { change { $0.started = true; $0.cats.insert(cat); $0.look = .named(cat) }; askAround() }
-    func wear(_ o: String) { change { $0.outfit = o } }
+    /// The pieces the cat has on, from the head down.
+    var on: [String] { Catalog.shared.pieces(of: save.outfit) }
+    /// Puts a piece on in place of whatever was there, or takes it off.
+    func wear(_ n: String) { guard save.pieces.contains(n) else { return }; let on = on; dress(on.contains(n) ? on.filter { $0 != n } : on + [n]) }
+    func bare(_ slot: String) { dress(on.filter { Catalog.shared.slot[$0] != slot }) }
+    /// Changes into exactly these pieces.
+    func dress(_ l: [String]) { change { $0.outfit = Catalog.shared.outfit(l) } }
     func call(_ name: String) { change { $0.name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(16)) } }
     /// Puts an accessory on or takes it off. One at a time on the face, by the ear and on the back.
     func toggle(_ x: String) {
@@ -285,13 +327,13 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
     func use(list: String, _ on: Bool) { change { if on { $0.lists.insert(list) } else { $0.lists.remove(list) } }; Task { await sync() } }
     /// Brings the chores in line with Reminders.
     func sync() async {
-        guard let book, !save.lists.isEmpty || save.chores.contains(where: \.linked) else { return }
+        guard let book, !save.lists.isEmpty || save.chores.contains(where: \.linked) else { coming = []; send(); return }
         for _ in 0..<4 {
             let mark = edits, l = save.lists, day = today
             // Two weeks back, so something ticked in Reminders last night still gets its fight today.
-            let from = Store.date(day).flatMap { Calendar.current.date(byAdding: .day, value: -14, to: $0) }.map(Store.day) ?? day
-            let open = await book.open(in: l, by: day), done = await book.done(in: l, since: from)
-            if mark == edits && l == save.lists && day == today { merge(open: open, done: done); return }
+            func off(_ n: Int) -> String { Store.date(day).flatMap { Calendar.current.date(byAdding: .day, value: n, to: $0) }.map(Store.day) ?? day }
+            let from = off(-14), open = await book.open(in: l, by: off(Message.days)), done = await book.done(in: l, since: from)
+            if mark == edits && l == save.lists && day == today { coming = open.filter { $0.due > day }; merge(open: open.filter { $0.due <= day }, done: done); send(); return }
         }
     }
     func merge(open: [Reminder], done: [Reminder]) {
@@ -387,15 +429,17 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
     /// Gives a neighbour a heart, once a day each. Says whether there was one to give.
     @discardableResult func greet(_ who: String) -> Bool {
         guard save.purse > 0, residents.contains(where: { $0.cat == who }), hearts(who) < Friendship.full, save.seenOn[who] != today else { return false }
-        change { $0.purse -= 1; warm(&$0, who, 1) }; return true
+        change { $0.purse -= 1; warm(&$0, who, 1) }; askAround(); return true
     }
     /// The day the next reminder comes, once the last one is done.
     var nextNote: String? { save.kindOn.flatMap(Store.date).flatMap { Calendar.current.date(byAdding: .day, value: save.every, to: $0) }.map(Store.day) }
     /// Has a neighbour hold up a reminder when it is time for one. It stays until it is done.
     private func askAround() {
-        guard save.started, save.note == nil, (nextNote ?? today) <= today else { return }
+        guard save.started else { return }; if save.note != nil { if save.askedOn == nil { change { $0.askedOn = today } }; return }
         let others = residents.map(\.cat).filter { $0 != save.lastNote?.who }, open = others.filter { hearts($0) < Friendship.full }
-        guard let who = (open.isEmpty ? others : open).randomElement() else { return }; let i = idea(not: save.lastNote?.idea); change { $0.note = Note(who: who, idea: i) }
+        let pool = open.isEmpty ? others : open
+        if !pool.contains(where: { $0 == save.nextUp?.who }) { guard let who = pool.randomElement() else { return }; let i = idea(not: save.lastNote?.idea); change { $0.nextUp = Note(who: who, idea: i) } }
+        if (nextNote ?? today) <= today { change { $0.note = $0.nextUp; $0.nextUp = nil; $0.askedOn = today } }
     }
     private func idea(not old: Int?) -> Int { Friendship.ideas.indices.filter { $0 != old }.randomElement() ?? 0 }
     func anotherIdea() { guard let n = save.note else { return }; let i = idea(not: n.idea); change { $0.note?.idea = i } }
@@ -403,7 +447,7 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
     /// The kind thing is done. Whoever asked for it likes your cat better.
     func finishNote() -> Warm? {
         guard let n = save.note else { return nil }; let was = hearts(n.who)
-        change { warm(&$0, n.who, Friendship.kind); $0.lastNote = n; $0.note = nil; $0.kindOn = today }
+        change { warm(&$0, n.who, Friendship.kind); $0.lastNote = n; $0.note = nil; $0.kindOn = today }; askAround()
         return Warm(who: n.who, hearts: hearts(n.who), new: hearts(n.who) - was)
     }
     func sayHello(with n: String) { if house.hellos.contains(n) { change { $0.hello = n } } }
@@ -465,10 +509,10 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
     func buyPack() { guard save.coins >= Store.packPrice else { return }; change { $0.coins -= Store.packPrice; $0.packs += 1 } }
     var missing: [Prize] {
         let c = Catalog.shared
-        return c.clothes.filter { !save.outfits.contains($0) }.map(Prize.outfit) + c.costumes.filter { !save.outfits.contains($0) }.map(Prize.outfit)
-            + c.extras.filter { !save.extras.contains($0) }.map(Prize.extra)
-            + c.hueOrder.filter { !save.hues.contains($0) }.map(Prize.hue) + c.patterns.filter { !save.patterns.contains($0) }.map(Prize.pattern) + c.toys.filter { !save.toys.contains($0) }.map(Prize.toy) + c.plushes.filter { !save.plushes.contains($0) }.map(Prize.plush)
-            + (c.everyday + c.colourful).filter { !save.cats.contains($0) }.map(Prize.cat)
+        func left(_ all: [String], _ found: Set<String>, _ make: (String) -> Prize) -> [Prize] { all.filter { !found.contains($0) }.map(make) }
+        var l = left(c.slots.flatMap { c.wardrobe[$0] ?? [] }, save.pieces, Prize.piece)
+        l += left(c.extras, save.extras, Prize.extra); l += left(c.hueOrder, save.hues, Prize.hue); l += left(c.patterns, save.patterns, Prize.pattern)
+        l += left(c.toys, save.toys, Prize.toy); l += left(c.plushes, save.plushes, Prize.plush); l += left(c.everyday + c.colourful, save.cats, Prize.cat); return l
     }
     /// Something to eat, which may repeat, and three prizes: something to wear, then a colour, pattern or toy, then anything. Never a repeat while something is missing.
     /// The very first pack always has a toy. Rare cats and toys come up in 1 pack in 4, and always by the fifth pack without one.
@@ -476,7 +520,7 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
         guard save.packs > 0 else { return [] }
         var left = missing.shuffled(), got: [Prize] = []
         func take(_ ok: (Prize) -> Bool) { if let i = left.firstIndex(where: ok) { got.append(left.remove(at: i)) } else if !left.isEmpty { got.append(left.removeFirst()) } else { got.append(.coins(10)) } }
-        take { if case .outfit = $0 { return true }; return false }
+        take { if case .piece = $0 { return true }; return false }
         let first = save.opened == 0
         take { switch $0 { case .toy: return $0.rarity != .rare; case .hue, .pattern, .plush, .extra: return !first; default: return false } }
         let rare = save.sinceRare >= 4 || Int.random(in: 0..<4) == 0
@@ -485,13 +529,13 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
         let hadRare = got.contains { $0.rarity == .rare }
         change { s in
             s.packs -= 1; s.opened += 1; s.sinceRare = hadRare ? 0 : s.sinceRare + 1
-            for p in got { switch p { case .cat(let n): s.cats.insert(n); case .outfit(let n): s.outfits.insert(n); case .extra(let n): s.extras.insert(n); case .hue(let n): s.hues.insert(n); case .pattern(let n): s.patterns.insert(n); case .toy(let n): s.toys.insert(n); standIn(&s, n); case .plush(let n): s.plushes.insert(n); s.plush = n; case .food(let n): s.food[n, default: 0] += 1; case .coins(let c): s.coins += c } }
+            for p in got { switch p { case .cat(let n): s.cats.insert(n); case .piece(let n): s.pieces.insert(n); case .extra(let n): s.extras.insert(n); case .hue(let n): s.hues.insert(n); case .pattern(let n): s.patterns.insert(n); case .toy(let n): s.toys.insert(n); standIn(&s, n); case .plush(let n): s.plushes.insert(n); s.plush = n; case .food(let n): s.food[n, default: 0] += 1; case .coins(let c): s.coins += c } }
         }
         return got
     }
     /// A mix of what has been found, for the toy box: some of every sort, then whatever else fits. Different each time.
     func toyBox(_ most: Int) -> [Prize] {
-        let sorts: [[Prize]] = [save.toys.map(Prize.toy), save.cats.map(Prize.cat), save.outfits.filter { $0 != "None" }.map(Prize.outfit) + save.extras.map(Prize.extra), save.hues.map(Prize.hue) + save.patterns.filter { $0 != "Plain" }.map(Prize.pattern), larder.map { Prize.food($0.name) } + save.plushes.map(Prize.plush)].map { $0.shuffled() }
+        let sorts: [[Prize]] = [save.toys.map(Prize.toy), save.cats.map(Prize.cat), save.pieces.map(Prize.piece) + save.extras.map(Prize.extra), save.hues.map(Prize.hue) + save.patterns.filter { $0 != "Plain" }.map(Prize.pattern), larder.map { Prize.food($0.name) } + save.plushes.map(Prize.plush)].map { $0.shuffled() }
         let share = [4, 2, 2, 1, 3], first = zip(sorts, share).flatMap { $0.prefix($1) }, rest = zip(sorts, share).flatMap { $0.dropFirst($1) }.shuffled()
         return (first + rest).prefix(most).shuffled()
     }
@@ -499,7 +543,7 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
     func object(_ p: Prize) -> (spec: [String: Any], box: CGRect, size: CGFloat) {
         switch p {
         case .cat(let n): return (["kind": "figure", "cat": n, "fit": "None"], Box.figure("None"), 0.56)
-        case .outfit(let n): return (["kind": "figure", "cat": catJS, "fit": n], Box.figure(n), min(0.56, 170 / Box.figure(n).height))   // very tall costumes shrink a little
+        case .piece(let n): return (["kind": "figure", "cat": catJS, "fit": "+" + n], Box.figure("+" + n), min(0.56, 170 / Box.figure("+" + n).height))   // very tall costumes shrink a little
         case .extra(let n): return (["kind": "figure", "cat": dressed(in: [n]), "fit": "None"], Box.figure("None"), 0.56)
         case .hue(let n): return (["kind": "tin", "cat": Paint(fur: n, pattern: "Plain").js], Box.tin, 0.8)
         case .pattern: return (["kind": "tin", "cat": picture(p).spec["cat"]!], Box.tin, 0.8)
@@ -514,7 +558,7 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
         func spec(_ cat: Any, _ fit: String) -> [String: Any] { ["kind": "stand", "t": 1.0, "cat": cat, "fit": fit, "aim": [0.25, 0.0]] }
         switch p {
         case .cat(let n): return (spec(n, "None"), Box.portrait("None"))
-        case .outfit(let n): return (spec(catJS, n), Box.portrait(n))
+        case .piece(let n): return (spec(catJS, "+" + n), Box.piece(n))
         case .extra(let n): return (spec(dressed(in: [n]), "None"), Box.portrait("None"))
         case .hue(let n): return (spec(Paint(fur: n, pattern: "Plain", collar: n == "Orange" ? "Blue" : "Orange").js, "None"), Box.portrait("None"))
         case .pattern(let n): return (spec(Paint(fur: "Cream", pattern: n, a: "Blue", b: "Coral", collar: "Yellow").js, "None"), Box.portrait("None"))

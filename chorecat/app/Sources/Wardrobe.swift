@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// Dress the cat, swap cats, or mix your own from the colours and patterns you have found.
+/// Dress the cat one piece at a time, swap cats, or mix your own from the colours and patterns you have found.
 struct WardrobeView: View {
     var close: () -> Void
     @Environment(Store.self) private var store
-    enum Tab: String, CaseIterable { case clothes = "Clothes", extras = "Extras", costumes = "Costumes", cats = "Cats", own = "My own" }
+    enum Tab: String, CaseIterable { case clothes = "Clothes", extras = "Extras", cats = "Cats", own = "My own" }
     @State private var tab = Tab.clothes
+    @State private var part = "Hat"
+    private static let whole = "Outfits"
     @State private var aim: [Double]?
     @State private var naming = false
     @State private var name = ""
@@ -20,7 +22,7 @@ struct WardrobeView: View {
                         .aspectRatio(412 / 372, contentMode: .fit).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
                         .gesture(DragGesture(minimumDistance: 0).onChanged { v in func k(_ x: Double) -> Double { max(-1, min(1, x)) }; aim = [k((v.location.x - g.size.width / 2) / 130), k((g.size.height * 0.6 - v.location.y) / 110)] }.onEnded { _ in aim = nil })
                 }
-                .accessibilityElement().accessibilityLabel("\(store.catName) wearing \(([store.save.outfit].filter { $0 != "None" } + store.save.wearing).formatted().isEmpty ? "nothing" : ([store.save.outfit].filter { $0 != "None" } + store.save.wearing).formatted())")
+                .accessibilityElement().accessibilityLabel("\(store.catName) wearing \((store.on + store.save.wearing).isEmpty ? "nothing" : (store.on + store.save.wearing).formatted())")
                 HStack(alignment: .top) {
                     Button { name = store.save.name; naming = true } label: { HStack(spacing: 6) { Text(store.catName).lineLimit(1); Image(systemName: "pencil").font(.body.weight(.black)) } }.buttonStyle(InkButton(fill: .white)).accessibilityLabel("Name: \(store.catName). Change it")
                     Spacer(minLength: 8)
@@ -32,10 +34,9 @@ struct WardrobeView: View {
             Picker("Show", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented).padding(16)
             ScrollView {
                 switch tab {
-                case .clothes: grid(["None"] + c.clothes, owned: store.save.outfits.union(["None"]), chosen: store.save.outfit) { store.wear($0) } spec: { ("stand", store.catJS, $0) }
+                case .clothes: clothes
                 case .extras: extras
-                case .costumes: grid(c.costumes, owned: store.save.outfits, chosen: store.save.outfit) { store.wear($0) } spec: { ("stand", store.catJS, $0) }
-                case .cats: grid(c.everyday + c.colourful, owned: store.save.cats, chosen: store.breed) { store.choose(.named($0)) } spec: { ("stand", $0, "None") }
+                case .cats: cats
                 case .own: own
                 }
             }
@@ -46,43 +47,68 @@ struct WardrobeView: View {
 
     /// Accessories go on top of any outfit, and only your cat has them. Tapping one that is on takes it off.
     private var extras: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Only your cat can wear these. They go with any outfit.").font(.subheadline.weight(.medium))
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                ForEach(c.extras.sorted { store.save.extras.contains($0) && !store.save.extras.contains($1) }, id: \.self) { n in
-                    let has = store.save.extras.contains(n), on = store.save.wearing.contains(n)
-                    Button { store.toggle(n); Buzz.hit(.light) } label: {
-                        VStack(spacing: 0) {
-                            InkStill(spec: ["kind": "stand", "t": 1.0, "cat": store.dressed(in: [n]), "fit": "None", "aim": [0.2, 0.0]], box: Box.portrait("None")).colorMultiply(has ? .white : .black).opacity(has ? 1 : 0.16)
-                            Text(has ? n : "Not found yet").font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.bottom, 8)
-                        }
-                        .padding(.horizontal, 4).background(.white, in: .rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Pen.ink, lineWidth: on ? Pen.chosen : 0))
-                    }
-                    .buttonStyle(.plain).disabled(!has).accessibilityAddTraits(on ? .isSelected : [])
-                }
+        tiles("Only your cat can wear these. They go with any outfit.") {
+            ForEach(c.extras.sorted { store.save.extras.contains($0) && !store.save.extras.contains($1) }, id: \.self) { n in
+                tile(n, spec: Self.stand(store.dressed(in: [n]), "None"), box: Box.portrait("None"), has: store.save.extras.contains(n), on: store.save.wearing.contains(n)) { store.toggle(n) }
             }
         }
         .padding(.horizontal, 16).padding(.bottom, 24)
     }
-
-    private func grid(_ names: [String], owned: Set<String>, chosen: String, pick: @escaping (String) -> Void, spec: @escaping (String) -> (String, Any, String)) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("\(names.filter { owned.contains($0) && $0 != "None" }.count) of \(names.filter { $0 != "None" }.count) found").font(.subheadline.weight(.medium))
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                ForEach(names.sorted { owned.contains($0) && !owned.contains($1) }, id: \.self) { n in
-                    let has = owned.contains(n), s = spec(n)
-                    Button { pick(n); Buzz.hit(.light) } label: {
-                        VStack(spacing: 0) {
-                            InkStill(spec: ["kind": s.0, "t": 1.0, "cat": s.1, "fit": s.2, "aim": [0.2, 0.0]], box: Box.portrait(s.2)).colorMultiply(has ? .white : .black).opacity(has ? 1 : 0.16)
-                            Text(has ? (n == "None" ? "Nothing" : n) : "Not found yet").font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.bottom, 8)
-                        }
-                        .padding(.horizontal, 4).background(.white, in: .rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Pen.ink, lineWidth: chosen == n ? Pen.chosen : 0))
-                    }
-                    .buttonStyle(.plain).disabled(!has).accessibilityAddTraits(chosen == n ? .isSelected : [])
-                }
-            }
+    private var cats: some View {
+        let all = c.everyday + c.colourful
+        return tiles("\(all.filter(store.save.cats.contains).count) of \(all.count) found") {
+            ForEach(all.sorted { store.save.cats.contains($0) && !store.save.cats.contains($1) }, id: \.self) { n in tile(n, spec: Self.stand(n, "None"), box: Box.portrait("None"), has: store.save.cats.contains(n), on: store.breed == n) { store.choose(.named(n)) } }
         }
         .padding(.horizontal, 16).padding(.bottom, 24)
+    }
+
+    // MARK: Clothes
+    /// One piece for each part of the cat, in any mix. Outfits puts a whole one on at once, when all of its pieces are found.
+    private var clothes: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) { ForEach(c.slots + [Self.whole], id: \.self) { s in
+                    let on = part == s
+                    Button(["Hat": "Hats", "Top": "Tops"][s] ?? s) { part = s; Buzz.hit(.light) }.font(.subheadline.weight(.semibold)).padding(.horizontal, 10).frame(height: 44).background(on ? Pen.ink : .white, in: .capsule).foregroundStyle(on ? .white : Pen.ink).buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                } }.padding(.horizontal, 16)
+            }.padding(.horizontal, -16)
+            Group { if part == Self.whole { outfits } else { pieces } }.id(part)
+        }
+        .padding(.horizontal, 16).padding(.bottom, 24)
+    }
+    private var pieces: some View {
+        let all = c.wardrobe[part] ?? [], on = store.on.first { c.slot[$0] == part }
+        return tiles("\(all.filter(store.save.pieces.contains).count) of \(all.count) found") {
+            tile("Nothing", spec: Self.stand(store.catJS, "None"), box: Box.piece(all.first ?? ""), has: true, on: on == nil) { store.bare(part) }
+            ForEach(all.sorted { store.save.pieces.contains($0) && !store.save.pieces.contains($1) }, id: \.self) { n in tile(n, spec: Self.stand(store.catJS, "+" + n), box: store.save.pieces.contains(n) ? Box.piece(n) : Box.portrait("+" + n), has: store.save.pieces.contains(n), on: on == n) { store.wear(n) } }
+        }
+    }
+    private var outfits: some View {
+        func found(_ s: Catalog.Outfit) -> Int { s.pieces.filter(store.save.pieces.contains).count }
+        let whole = c.sets.filter { found($0) == $0.pieces.count }, rest = c.sets.filter { found($0) < $0.pieces.count }.sorted { found($0) > found($1) }
+        return tiles("\(whole.count) of \(c.sets.count) complete") {
+            tile("Nothing", spec: Self.stand(store.catJS, "None"), box: Box.portrait("None"), has: true, on: store.on.isEmpty) { store.dress([]) }
+            ForEach(whole + rest, id: \.name) { s in tile(s.name, spec: Self.stand(store.catJS, s.name), box: Box.portrait(s.name), has: found(s) == s.pieces.count, on: Set(store.on) == Set(s.pieces), missing: found(s) == 0 ? "Not found yet" : "\(found(s)) of \(s.pieces.count) found") { store.dress(s.pieces) } }
+        }
+    }
+
+    // MARK: Tiles
+    private static func stand(_ cat: Any, _ fit: String) -> [String: Any] { ["kind": "stand", "t": 1.0, "cat": cat, "fit": fit, "aim": [0.2, 0.0]] }
+    private func tiles(_ count: String, @ViewBuilder _ t: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(count).font(.subheadline.weight(.medium))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10, content: t)
+        }
+    }
+    private func tile(_ name: String, spec: [String: Any], box: CGRect, has: Bool, on: Bool, missing: String = "Not found yet", pick: @escaping () -> Void) -> some View {
+        Button { pick(); Buzz.hit(.light) } label: {
+            VStack(spacing: 0) {
+                InkStill(spec: spec, box: box).colorMultiply(has ? .white : .black).opacity(has ? 1 : 0.16)
+                Text(has ? name : missing).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.bottom, 8)
+            }
+            .padding(.horizontal, 4).background(.white, in: .rect(cornerRadius: 14)).clipShape(.rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Pen.ink, lineWidth: on ? Pen.chosen : 0))
+        }
+        .buttonStyle(.plain).disabled(!has).accessibilityAddTraits(on ? .isSelected : [])
     }
 
     // MARK: Make your own

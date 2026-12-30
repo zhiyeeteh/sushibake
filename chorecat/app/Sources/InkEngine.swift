@@ -247,13 +247,17 @@ enum Box {
     /// The other cats outside: the ones further off than yours, and the ones nearer.
     static let folk = CGRect(x: -280, y: -330, width: 560, height: 390), folkNear = CGRect(x: -280, y: -230, width: 560, height: 570)
     /// The same for the whole street at once, from the woods to the front door.
-    static let crowd = CGRect(x: -1400, y: -330, width: 3360, height: 390), crowdNear = CGRect(x: -1400, y: -230, width: 3360, height: 370)
+    static let crowd = CGRect(x: -1400, y: -330, width: 3920, height: 390), crowdNear = CGRect(x: -1400, y: -230, width: 3920, height: 370)
     static let tin = CGRect(x: -80, y: -156, width: 160, height: 166)
     /// A cat on its stand. Tall hats need more room.
-    static func figure(_ outfit: String) -> CGRect { let top = min(-262, (Catalog.shared.tall[outfit] ?? 0) - 38); return CGRect(x: -160, y: top, width: 320, height: 26 - top) }
+    static func figure(_ outfit: String) -> CGRect { let top = min(-262, Catalog.shared.tall(outfit) - 38); return CGRect(x: -160, y: top, width: 320, height: 26 - top) }
     /// Close crop for cards and grids. Tall hats need more room.
     static func portrait(_ outfit: String) -> CGRect {
-        let top = min(-262, (Catalog.shared.tall[outfit] ?? 0) - 4) - (outfit == "Chef" ? 34 : 0), h = 22 - top
+        let top = min(-262, Catalog.shared.tall(outfit) - 4) - (Catalog.shared.pieces(of: outfit).contains("Chef hat") ? 34 : 0), h = 22 - top
         return CGRect(x: -h * 0.6, y: top, width: h * 1.22, height: h)
+    }
+    /// The same shape of picture, closer in on the bottom half or the feet, for a piece of clothing that is worn there.
+    static func piece(_ n: String) -> CGRect {
+        switch Catalog.shared.slot[n] { case "Bottoms": CGRect(x: -92, y: -128, width: 183, height: 150); case "Shoes": CGRect(x: -61, y: -80, width: 122, height: 100); default: portrait("+" + n) }
     }
 }

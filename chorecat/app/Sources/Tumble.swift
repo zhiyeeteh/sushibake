@@ -80,7 +80,7 @@ struct Piece {
     override init(size: CGSize) { super.init(size: size); scaleMode = .resizeFill; backgroundColor = .clear; physicsWorld.contactDelegate = self; walls() }
     required init?(coder: NSCoder) { nil }
     override func didChangeSize(_ old: CGSize) { if size.width > 1 { walls() } }
-    private func walls() { guard !open else { return }; let b = SKPhysicsBody(edgeLoopFrom: CGRect(origin: .zero, size: size)); b.friction = 0.18; b.restitution = 0.2; b.categoryBitMask = 1; physicsBody = b }
+    func walls() { guard !open else { return }; let b = SKPhysicsBody(edgeLoopFrom: CGRect(origin: .zero, size: size)); b.friction = 0.18; b.restitution = 0.2; b.categoryBitMask = 1; physicsBody = b }
 
     @discardableResult func add(_ p: Piece, at: CGPoint, speed v: CGVector = .zero, spin: CGFloat = 0, angle: CGFloat = 0, grow: Double = 0, tag: Int? = nil) -> Loose {
         let n = Loose(p, tag: tag, grow: grow); n.position = at; n.zRotation = angle; n.zPosition = tag == nil ? 1 : 2; n.born = clock; addChild(n); n.physicsBody?.velocity = v; n.physicsBody?.angularVelocity = spin; return n

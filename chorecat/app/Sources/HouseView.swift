@@ -86,7 +86,7 @@ struct HouseView: View {
         GeometryReader { g in
             let w = g.size.width, (u, bottom) = wide ? (g.size.height / Self.wideHeight, Self.wideBottom) : Self.scale(g.size, full: full), box = Self.page, one = 560 * u, ends = wide ? ends(w / u) : 0...0
             let left = (w - one) / 2 - min(max(eye, ends.lowerBound), ends.upperBound) * u, high = g.size.height - (bottom - box.minY) * u
-            if let s = shop { ShopView(shop: s, top: top, full: full, bought: $bought, pick: pick, packs: { tapped(.piece("packs")) }) { withAnimation(calm ? nil : .easeInOut(duration: 0.35)) { shop = nil } }.transition(.opacity) } else { ZStack(alignment: .topLeading) {
+            if let s = shop { ShopView(shop: s, top: top, full: full, bought: $bought, pick: pick, packs: { tapped(.piece("packs")) }, play: { tapped(.piece("claw")) }) { withAnimation(calm ? nil : .easeInOut(duration: 0.35)) { shop = nil } }.transition(.opacity) } else { ZStack(alignment: .topLeading) {
                 HStack(spacing: 0) { ForEach(Array(rooms.enumerated()), id: \.element.name) { i, r in room(r, i == at, box, u, near: abs(i - at) <= 1).frame(width: one, height: box.height * u) } }
                     .offset(x: left - CGFloat(at) * one + drag, y: high).frame(width: w, height: g.size.height, alignment: .topLeading).allowsHitTesting(false)
                 if wide { crowd(u, left, high, w, ends, front: false) }
@@ -229,7 +229,7 @@ struct HouseView: View {
     private func crowd(_ u: CGFloat, _ left: CGFloat, _ high: CGFloat, _ w: CGFloat, _ ends: ClosedRange<CGFloat>, front: Bool) -> some View {
         let b = front ? Box.crowdNear : Box.crowd, me = store.breed, mine = store.save.outfit, hi = greeted, late = Self.sleepy, mid = store.house.middle(at) + min(max(eye, ends.lowerBound), ends.upperBound), half = w / 2 / u, gliding = held, west = store.house.west, day = Self.day, life = life, traffic = traffic, note = store.save.note?.who ?? "", away = store.visitor ?? "", hello = store.save.hello
         return InkLive(box: b, fps: 10, sharp: 2 / 3) { _ in
-            let now = Self.now(), all = now < gliding; var s: [String: Any] = ["kind": "crowd", "front": front, "me": me, "mine": mine, "late": late, "day": day, "note": note, "away": away, "hello": hello, "t": now.truncatingRemainder(dividingBy: 86400), "lo": all ? west : Double(mid - half), "hi": all ? 1960 : Double(mid + half)]
+            let now = Self.now(), all = now < gliding; var s: [String: Any] = ["kind": "crowd", "front": front, "me": me, "mine": mine, "late": late, "day": day, "note": note, "away": away, "hello": hello, "t": now.truncatingRemainder(dividingBy: 86400), "lo": all ? west : Double(mid - half), "hi": all ? west + Double(store.house.outdoors.count) * 560 : Double(mid + half)]
             s.merge(traffic.step(now, with: life.meeting, late: late)) { $1 }; if let hi, now - hi.at < 1.8 { s["greet"] = hi.cat }; return s
         }.frame(width: b.width * u, height: b.height * u).offset(x: left - CGFloat(at) * 560 * u, y: high + (b.minY - Self.page.minY) * u).frame(width: w, height: 1, alignment: .topLeading).allowsHitTesting(false).accessibilityHidden(true)
     }
@@ -335,7 +335,7 @@ struct HouseView: View {
             if pic["kind"] as? String == "meet" { pic["hello"] = hello; if guest != nil { let p = Self.seat(seat); pic["seat"] = [p.x, p.y, p.z] } }
             return pic.merging(["cat": js, "fit": pic["kind"] as? String != "face" && pic["name"] as? String == life.doing?.name && life.doing?.dress == true ? dressed : fit]) { a, _ in a }
         }
-        .accessibilityElement().accessibilityLabel("\(store.catName) \(here == "Café" || here == "Shops" ? "at" : here == "Picnic lawn" ? "on" : "in") the \(here.lowercased())").accessibilityHint("Double tap to pet").accessibilityAction { petCat() }
+        .accessibilityElement().accessibilityLabel("\(store.catName) \(["Café", "Shops", "Arcade"].contains(here) ? "at" : here == "Picnic lawn" ? "on" : "in") the \(here.lowercased())").accessibilityHint("Double tap to pet").accessibilityAction { petCat() }
         .accessibilityActions { ForEach(store.toys(in: here).filter { !$0.isEmpty && open }, id: \.self) { n in Button("Play with the \(n.lowercased())") { play(n) } }
             if outside { ForEach((store.house.sights[here] ?? [:]).keys.sorted(), id: \.self) { k in if let l = CatLife.sightNames[k] { Button(l) { visit(k) } } }
                 ForEach(around.filter { $0.place == here }, id: \.cat) { f in Button("Go and see \(store.called(f.cat))") { see(f.cat, x: f.at.x, in: at) } } }
@@ -450,9 +450,9 @@ struct DecoratePanel: View {
     private var plushes: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("\(store.catName) sleeps with one of these. More come out of packs and from best friends.").font(.subheadline.weight(.medium))
+                Text("\(store.catName) sleeps with one of these. More come out of packs, out of the claw machine in the arcade, and from best friends.").font(.subheadline.weight(.medium))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                    ForEach(store.littles + Catalog.shared.plushes, id: \.self) { n in
+                    ForEach(store.littles + Catalog.shared.plushes + Catalog.shared.prizes, id: \.self) { n in
                         let has = store.save.plushes.contains(n), on = store.save.plush == n
                         Button { store.cuddle(n); Buzz.hit(.light) } label: {
                             VStack(spacing: 2) {

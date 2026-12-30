@@ -1,8 +1,8 @@
-// The insides of the three shops on the street. A shop is as wide as a room, and the floor meets the wall at y=-48 as it does in the house.
+// The insides of the shops on the street. A shop is as wide as a room, and the floor meets the wall at y=-48 as it does in the house.
 // The door is on the left and the counter on the right. Somebody works behind the counter, and there is often another customer.
 (function (root) {
 'use strict';
-const Ink = root.Ink || require('./ink.js').Ink, M = root.Marker || require('./marker.js').Marker, House = root.House || require('./house.js').House, Food = root.Food || require('./food.js').Food, Toys = root.Toys || require('./toys.js').Toys, Town = root.Town || require('./town.js').Town;
+const Ink = root.Ink || require('./ink.js').Ink, M = root.Marker || require('./marker.js').Marker, House = root.House || require('./house.js').House, Food = root.Food || require('./food.js').Food, Toys = root.Toys || require('./toys.js').Toys, Town = root.Town || require('./town.js').Town, Life = root.Life || require('./life.js').Life;
 const { lerp, TAU, ease, span } = Ink.kit, { star, heart } = M.kit, { put, mug } = House, { box, each, plant, hang, slab, sky, paw, machine, dome, jar, floor, shopWindow, spots } = House.kit, { croissant, loaf, fishy, table, seat, flags, bubble, PASSERS, WEAR, nth, unlike, now, long } = Town.kit, { greets, other } = Town;
 const RED = '#e2543a', CORAL = '#f07a5e', PINK = '#f7a6c2', ROSE = '#ef5160', BLUE = '#5a8dee', SKY = '#bfe6f7', YEL = '#ffd84a', CREAM = '#fff6e6', WOOD = '#c98b52', DWOOD = '#a9693c', GREEN = '#4f9d62', MINT = '#8fd6bd', LILAC = '#b9a5ec', PURPLE = '#6f5cc0', GREY = '#c9d2d8', DARK = '#4b4a57', NAVY = '#2c3568';
 const FLOOR = -48, TOP = -136;   // TOP is the top of a counter
@@ -32,6 +32,43 @@ const beanbag = (sh, x, y, c) => { sh.blob(x, y + 2, 78, 9, '#00000018'); sh.sha
 // ---------- what is for sale at the two counters. x is its place in the case or on the board, y the shelf it stands on. ----------
 const CASE = { Croissant: [58, 5], 'Egg tart': [104, 5], 'Cinnamon roll': [150, 5], 'Strawberry shortcake': [197, 8], Cheesecake: [243, 8] };
 const BOARD = { Milk: [4, 4], 'Strawberry milk': [58, 4], 'Iced coffee': [112, 6], 'Bubble tea': [166, 6] };
+
+// ---------- the big claw machine ----------
+// It is drawn in parts, so that real toys can move about between the back and the front of it. x is counted from its middle, and it stands on y=0.
+// GLASS is what you see into. The toys that fall left of WALL are out of the machine, and the claw starts and ends above there.
+const GLASS = [-145, -480, 145, -140], WALL = -58, PEN = 74, HOME_X = -101;
+const CLAW = {
+  // The wall and the floor behind it, for when it fills the screen.
+  room(sh) { wall(sh, '#5b6bb5'); spots(sh, 86, 62, (x, y) => sh.fill(star(x, y, 9), '#6f80ca')); floor(sh, 'blue'); skirting(sh, YEL); sh.blob(0, 2, 196, 12, '#00000022'); },
+  back(sh) {
+    const [x0, y0, x1, y1] = GLASS; sh.fill(box(x0 - 4, y0 - 4, x1 + 4, y1 + 4), '#d6ecfa'); sh.inside(box(x0, y0, x1, y1), () => { for (let r = 0; r < 6; r++) for (let i = 0; i < 6; i++) { const x = x0 + 24 + i * 56 + (r % 2) * 28, y = y0 + 52 + r * 58; if ((r + i) % 3) sh.fill(star(x, y, 8), '#bcdcf2'); else sh.fill(heart(x, y, 7), '#f6cfe0'); } sh.fill(box(x0, y1 - 26, x1, y1 + 4), '#a9cfe8'); sh.line([[x0, y1 - 26], [x1, y1 - 26]], { w: .8 });
+      // where the prizes come down
+      sh.fill(box(x0, y1 - PEN - 16, WALL, y1 + 4), '#5c6cb0'); sh.line([[x0, y1 - PEN - 16], [WALL, y1 - PEN - 16]], { w: .8 }); sh.shape([[HOME_X - 9, y1 - 74, 1], [HOME_X + 9, y1 - 74, 1], [HOME_X + 9, y1 - 50, 1], [HOME_X + 21, y1 - 50, 1], [HOME_X, y1 - 26, 1], [HOME_X - 21, y1 - 50, 1], [HOME_X - 9, y1 - 50, 1]], YEL, { w: .9 }); });
+    sh.shape(box(x0, y0 + 8, x1, y0 + 18), GREY, { w: .9 });
+  },
+  front(sh) {
+    const [x0, y0, x1, y1] = GLASS, w = WALL;
+    sh.fill(box(x0, y1 - PEN, w, y1), '#ffffff44'); sh.shape(box(w - 4, y1 - PEN - 4, w + 4, y1), '#ffffff', { w: .9 }); sh.line([[x0, y1 - PEN], [w, y1 - PEN]], { w: 1.2 });
+    [[x0 + 16, y0 + 46, x0 + 16, y0 + 128], [x0 + 28, y0 + 46, x0 + 28, y0 + 88], [x1 - 16, y1 - 104, x1 - 16, y1 - 40]].forEach(([a, b, c, d]) => sh.line([[a, b], [c, d]], { col: '#ffffff', w: 2.4 }));
+    [-1, 1].forEach(d => sh.shape(box(Math.min(d * 145, d * 167), y0 - 24, Math.max(d * 145, d * 167), y1 + 12), ROSE)); sh.line(box(x0, y0, x1, y1), { closed: true });
+    // the sign on top, with bulbs round it
+    sh.shape([[-176, y0 + 2, 1], [-176, y0 - 62], [-150, y0 - 88], [0, y0 - 98], [150, y0 - 88], [176, y0 - 62], [176, y0 + 2, 1]], YEL); sh.shape([[-148, y0 - 10], [-146, y0 - 58], [-128, y0 - 72], [0, y0 - 80], [128, y0 - 72], [146, y0 - 58], [148, y0 - 10]], PURPLE, { w: 1 });
+    each(11, i => { const x = -150 + i * 30; sh.dot(x, y0 - 3, 4.6, i % 2 ? '#fff' : ROSE); }); paw(sh, 0, y0 - 40, 26, '#ffffff'); [-1, 1].forEach(d => { sh.fill(star(d * 62, y0 - 42, 17), YEL); sh.fill(heart(d * 106, y0 - 40, 12), PINK); });
+    // the part you stand at: a stick, a button, the slot, and the flap where the prize ends up
+    sh.shape(box(-167, -132, 167, 0), ROSE); sh.shape([[-172, -142, 1], [172, -142, 1], [184, -108, 1], [-184, -108, 1]], YEL); sh.fill(box(-167, -100, 167, -92), '#c93f4d');
+    sh.oval(16, -120, 17, 6, DARK, { w: .9 }); sh.line([[16, -122], [16, -158]], { w: 3.4 }); sh.oval(16, -164, 13, 13, BLUE); sh.shape(box(62, -128, 104, -117), DARK, { w: .7 }); sh.oval(83, -127, 17, 8, '#5fc27e');
+    sh.shape(box(-150, -86, -52, -14), DARK); sh.shape([[-142, -78, 1], [-60, -78, 1], [-64, -26, 1], [-138, -26, 1]], '#7d7b8c', { w: .8 }); sh.fill(heart(-101, -52, 13), PINK); sh.shape(box(66, -82, 130, -34), GREY, { w: .9 }); sh.shape(box(103, -74, 110, -42), DARK, { w: .7 }); sh.oval(86, -58, 11, 11, YEL, { w: .8 }); sh.oval(86, -58, 4.6, 4.8, '#ffe88f', { w: .5 }); [[-20, -50], [26, -50]].forEach(([x, y]) => sh.fill(star(x, y, 13), '#ffb3ba')); sh.shape(box(-172, -12, 172, 0), DARK, { w: .9 });
+  },
+  // The claw itself, hanging from 0,0. open runs from 0, shut, to 1.
+  grab(sh, o) {
+    const k = o.open ?? 1; [-1, 1].forEach(d => { const a = lerp(20, 34, k) * d, b = lerp(15, 43, k) * d, c = lerp(3, 27, k) * d, P = [[8 * d, 20], [a, 30], [b, 52], [c, 70]]; sh.line(P, { w: 5.4 }); sh.line(P, { w: 2.8, col: '#e8edf1' }); sh.oval(a, 30, 4.6, 4.6, GREY, { w: .8 }); });
+    sh.shape([[-15, -2, 1], [15, -2, 1], [20, 16], [12, 27], [-12, 27], [-20, 16]], YEL); sh.shape(box(-7, -14, 7, 0), GREY, { w: .9 }); sh.fill(heart(0, 12, 6), ROSE);
+  },
+};
+const PILE = [['Duck', -22, 0, .56, 0], ['Mushroom', 40, 0, .56, 0], ['Shark', 102, 0, .56, 0], ['Penguin', 12, 46, .56, -12], ['Strawberry', 74, 44, .56, 9], ['Avocado', 114, 42, .52, -20]];
+function machineWithToys(sh, x, y, k) { put(sh, x, y, k, () => { CLAW.back(sh); PILE.forEach(([n, a, up, q, r]) => put(sh, a, GLASS[3] - up, q, () => Life.plush(sh, n), r)); sh.line([[-6, GLASS[1] + 18], [-6, GLASS[1] + 74]], { w: 1.2 }); put(sh, -6, GLASS[1] + 86, 1, () => CLAW.grab(sh, {})); CLAW.front(sh); }); }
+// One of the older games that stand along the wall. c is its colour and draw puts something on the screen.
+const oldGame = (sh, x, y, k, c, d, draw) => put(sh, x, y, k, () => { sh.shape([[-46, 0, 1], [-46, -96, 1], [-52, -118, 1], [-46, -214, 1], [46, -214, 1], [52, -118, 1], [46, -96, 1], [46, 0, 1]], c); sh.shape(box(-50, -236, 50, -206), d); [-28, 0, 28].forEach((a, i) => sh.fill(i === 1 ? heart(a, -221, 9) : star(a, -221, 9), '#fff')); const G = box(-36, -196, 36, -126); sh.fill(G, NAVY); sh.inside(G, draw); sh.line(G, { closed: true }); sh.shape([[-52, -116, 1], [52, -116, 1], [58, -94, 1], [-58, -94, 1]], d); sh.line([[-24, -106], [-24, -122]], { w: 2 }); sh.oval(-24, -125, 6, 6, ROSE, { w: .8 }); [8, 26].forEach((a, i) => sh.oval(a, -106, 6, 4, i ? YEL : MINT, { w: .7 })); sh.shape(box(-20, -66, 20, -30), DARK, { w: .8 }); });
 
 const SHOPS = {
   'Pack shop': {
@@ -87,6 +124,24 @@ const SHOPS = {
       sh.add(`<g transform="translate(386 -14)">`); machine(sh, RED, '#ffd9a0'); sh.add('</g>'); put(sh, 62, TOP, .78, () => { dome(sh, 0, 0); slab(sh, 0, -1, '#ffd9a0', PINK); });
     },
   },
+  Arcade: {
+    place: 'Arcade', sight: 'arcade', door: [-44, -30, .7], game: true, machine: [-22, 4, .56], play: [-118, 16, .66], menu: {},
+    keeper: { cat: 'Pixel', paint: { fur: '#8fd6bd', pattern: 'Patches', a: '#fff6e6', b: '#f7a6c2', eye: '#ffd84a', collar: '#ef5160' }, fits: ['Striped tee', 'Denim jacket', 'Hoodie'], at: [196, -98, .58], does: [['stand', '', 8], ['life', 'Wave', 2.4], ['action', 'Look around', 5.2]] },
+    guests: [{ at: [214, 82, .56], does: [['play', 'Game console', 18], ['action', 'Sit', 7]] }, { at: [-206, 86, .55], does: [['play', 'Yo-yo', 9.6], ['life', 'Dance', 6.4]] }],
+    back(sh, night) {
+      wall(sh, '#5b6bb5'); spots(sh, 86, 62, (x, y) => sh.fill(star(x, y, 9), '#6f80ca')); floor(sh, 'blue'); skirting(sh, YEL); wayOut(sh, night, ROSE, YEL);
+      // a string of lights along the top, and a sign
+      sh.line([[-300, -414], [-150, -392], [0, -410], [150, -392], [300, -414]], { w: 1.1 }); each(13, i => { const x = -282 + i * 47, y = -402 + 9 * Math.cos((x / 150) * Math.PI) * -1; sh.blob(x, y + 13, 17, 17, '#ffe08a33'); sh.oval(x, y + 12, 7, 9, [YEL, PINK, MINT][i % 3], { w: .7 }); });
+      oldGame(sh, 106, FLOOR + 6, 1.02, PINK, ROSE, () => { [[-18, -150], [6, -160], [20, -140]].forEach(([x, y]) => sh.fill(star(x, y, 5), YEL)); fishy(sh, -4, -174, .5, MINT); sh.shape([[-10, -128, 1], [-6, -138], [6, -138], [10, -128, 1]], '#fff', { w: .5 }); });
+      // the shelf behind the counter, with prizes that somebody else has won
+      plank(sh, 168, 280, -262, YEL); [['Cactus', 192], ['Dinosaur', 246]].forEach(([n, x]) => put(sh, x, -262, .5, () => Life.plush(sh, n)));
+      machineWithToys(sh, -22, 4, .56);
+    },
+    front(sh) {
+      counter(sh, 142, 268, ROSE, YEL, () => { [168, 205, 242].forEach((x, i) => sh.fill(i === 1 ? heart(x, -66, 20) : star(x, -66, 15), '#ffb3ba')); });
+      put(sh, 166, TOP, .8, () => { sh.oval(0, -34, 24, 26, '#eaf7fc'); [[-9, -22], [5, -18], [-2, -33], [12, -32], [-13, -36]].forEach(([x, y]) => sh.oval(x, y, 6.4, 6.4, YEL, { w: .6 })); sh.shape(box(-18, -14, 18, 0), PURPLE); sh.shape(box(-12, -66, 12, -57), PURPLE, { w: .9 }); }); till(sh, 238, TOP, .6, YEL);
+    },
+  },
 };
 const LONG = 4.6, HOME = 6.2;   // asking for something and being handed it; when it is for later there is a wave as well
 
@@ -118,6 +173,6 @@ function order(sh, o, draw) {
   const to = [(s.hand[0] - x) / k, (s.hand[1] - y) / k], u = t - 2, slide = ease(span(u, .55, 1.15));
   sh.add(draw({ ...me, kind: 'life', name: 'Take', t: u, to, item: o.item })); if (u < 1.45) put(sh, lerp(to[0] + 60, to[0] + 10, slide), lerp(to[1] + 14, to[1] + 14, slide) - Math.sin(slide * Math.PI) * 12, .8 * ease(span(u, .1, .5)) + .001, () => Food.draw(sh, o.item));
 }
-root.Shops = { room, staff, order, hello, SHOPS,
-  lists: () => ({ claw: [-136.2, 8, .92], names: Object.keys(SHOPS), long: LONG, home: HOME, shops: Object.entries(SHOPS).map(([name, s]) => ({ name, place: s.place, sight: s.sight, door: s.door, order: s.order || [], seat: s.seat || [], keeper: s.keeper.cat, keeperAt: s.keeper.at, menu: Object.entries(s.menu).map(([n, price]) => ({ name: n, price, x: s.stock[n][0] + (s.stock === BOARD ? 14 : 0), y: s.stock === BOARD ? -256 : -53 })), guests: s.guests.map(g => g.at) })) }) };
+root.Shops = { room, staff, order, hello, SHOPS, claw: (sh, o) => o.part === 'whole' ? machineWithToys(sh, 0, 0, 1) : CLAW[o.part](sh, o), clawParts: ['whole', ...Object.keys(CLAW)],
+  lists: () => ({ claw: [-136.2, 8, .92], glass: [GLASS[0], GLASS[1], GLASS[2] - GLASS[0], GLASS[3] - GLASS[1]], pen: { wall: WALL, high: PEN, home: HOME_X }, names: Object.keys(SHOPS), long: LONG, home: HOME, shops: Object.entries(SHOPS).map(([name, s]) => ({ name, place: s.place, sight: s.sight, door: s.door, order: s.order || [], seat: s.seat || [], game: !!s.game, machine: s.machine || [], play: s.play || [], keeper: s.keeper.cat, keeperAt: s.keeper.at, menu: Object.entries(s.menu).map(([n, price]) => ({ name: n, price, x: s.stock[n][0] + (s.stock === BOARD ? 14 : 0), y: s.stock === BOARD ? -256 : -53 })), guests: s.guests.map(g => g.at) })) }) };
 })(typeof module !== 'undefined' ? module.exports : window);

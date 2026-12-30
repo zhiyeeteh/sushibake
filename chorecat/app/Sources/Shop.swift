@@ -10,6 +10,8 @@ struct ShopView: View {
     var pick: (String) -> Void
     /// Opens the page where packs are bought.
     var packs: () -> Void
+    /// Opens the claw machine in the arcade.
+    var play: () -> Void
     var leave: () -> Void
     /// Something that is paid for, until the cat has it at home or has eaten it.
     struct Bought: Equatable { let id = UUID(); var item: String, home: Bool, asked = false, eating = false }
@@ -43,6 +45,8 @@ struct ShopView: View {
         .onChange(of: bought?.id) { if let b = bought { bought?.asked = true; petted = 0; life.ask(CatLife.order(b.item, home: b.home, in: shop), now: HouseView.now()) } }
         .task {
             while !Task.isCancelled { try? await Task.sleep(for: .seconds(0.1)); guard !Task.isCancelled else { return }
+                // The machine opens when the cat is standing at it.
+                if let d = life.doing, d.kind == "door", life.there { life.ask([CatLife.lookRound(shop)], now: HouseView.now()); play() }
                 // What is eaten here comes off the shelf when the cat starts on it, so leaving before that takes it home.
                 guard let b = bought, b.asked else { continue }
                 if !b.eating, let d = life.doing, d.kind == "eat", d.item == b.item, life.there { withAnimation(.snappy) { _ = store.eat(b.item); bought?.eating = true } }
@@ -71,7 +75,7 @@ struct ShopView: View {
         .allowsHitTesting(false).accessibilityElement().accessibilityLabel("\(store.catName) in the \(shop.name.lowercased())").accessibilityHint("Double tap to pet").accessibilityAction { pet() }
         .accessibilityActions {
             Button("Say hello to the shopkeeper") { ask(CatLife.hello(shop)) }
-            if shop.seat != nil { Button("Sit down") { ask(CatLife.rest(shop)) } } else { Button("Play the claw machine") { ask([CatLife.clawMachine]) } }
+            if shop.seat != nil { Button("Sit down") { ask(CatLife.rest(shop)) } } else { Button("Play the claw machine") { ask([shop.game ? CatLife.machine(shop) : CatLife.clawMachine]) } }
         }
     }
     private func pet() { guard life.free else { return }; face = ["Happy", "In love", "Wink", "Blep", "Embarrassed"].randomElement()!; petted = HouseView.now(); Buzz.hit(.soft) }
@@ -86,10 +90,10 @@ struct ShopView: View {
         case .food(let n): Buzz.hit(.light); pick(n)
         case .keeper: ask(CatLife.hello(shop))
         case .guest(let x): ask(CatLife.hello(shop, guest: x))
-        case .claw: ask([CatLife.clawMachine])
+        case .claw: ask([shop.game ? CatLife.machine(shop) : CatLife.clawMachine])
         case .seat: ask(CatLife.rest(shop))
         case .wall: ask([CatLife.lookRound(shop)])
-        case .floor: ask([CatLife.lie])
+        case .floor: ask([CatLife.lie(shop)])
         }
     }
 }
@@ -103,7 +107,8 @@ extension House.Shop {
         if p.x < -168 && p.y > -262 && p.y < -14 { return .door }
         if let i = menu.first(where: { abs(p.x - $0.x) < 25 && p.y > $0.y - 62 && p.y < $0.y + 40 }) { return .food(i.name) }
         if on(keeperAt) && p.y < -130 { return .keeper }
-        if order == nil {
+        if let m = machine { if abs(p.x - m.x) < 172 * m.z && p.y > m.y - 580 * m.z && p.y < m.y + 14 { return .claw } }
+        else if order == nil {
             if p.x > 68 && p.y > -366 && p.y < 6 { return .packs }
             if p.x > -110 && p.x < 12 && p.y > -182 && p.y < 22 { return .claw }
         } else if p.x < -40 && p.y > -124 && p.y < 26 { return .seat }
@@ -112,22 +117,25 @@ extension House.Shop {
 }
 
 extension CatLife {
-    /// Where it stands to look at the counter.
-    private static func counter(_ s: House.Shop) -> SIMD3<Double> { s.order ?? [40, 12, 0.7] }
+    /// Where it stands to look at the counter. In the arcade that is to the right, so that it never hides the machine.
+    private static func counter(_ s: House.Shop) -> SIMD3<Double> { s.order ?? (s.game ? [112, 10, 0.66] : [40, 12, 0.7]) }
     private static func here(_ n: String, _ times: Double, _ at: SIMD3<Double>, sits: Bool = false, chair: Bool = false) -> Doing { Doing(name: n, at: at, long: (Catalog.shared.lives[n] ?? 6) * times, sits: sits, chair: chair) }
     /// What it does in a shop when nobody asks it for anything.
     static func browse(_ s: House.Shop) -> [Doing] {
         let look = Doing(kind: "action", name: "Look around", at: [-120, 6, 0.7], long: 6)
+        if let at = s.play { return [look, here("Look out", 1, at), here("Look out", 1, counter(s))] }
         guard let seat = s.seat else { return [look, here("Look out", 1, counter(s)), clawMachine] }
         return [look, here("Look out", 1, counter(s)), here("Relax", 1, seat, sits: true, chair: true)]
     }
     static func rest(_ s: House.Shop) -> [Doing] { s.seat.map { [here("Relax", 1, $0, sits: true, chair: true), here("Read", 1, $0, sits: true, chair: true)] } ?? [] }
-    static func lookRound(_ s: House.Shop) -> Doing { here("Look out", 1, s.order == nil ? [-86, 2, 0.7] : [-60, -20, 0.7]) }
-    static var lie: Doing { here("Loaf", 1, [-20, 14, 0.66], sits: true) }
+    static func lookRound(_ s: House.Shop) -> Doing { here("Look out", 1, s.play ?? (s.order == nil ? [-86, 2, 0.7] : [-60, -20, 0.7])) }
+    static func lie(_ s: House.Shop) -> Doing { here("Loaf", 1, [s.game ? 112 : -20, 14, 0.66], sits: true) }
+    /// Up to the big machine in the arcade. The app opens it when the cat gets there.
+    static func machine(_ s: House.Shop) -> Doing { Doing(kind: "door", name: "Claw machine", at: s.play ?? counter(s), long: 3) }
     static var clawMachine: Doing { let c = Catalog.shared.house.claw; return Doing(kind: "play", name: "Claw machine", at: [c.x - 58.8 * c.z, c.y, c.z * 0.8], long: (Catalog.shared.toySeconds["Claw machine"] ?? 5) * 2) }
     /// A wave at the one behind the counter, or at the customer when `guest` says where that one is.
     static func hello(_ s: House.Shop, guest x: Double? = nil) -> [Doing] {
-        let at: SIMD3<Double> = x.map { [$0 < 0 ? -40 : 40, 14, 0.7] } ?? counter(s)
+        let at: SIMD3<Double> = x.map { [$0 < 0 ? (s.game ? -110 : -40) : (s.game ? 112 : 40), 14, 0.7] } ?? counter(s)
         return [Doing(kind: "hello", name: "Wave", at: at, long: Catalog.shared.lives["Wave"] ?? 2.4, side: x == nil ? 1 : -1)]
     }
     /// Going to the counter for something. It is either eaten at the table or taken home.
@@ -143,7 +151,7 @@ struct NameTag: View {
     let life: CatLife, unit: CGFloat, left: CGFloat, high: CGFloat
     @Environment(Store.self) private var store
     var body: some View {
-        let hat = -(Catalog.shared.tall[store.save.outfit] ?? 0)
+        let hat = -Catalog.shared.tall(store.save.outfit)
         TimelineView(.animation(minimumInterval: 1 / 20)) { _ in
             let s = life.spot, top = life.tall < 240 ? life.tall : max(life.tall, hat)
             Text(store.catName).font(.footnote.weight(.bold)).lineLimit(1).fixedSize().padding(.horizontal, 10).padding(.vertical, 4).background(.white, in: .capsule).overlay(Capsule().stroke(Pen.ink, lineWidth: Pen.line))
@@ -158,6 +166,7 @@ struct ShopPanel: View {
     @Binding var pick: String
     @Binding var bought: ShopView.Bought?
     var packs: () -> Void
+    var play: () -> Void
     @Environment(Store.self) private var store
     var body: some View {
         let chosen = shop.menu.first { $0.name == pick } ?? shop.menu.first
@@ -187,16 +196,35 @@ struct ShopPanel: View {
                         Button("Take home") { buy(chosen, home: true) }.buttonStyle(InkButton(fill: .white, wide: true))
                     }.disabled(short > 0 || bought != nil)
                 }.padding(.horizontal, 16).padding(.vertical, 8)
-            } else {
+            } else if shop.game { arcade } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("There are three prizes in every pack, and something to eat. They can be cats, clothes, toys, colours or patterns.").font(.body)
                         Button(store.save.packs > 0 ? "Open your packs (\(store.save.packs))" : "Look at the packs", action: packs).buttonStyle(InkButton(wide: true))
-                        Text("Tap the claw machine and \(store.catName) will play it for free.").font(.subheadline).foregroundStyle(Pen.ink.opacity(0.7))
+                        Text("Tap the little claw machine and \(store.catName) will play it just for fun. The big one with prizes in it is in the arcade.").font(.subheadline).foregroundStyle(Pen.ink.opacity(0.7))
                     }.padding(.horizontal, 16).padding(.vertical, 4)
                 }
             }
         }.frame(maxHeight: .infinity, alignment: .top)
+    }
+    /// What can be won, and how it works.
+    private var arcade: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(store.clawFree ? "Your next go is free." : "A go costs \(Store.clawPrice) coins. After three misses in a row, the next one is free.").font(.body)
+                Button("Play the claw machine", action: play).buttonStyle(InkButton(wide: true))
+                Text("\(store.won) of \(Catalog.shared.prizes.count) toys won. You can only get these here.").font(.subheadline.weight(.medium)).monospacedDigit().padding(.top, 4)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+                    ForEach(Catalog.shared.prizes, id: \.self) { n in
+                        let has = store.save.plushes.contains(n)
+                        VStack(spacing: 2) {
+                            InkStill(spec: ["kind": "plush", "name": n], box: Box.plush).colorMultiply(has ? .white : .black).opacity(has ? 1 : 0.16).frame(height: 62).frame(maxWidth: .infinity).padding(.top, 6)
+                            Text(has ? n : "?").font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.bottom, 6)
+                        }.background(.white, in: .rect(cornerRadius: 14)).accessibilityElement().accessibilityLabel(has ? n : "Not won yet")
+                    }
+                }
+            }.padding(.horizontal, 16).padding(.vertical, 4)
+        }
     }
     private func sipping(_ n: String) -> Bool { Catalog.shared.sips.contains(n) }
     private func buy(_ i: House.Shop.Item, home: Bool) { guard bought == nil, store.order(i) else { return }; Buzz.spend(); bought = .init(item: i.name, home: home) }

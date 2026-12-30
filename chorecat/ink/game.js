@@ -193,7 +193,11 @@ function pack(sh, part, colour, wrap) {
 
 // ---------- small things ----------
 const BITS = {
-  coin(sh) { sh.oval(0, 0, 26, 27, '#ffd84a'); sh.oval(0, 0, 17, 18, '#ffe88f', { w: .6 }); sh.shape([[-9, 8, 1], [-10, -9, 1], [-3, -4, 1], [3, -4, 1], [10, -9, 1], [9, 8], [0, 11]], INK, { w: .3 }); },
+  // Thick, so its edge shows, with a paw pressed into it.
+  coin(sh) {
+    sh.oval(2.5, 2.5, 25, 26, '#d98a1c'); sh.oval(-2, -1, 25, 26, '#ffc928'); sh.line([[-20, -2], [-18, -11], [-12, -18]], { col: '#fff3b8', w: 1.8 });
+    sh.fill([[-9, 9], [-8.5, 2], [-1.5, -3], [5.5, 2], [6, 9], [2.5, 12], [-1.5, 10.5], [-5.5, 12]], '#cf7a14'); [[-13, -2, 3.2, 4.3], [-6.2, -9, 3.5, 4.8], [3.2, -9, 3.5, 4.8], [10, -2, 3.2, 4.3]].forEach(([x, y, r, q]) => sh.blob(x, y, r, q, '#cf7a14'));
+  },
   star(sh) { sh.shape(star(0, 0, 26), '#ffd84a'); },
   puff(sh) { puff(sh, 0, 10, 24); },
   fish(sh) { sh.shape([[-27, 0], [-12, -14], [7, -8], [25, -17, 1], [21, 0], [25, 17, 1], [7, 8], [-12, 14]], '#ff9a3c'); sh.dot(-15, -3, 2.6); sh.line([[-5, -8], [-1, 0], [-5, 8]], { w: .7 }); },
@@ -247,6 +251,7 @@ function draw(o) {
     case 'gift': gift(sh, o.part); break;
     case 'crowd': Town.crowd(sh, o, flipped); break;
     case 'shop': Shops.room(sh, o, flipped); break;
+    case 'claw': Shops.claw(sh, o); break;
     case 'staff': Shops.staff(sh, o, flipped); break;
     case 'order': Shops.order(sh, o, flipped); break;
     case 'hello': Shops.hello(sh, o, flipped); break;
@@ -273,5 +278,5 @@ function draw(o) {
 // flip turns the picture round; at [x, y, size] moves it, for a cat that is somewhere else in the room.
 const flipped = o => { const s = o.flip ? `<g transform="scale(-1 1)">${draw(o)}</g>` : draw(o); return o.at ? `<g transform="translate(${f1(o.at[0])} ${f1(o.at[1])}) scale(${o.at[2]})">${s}</g>` : s; };
 root.Game = { draw: flipped, WINDOW, MONSTERS: Object.keys(MONSTERS), PACKS: Object.keys(PACK), BITS: Object.keys(BITS),
-  lists: () => ({ extras: Object.keys(M.EXTRAS), extraSlots: Object.fromEntries(Object.entries(M.EXTRAS).map(([n, e]) => [n, e.slot])), house: House.lists(), town: Town.lists(), shops: Shops.lists(), lives: Life.SECONDS, seats: { ...House.SEATS, 'Café': Town.SEAT }, plushes: Life.PLUSHES, foods: Food.NAMES, foodSorts: Food.SORT, foodTall: Food.TALL, sips: Food.SIPS, eatSeconds: Food.LEN, toys: Toys.NAMES, lapToys: Toys.LAP, rareToys: Toys.RARE, toySizes: Toys.SIZE, toyTall: Toys.TALL, toySeconds: Toys.SECONDS, windows: WINDOW, cats: Object.keys(M.CATS), funky: M.FUNKY, clothes: M.CLOTHES, costumes: Object.keys(M.OUTFITS).filter(o => o !== 'None' && !M.CLOTHES.includes(o)), hues: { White: '#ffffff', ...M.HUES }, patterns: Object.keys(M.PATTERNS), tall: Object.fromEntries(Object.entries(M.OUTFITS).map(([k, v]) => [k, v.tall || 0])) }) };
+  lists: () => ({ extras: Object.keys(M.EXTRAS), extraSlots: Object.fromEntries(Object.entries(M.EXTRAS).map(([n, e]) => [n, e.slot])), house: House.lists(), town: Town.lists(), shops: Shops.lists(), lives: Life.SECONDS, seats: { ...House.SEATS, 'Café': Town.SEAT }, plushes: Life.PLUSHES, prizes: Life.PRIZES, foods: Food.NAMES, foodSorts: Food.SORT, foodTall: Food.TALL, sips: Food.SIPS, eatSeconds: Food.LEN, toys: Toys.NAMES, lapToys: Toys.LAP, rareToys: Toys.RARE, toySizes: Toys.SIZE, toyTall: Toys.TALL, toySeconds: Toys.SECONDS, windows: WINDOW, cats: Object.keys(M.CATS), funky: M.FUNKY, pieces: Object.entries(M.PIECES).map(([slot, P]) => ({ slot, names: Object.keys(P) })), sets: Object.entries(M.SETS).filter(([n]) => n !== 'None').map(([name, pieces]) => ({ name, pieces, costume: !M.CLOTHES.includes(name) })).sort((a, b) => a.costume - b.costume), hues: { White: '#ffffff', ...M.HUES }, patterns: Object.keys(M.PATTERNS), tall: Object.fromEntries(Object.entries(M.PIECES.Hat).map(([k, v]) => [k, v.tall || 0])) }) };
 })(typeof module !== 'undefined' ? module.exports : window);

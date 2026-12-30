@@ -101,8 +101,32 @@ import XCTest
         s.earnFromFight(40); s.buyPack(); XCTAssertEqual(Array(s.openPack().prefix(3)), [.coins(10), .coins(10), .coins(10)])
     }
     func testBuyingNeedsEnoughCoinsAndProgressIsSaved() {
-        let s = make(); s.buyPack(); XCTAssertEqual(s.save.packs, 0); s.start(with: "Tabby"); s.earnFromFight(45); s.buyPack(); s.wear("Hoodie")
-        let again = make(); XCTAssertEqual(again.save.coins, 5); XCTAssertEqual(again.save.packs, 1); XCTAssertEqual(again.save.outfit, "Hoodie"); XCTAssertEqual(again.catName, "Tabby")
+        let s = make(); s.buyPack(); XCTAssertEqual(s.save.packs, 0); s.start(with: "Tabby"); s.earnFromFight(45); s.buyPack()
+        let again = make(); XCTAssertEqual(again.save.coins, 5); XCTAssertEqual(again.save.packs, 1); XCTAssertEqual(again.catName, "Tabby")
+    }
+    /// Opens packs until the collection is complete.
+    func collect(_ s: Store) { while !s.missing.isEmpty { s.earnFromFight(40); s.buyPack(); _ = s.openPack() } }
+    func testClothesMixAndComeOffOneByOne() {
+        let s = make(); s.wear("Hoodie"); XCTAssertEqual(s.save.outfit, "None", "not found yet"); collect(s)
+        s.wear("Pyjama bottoms"); s.wear("Denim jacket"); XCTAssertEqual(s.save.outfit, "+Denim jacket+Pyjama bottoms", "from the head down, whichever went on first")
+        s.wear("Hoodie"); s.wear("Wizard hat"); XCTAssertEqual(s.on, ["Wizard hat", "Hoodie", "Pyjama bottoms"], "one top at a time"); XCTAssertEqual(make().save.outfit, s.save.outfit)
+        s.wear("Hoodie"); XCTAssertEqual(s.on, ["Wizard hat", "Pyjama bottoms"], "a second tap takes it off"); XCTAssertEqual(Catalog.shared.tall(s.save.outfit), -322); s.bare("Hat"); XCTAssertEqual(Catalog.shared.tall(s.save.outfit), 0); s.dress([]); XCTAssertEqual(s.save.outfit, "None")
+    }
+    func testEveryPieceBelongsToAnOutfitAndOutfitsAreMadeOfPieces() {
+        let c = Catalog.shared; XCTAssertEqual(c.slots, ["Hat", "Top", "Bottoms", "Shoes"]); XCTAssertEqual(c.slot.count, c.wardrobe.values.map(\.count).reduce(0, +), "no two share a name")
+        XCTAssertEqual(Set(c.sets.flatMap(\.pieces)), Set(c.slot.keys)); for o in c.sets { XCTAssertEqual(c.pieces(of: c.outfit(o.pieces)), o.pieces, o.name) }
+    }
+    func testAnOlderSaveKeepsItsOutfitsAsPieces() throws {
+        func old(_ found: [String], _ on: String) throws -> Store { try JSONSerialization.data(withJSONObject: ["started": true, "coins": 77, "outfits": found, "outfit": on]).write(to: file); return make() }
+        var s = try old(["Hoodie", "Summer dress", "Bee", "None"], "Hoodie"); XCTAssertEqual(s.save.coins, 77); XCTAssertEqual(s.save.pieces, ["Hoodie", "Black joggers", "White trainers", "Straw hat", "Summer dress", "Sandals", "Bee feelers", "Bee suit"])
+        XCTAssertEqual(s.on, ["Hoodie", "Black joggers", "White trainers"]); XCTAssertEqual(s.save.outfit, "+Hoodie+Black joggers+White trainers")
+        s.wear("Straw hat"); s = make(); XCTAssertEqual(s.on.count, 4); XCTAssertEqual(s.save.pieces.count, 8, "only turned into pieces once")
+        XCTAssertEqual(try old([], "None").save.outfit, "None"); XCTAssertEqual(try old(["Green cap"], "Green cap").save.outfit, "+Green cap")
+    }
+    func testNobodyOnTheStreetWearsYourHatOrTop() async {
+        func street(_ mine: String) async -> Data? { await InkEngine.shared.still(["kind": "crowd", "front": false, "t": 3.0, "day": 0, "me": "Soot", "mine": mine, "lo": -1400.0, "hi": 2520.0], box: Box.crowd, scale: 0.3)?.dataProvider?.data as Data? }
+        let usual = await street("None"), jeans = await street("+Jeans"); XCTAssertNotNil(usual); XCTAssertEqual(usual, jeans, "plenty of cats have the same jeans")
+        var changed = 0; for n in Catalog.shared.wardrobe["Top"]! { if await street("+" + n) != usual { changed += 1 } }; XCTAssertGreaterThan(changed, 3)
     }
     func testEverythingInTheCatalogDraws() async {
         let c = Catalog.shared, s = make(); XCTAssertEqual(c.everyday.count + c.colourful.count, 17); XCTAssertEqual(c.hueOrder.count, c.hues.count)
@@ -191,7 +215,7 @@ import XCTest
     }
     /// The street is free, comes before the living room, and leaves the rooms as they were.
     func testTheStreetIsFreeAndJoinsTheFrontDoor() async {
-        let s = make(), h = s.house; XCTAssertEqual(h.outdoors.map(\.name), ["Woods", "Picnic lawn", "Park", "Shops", "Café", "Front yard"]); XCTAssertEqual(h.middle(2), 0); XCTAssertEqual(h.middle(5), 1680); XCTAssertEqual(h.stops[h.outdoors.count].name, "Living room"); XCTAssertEqual(h.stops.count, h.rooms.count + 6)
+        let s = make(), h = s.house; XCTAssertEqual(h.outdoors.map(\.name), ["Woods", "Picnic lawn", "Park", "Shops", "Arcade", "Café", "Front yard"]); XCTAssertEqual(h.middle(2), 0); XCTAssertEqual(h.middle(6), 2240); XCTAssertEqual(h.stops[h.outdoors.count].name, "Living room"); XCTAssertEqual(h.stops.count, h.rooms.count + 7)
         for o in h.outdoors { XCTAssertTrue(s.owns(room: o.name)); XCTAssertTrue(h.isOutside(o.name)); XCTAssertFalse(h.sights[o.name]!.isEmpty); XCTAssertEqual(s.toys(in: o.name), ["", ""]); XCTAssertEqual(s.decor(o.name), [:])
             for night in [false, true] { let img = await InkEngine.shared.still(["kind": "street", "name": o.name, "night": night], box: CGRect(x: -283, y: -770, width: 566, height: 980), scale: 0.5); XCTAssertNotNil(img) } }
         XCTAssertFalse(h.isOutside("Kitchen")); XCTAssertEqual(s.spot(for: "bins")?.room, "Front yard"); XCTAssertEqual(s.spot(for: "errand")?.room, "Front yard")
@@ -209,14 +233,14 @@ import XCTest
     /// With the phone on its side the whole street is one picture, and the cat walks from one place to another without jumping.
     func testTheWholeStreetDrawsAndTheCatWalksAcrossIt() async {
         for front in [false, true] { for t in stride(from: 0.0, to: 90, by: 9) {
-            let img = await InkEngine.shared.still(["kind": "crowd", "front": front, "late": false, "me": "Soot", "t": t, "lo": -1400.0, "hi": 1960.0], box: front ? Box.crowdNear : Box.crowd, scale: 0.3); XCTAssertNotNil(img)
+            let img = await InkEngine.shared.still(["kind": "crowd", "front": front, "late": false, "me": "Soot", "t": t, "lo": -1400.0, "hi": 2520.0], box: front ? Box.crowdNear : Box.crowd, scale: 0.3); XCTAssertNotNil(img)
         } }
         let cat = CatLife(), cafe = CatLife.plan(room: "Café", seat: nil, open: true, sleepy: false, bed: true, baked: nil, done: false, plush: "Bear"), park = CatLife.plan(room: "Park", seat: nil, open: true, sleepy: false, bed: true, baked: nil, done: false, plush: "Bear"), chair = CatLife.chair(room: "Café", seat: nil); var now = 1000.0, x = 0.0, first = true, seen: [String] = []
         cat.pace = 1.45; for _ in 0..<200 { now += 0.05; cat.enter("Café") { cafe }; x = (cat.picture(now: now, order: nil, walking: false, left: false, calm: false, chair: chair)["at"] as! [Double])[0] }
-        cat.later = CatLife.outside("pond", room: "Park", not: nil); cat.moved(by: 1120); x += 1120
-        for _ in 0..<200 { now += 0.05; cat.enter("Park") { park }; let p = cat.picture(now: now, order: nil, walking: false, left: false, calm: false), at = p["at"] as! [Double]; XCTAssertLessThan(abs(at[0] - x), 25, "no jumps"); x = at[0]; if first { XCTAssertGreaterThan(x, 900, "it starts out at the café"); first = false }; if p["kind"] as? String != "face", let n = p["name"] as? String, seen.last != n { seen.append(n) } }
+        cat.later = CatLife.outside("pond", room: "Park", not: nil); cat.moved(by: 1680); x += 1680
+        for _ in 0..<300 { now += 0.05; cat.enter("Park") { park }; let p = cat.picture(now: now, order: nil, walking: false, left: false, calm: false), at = p["at"] as! [Double]; XCTAssertLessThan(abs(at[0] - x), 25, "no jumps"); x = at[0]; if first { XCTAssertGreaterThan(x, 900, "it starts out at the café"); first = false }; if p["kind"] as? String != "face", let n = p["name"] as? String, seen.last != n { seen.append(n) } }
         XCTAssertEqual(Array(seen.prefix(2)), ["Walk", "Fish"]); XCTAssertEqual(x, -88, accuracy: 0.1)
-        cat.moved(by: 1120); cat.hurry(); XCTAssertLessThanOrEqual(cat.spot.x, 190, "turned upright, it is back in the picture")
+        cat.moved(by: 1680); cat.hurry(); XCTAssertLessThanOrEqual(cat.spot.x, 190, "turned upright, it is back in the picture")
     }
     /// You never meet your own cat, and somebody is about at every hour.
     func testNeighboursDrawAtEveryHour() async {
@@ -305,8 +329,8 @@ import XCTest
     /// A cat that has stopped goes on from the same spot, and food or another tap lets it go at once.
     func testSomebodyWalkingPastStopsAndThenCarriesOn() {
         let r = Traffic(), cat = CatLife(); var now = 5000.0; cat.enter("Café") { [CatLife.Doing(kind: "action", name: "Look around", long: 6)] }
-        while r.x(0, now, late: false).map({ abs($0 - 1120) > 5 }) ?? true { now += 0.05; _ = r.step(now, with: nil, late: true); _ = cat.picture(now: now, order: nil, walking: false, left: false, calm: false) }
-        let x = r.x(0, now, late: false)!; cat.ask(CatLife.meet("walker0", x: x - 1120, from: cat.feet), now: now); var most = 0.0, was = x
+        while r.x(0, now, late: false).map({ abs($0 - 1680) > 5 }) ?? true { now += 0.05; _ = r.step(now, with: nil, late: true); _ = cat.picture(now: now, order: nil, walking: false, left: false, calm: false) }
+        let x = r.x(0, now, late: false)!; cat.ask(CatLife.meet("walker0", x: x - 1680, from: cat.feet), now: now); var most = 0.0, was = x
         for _ in 0..<60 { now += 0.05; _ = cat.picture(now: now, order: nil, walking: false, left: false, calm: false); _ = r.step(now, with: cat.meeting, late: false); XCTAssertEqual(r.x(0, now, late: false)!, x, accuracy: 0.01) }
         let food = CatLife.Order(spec: ["kind": "eat", "name": "Milk"], since: now, length: 6.3)
         for _ in 0..<40 { now += 0.05; _ = cat.picture(now: now, order: food, walking: false, left: false, calm: false); _ = r.step(now, with: cat.meeting, late: false); let at = r.x(0, now, late: false)!; most = max(most, abs(at - was)); was = at }
@@ -328,14 +352,14 @@ import XCTest
     }
     /// Each shop: the way in, everything in it that can be tapped, and buying something to have there or at home.
     func testTheCatGoesIntoTheShops() async {
-        let h = Catalog.shared.house, s = make(); XCTAssertEqual(h.shops.map(\.name), ["Pack shop", "Bakery", "Café"])
+        let h = Catalog.shared.house, s = make(); XCTAssertEqual(h.shops.map(\.name), ["Pack shop", "Bakery", "Café", "Arcade"])
         for shop in h.shops {
             let d = CatLife.outside(shop.sight, room: shop.place, not: nil); XCTAssertEqual(d.map(\.kind), ["door"]); XCTAssertEqual(d[0].name, shop.name); XCTAssertNotNil(h.sights[shop.place]?[shop.sight])
             for part in ["back", "front"] { for night in [false, true] { let img = await InkEngine.shared.still(["kind": "shop", "part": part, "name": shop.name, "night": night, "day": 3], box: HouseView.page, scale: 0.4); XCTAssertNotNil(img) } }
             for front in [false, true] { for day in 0..<3 { let img = await InkEngine.shared.still(["kind": "staff", "name": shop.name, "front": front, "me": "Calico", "mine": "Chef", "late": false, "day": day, "t": 12.0], box: Box.folkNear, scale: 0.4); XCTAssertNotNil(img) } }
             XCTAssertEqual(shop.thing(at: CGPoint(x: -222, y: -120), late: true, day: 0), .door); XCTAssertEqual(shop.thing(at: CGPoint(x: shop.keeperAt.x, y: -190), late: true, day: 0), .keeper); XCTAssertEqual(shop.thing(at: CGPoint(x: -20, y: 40), late: true, day: 0), .floor)
             for (i, g) in shop.guests.enumerated() { let p = CGPoint(x: g.x, y: g.y - 40); XCTAssertEqual(shop.thing(at: p, late: false, day: i), .guest(g.x)); XCTAssertNotEqual(shop.thing(at: p, late: true, day: i), .guest(g.x), "nobody is there at night") }
-            var asks = [CatLife.hello(shop), CatLife.hello(shop, guest: 200), CatLife.hello(shop, guest: -190), [CatLife.lookRound(shop)], [CatLife.lie]] + (shop.seat == nil ? [[CatLife.clawMachine]] : [CatLife.rest(shop)])
+            var asks = [CatLife.hello(shop), CatLife.hello(shop, guest: 200), CatLife.hello(shop, guest: -190), [CatLife.lookRound(shop)], [CatLife.lie(shop)]] + (shop.game ? [[CatLife.lookRound(shop)]] : shop.seat == nil ? [[CatLife.clawMachine]] : [CatLife.rest(shop)])
             for i in shop.menu { XCTAssertTrue(Catalog.shared.foods.contains(i.name), i.name); XCTAssertEqual(shop.thing(at: CGPoint(x: i.x, y: i.y - 20), late: true, day: 0), .food(i.name)); asks += [CatLife.order(i.name, home: true, in: shop), CatLife.order(i.name, home: false, in: shop)] }
             for d in asks { XCTAssertFalse(d.isEmpty); let cat = CatLife(); var now = 1000.0, seen: [String] = [], busy = true; cat.stand(at: [-190, -24, 0.7]); cat.enter(shop.name) { CatLife.browse(shop) }; cat.ask(d, now: now)
                 for _ in 0..<1800 { now += 0.05; let p = cat.picture(now: now, order: nil, walking: false, left: false, calm: false, chair: shop.seat), at = p["at"] as! [Double]; XCTAssertTrue(abs(at[0]) <= 191 && at[1] > -90 && at[1] < 20, "\(shop.name) \(at)")
@@ -344,6 +368,25 @@ import XCTest
         }
         let cake = h.shop("Bakery")!.menu.first { $0.name == "Cheesecake" }!, before = s.save.food["Cheesecake", default: 0]
         while s.save.coins >= cake.price { XCTAssertTrue(s.order(cake)) }; let coins = s.save.coins, n = s.save.food["Cheesecake", default: 0]; XCTAssertFalse(s.order(cake)); XCTAssertEqual(s.save.coins, coins); XCTAssertEqual(s.save.food["Cheesecake", default: 0], n); XCTAssertGreaterThanOrEqual(n, before)
+    }
+    /// The arcade: what a go costs, the free one after three misses, and what happens to a toy.
+    func testTheClawMachineIsPaidForAndGivesItsToys() {
+        let s = make(), prizes = Catalog.shared.prizes; s.start(with: "Soot"); s.earnFromFight(40); XCTAssertEqual(prizes.count, 8); XCTAssertTrue(Set(prizes).isDisjoint(with: Catalog.shared.plushes)); XCTAssertFalse(s.missing.contains { prizes.contains($0.name) }, "never in a pack")
+        XCTAssertEqual(s.won, 0); XCTAssertEqual(Set(s.machine()).count, 6)
+        let coins = s.save.coins; for _ in 0..<3 { XCTAssertFalse(s.clawFree); XCTAssertTrue(s.dropClaw()); s.clawMissed() }; XCTAssertEqual(s.save.coins, coins - 30)
+        XCTAssertTrue(s.clawFree); XCTAssertTrue(make().clawFree, "it is remembered"); XCTAssertTrue(s.dropClaw()); XCTAssertEqual(s.save.coins, coins - 30); XCTAssertFalse(s.clawFree); s.clawMissed(); XCTAssertEqual(s.save.misses, 1)
+        XCTAssertTrue(s.clawWon("Shark")); XCTAssertEqual(s.save.misses, 0); XCTAssertEqual(s.won, 1); XCTAssertEqual(s.save.coins, coins - 30); XCTAssertFalse(s.clawWon("Shark")); XCTAssertEqual(s.save.coins, coins - 20, "a second one pays the go back")
+        s.cuddle("Shark"); XCTAssertEqual(s.save.plush, "Shark"); XCTAssertFalse(s.machine().contains("Shark"), "what is new goes in first"); XCTAssertEqual(s.restock(prizes.filter { !["Duck", "Shark"].contains($0) }), "Duck")
+        for p in prizes { s.clawWon(p) }; XCTAssertEqual(s.machine().count, 6); XCTAssertNotNil(s.restock(s.machine()))
+        while s.dropClaw() { s.clawMissed(); if s.clawFree { s.clawWon("Duck") } }; XCTAssertLessThan(s.save.coins, 10); XCTAssertFalse(s.dropClaw())
+    }
+    /// Only the distance from the middle of the toy decides.
+    func testTheClawIsFair() {
+        typealias T = (x: Double, top: Double, half: Double); let row: [T] = [(0, 60, 28), (60, 60, 28)]
+        for d in [-12.0, -5, 0, 12] { XCTAssertEqual(ClawScene.aim(d, row)?.how, .hold); XCTAssertEqual(ClawScene.aim(60 + d, row)?.which, 1) }
+        for d in [-24.0, 14, 24] { if case .slip? = ClawScene.aim(d, row)?.how {} else { XCTFail("\(d)") } }; XCTAssertEqual(ClawScene.aim(27, row)?.how, .miss); XCTAssertNil(ClawScene.aim(-40, row))
+        XCTAssertEqual(ClawScene.aim(0, [(0, 60, 28), (20, 110, 28)])?.which, 1, "the one on top is in the way"); XCTAssertEqual(ClawScene.aim(0, [(0, 60, 28), (20, 70, 28)])?.which, 0, "side by side, the nearer one")
+        let s = ClawScene(unit: 1, still: false); XCTAssertTrue(s.ready); s.want = -500; XCTAssertEqual(s.want, s.reach.lowerBound); s.want = 500; XCTAssertEqual(s.want, s.reach.upperBound); s.drop(); XCTAssertFalse(s.ready)
     }
     /// The two walkers stop for a chat now and then, facing each other, and part again.
     func testTwoNeighboursStopForAChat() {
@@ -370,11 +413,11 @@ import XCTest
         later(s, 90); XCTAssertEqual(s.hearts("Miso"), 2, "they never go down")
     }
     func testPresentsPhotosAndVisits() async {
-        let s = make(); s.start(with: "Ragdoll"); s.wear("Hoodie"); let far = HouseView.day
+        let s = make(); s.start(with: "Ragdoll"); s.dress(["Hoodie", "Jeans"]); let far = HouseView.day
         for _ in 0..<60 where s.hearts("Biscuit") < Friendship.full { s.remind(every: 1); later(s, 1); if s.save.note?.who == "Biscuit" { _ = s.finishNote() } else { _ = s.finish(s.chores[0]); if !s.greet("Biscuit") { _ = s.finishNote() } } }
         XCTAssertEqual(s.hearts("Biscuit"), Friendship.full); XCTAssertEqual(s.save.gifts.filter { $0.who == "Biscuit" }.map(\.kind), [.photo, .visits, .toy])
         XCTAssertFalse(s.save.plushes.contains("Little Biscuit"), "not before it is opened"); for g in s.save.gifts { s.opened(g) }; XCTAssertTrue(s.save.gifts.isEmpty); XCTAssertTrue(s.littles.contains("Little Biscuit")); s.cuddle("Little Biscuit"); XCTAssertEqual(s.save.plush, "Little Biscuit")
-        XCTAssertTrue(s.photoThings.contains { $0.name == "Photo with Biscuit" }); s.hang("Biscuit"); XCTAssertEqual(s.decor("Living room")["art"], "Photo with Biscuit"); s.choose(.named("Soot")); let again = make(); XCTAssertEqual(again.photo(of: "Biscuit")?["cat"] as? String, "Ragdoll", "a photo stays as it was"); XCTAssertEqual(again.photo(of: "Biscuit")?["fit"] as? String, "Hoodie")
+        XCTAssertTrue(s.photoThings.contains { $0.name == "Photo with Biscuit" }); s.hang("Biscuit"); XCTAssertEqual(s.decor("Living room")["art"], "Photo with Biscuit"); s.choose(.named("Soot")); let again = make(); XCTAssertEqual(again.photo(of: "Biscuit")?["cat"] as? String, "Ragdoll", "a photo stays as it was"); XCTAssertEqual(again.photo(of: "Biscuit")?["fit"] as? String, "+Hoodie+Jeans")
         XCTAssertNotNil(again.hung(["set": again.decor("Living room")])["photo"]); XCTAssertNil(again.hung(["set": again.decor("Kitchen")])["photo"])
         let turns = Set((0..<60).map { again.caller(on: far + $0) }); XCTAssertTrue(turns.contains("Biscuit")); XCTAssertTrue(turns.contains(nil))
         for spec: [String: Any] in [["kind": "photo", "photo": again.photo(of: "Biscuit")!], ["kind": "plush", "name": "Little Biscuit"], ["kind": "gift"], ["kind": "local", "name": "Ragdoll", "me": "Ragdoll"]] { let img = await InkEngine.shared.still(spec, box: Box.cat, scale: 0.5); XCTAssertNotNil(img) }
@@ -397,5 +440,42 @@ import XCTest
         for who in ["Miso", "Blueberry", "Siamese", "guest", "skater"] { let r = await same(["kind": "meet", "name": who, "side": -1.0, "cat": "Soot", "fit": "None", "t": 1.0]); XCTAssertFalse(r, who) }
         for shop in h.shops { for (front, at) in [(false, shop.keeperAt), (true, shop.guests[0])] { let from = SIMD3(at.x < 0 ? -40.0 : 40, 14, 0.7)
             let mine = await same(["kind": "hello", "name": shop.name, "front": front, "day": 0, "cat": "Soot", "fit": "None", "t": 1.0, "at": [from.x, from.y, from.z]]), theirs = await same(["kind": "staff", "name": shop.name, "front": front, "day": 0, "me": "Soot", "mine": "None", "t": 3.0, "greet": 1.0, "from": [from.x, from.y, from.z]]); XCTAssertFalse(mine, shop.name); XCTAssertFalse(theirs, shop.name) } }
+    }
+
+    // MARK: Phone messages
+    final class PretendPost: Post {
+        var tapped: ((Message.About) -> Void)?, box: [Message] = []
+        func allowed() async -> Bool? { true }
+        func ask() async -> Bool { true }
+        func send(_ m: [Message]) { box = m }
+        func clear() {}
+        func days(_ a: Message.About) -> [String] { box.filter { $0.about == a }.map(\.day) }
+        func first(_ a: Message.About) -> String? { box.first { $0.about == a }?.title }
+    }
+    func testChoreMessagesCountWhatIsLeft() {
+        let p = PretendPost(), s = Store(file: file, post: p, now: { self.day }); s.start(with: "Tabby"); XCTAssertTrue(p.box.isEmpty, "off until turned on")
+        s.message(.chores, on: true); XCTAssertEqual(p.days(.chores).count, 14); XCTAssertEqual(p.days(.chores)[0], "2027-01-10"); XCTAssertEqual(p.first(.chores), "4 chores and a workout left"); XCTAssertEqual(p.box[0].body, "Tabby is ready when you are.")
+        XCTAssertEqual(p.box[0].date, Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 10, hour: 19)))
+        s.message(.chores, at: 11 * 60 + 30); XCTAssertEqual(p.days(.chores)[0], "2027-01-11", "that time has passed today"); s.message(.chores, at: 19 * 60)
+        let e = s.save.exercises; e.forEach(s.tick); XCTAssertEqual(p.first(.chores), "4 chores left today"); s.tick(e[0])
+        for c in s.chores.dropLast() { _ = s.finish(c) }; XCTAssertEqual(p.first(.chores), "1 chore and a workout left"); _ = s.finish(s.chores.last!); XCTAssertEqual(p.first(.chores), "Your workout is left today")
+        s.tick(e[0]); XCTAssertTrue(s.allDone); XCTAssertEqual(p.days(.chores)[0], "2027-01-11", "nothing left, so nothing comes"); XCTAssertEqual(p.first(.chores), "4 chores and a workout left", "they are open again tomorrow")
+        s.untick(s.chores[0]); XCTAssertEqual(p.first(.chores), "1 chore left today"); s.saveChore(Chore(title: "Post a letter", kind: .errand, daily: false)); XCTAssertEqual(p.first(.chores), "2 chores left today")
+        s.message(.chores, on: false); XCTAssertTrue(p.box.isEmpty); s.message(.chores, on: true); XCTAssertTrue(Store(file: file, now: { self.day }).save.choreMessage)
+    }
+    func testChoreMessagesKnowWhatRemindersHasNext() async {
+        let b = PretendBook(), p = PretendPost(), s = Store(file: file, book: b, post: p, now: { self.day }); b.today = { [unowned s] in s.today }; s.start(with: "Tabby"); s.chores.forEach(s.deleteChore); s.deleteExercises(IndexSet(s.save.exercises.indices)); s.message(.chores, on: true); XCTAssertTrue(p.box.isEmpty)
+        b.all = [.init(id: "a", title: "Pay rent", due: "2027-01-12"), .init(id: "b", title: "Call mum", due: "2027-01-14")]; s.use(list: "Home", true); await s.sync(); XCTAssertTrue(s.chores.isEmpty)
+        XCTAssertEqual(p.days(.chores).first, "2027-01-12"); XCTAssertEqual(p.first(.chores), "1 chore left today"); XCTAssertEqual(p.box[2].title, "2 chores left today")
+        s.use(list: "Home", false); await s.sync(); XCTAssertTrue(p.box.isEmpty)
+    }
+    func testFriendMessagesSayWhatTheNeighbourWillSay() {
+        let p = PretendPost(), s = Store(file: file, post: p, now: { self.day }); s.message(.friends, on: true); XCTAssertTrue(p.box.isEmpty, "no cat yet"); s.start(with: "Tabby"); let n = s.save.note!
+        XCTAssertEqual(p.days(.friends), ["2027-01-13", "2027-01-16", "2027-01-19", "2027-01-22"], "ten o'clock has passed today"); XCTAssertEqual(p.first(.friends), "\(s.called(n.who)) has a thought"); XCTAssertEqual(p.box[0].body, Friendship.ideas[n.idea] + ".")
+        s.message(.friends, at: 13 * 60); XCTAssertEqual(p.days(.friends)[0], "2027-01-10"); s.anotherIdea(); XCTAssertEqual(p.box[0].body, Friendship.ideas[s.save.note!.idea] + ".")
+        _ = s.finishNote(); XCTAssertNil(s.save.note); let next = s.save.nextUp!; XCTAssertNotEqual(next.who, n.who); XCTAssertEqual(p.days(.friends)[0], "2027-01-13"); XCTAssertEqual(p.first(.friends), "\(s.called(next.who)) has a thought")
+        let said = p.box[0]; later(s, 3); XCTAssertEqual(s.save.note, next, "the message told the truth"); XCTAssertEqual(p.box[0], said); XCTAssertNil(s.save.nextUp)
+        later(s, 1); XCTAssertEqual(p.days(.friends)[0], "2027-01-16", "looking later doesn't bring the same one the day after"); s.remind(every: 1); XCTAssertEqual(p.days(.friends).count, 14)
+        p.tapped?(.friends); XCTAssertEqual(s.knock, .friends)
     }
 }

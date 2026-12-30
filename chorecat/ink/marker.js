@@ -215,77 +215,27 @@ function face(sh, c, name, t, x, y, look, noStache) {
 }
 
 // ---------- outfits ----------
-// suit: drawn on the body, under the face. back: behind the cat. hat: on top of the face.
 const HOLE = ring(8, -126, 80, 62, 0, 14);
 const suit = (col, deco) => (sh, M) => {
   const hole = HOLE.map(q => M(TURN.face(q))), h = flat(curve(hole, true));
   sh.inside(BODY.map(M), () => { sh.add(`<path fill-rule="evenodd" fill="${col}" d="M-400 -500L400 -500L400 100L-400 100Z${poly(h)}"/>`); if (deco) { const id = 'h' + Math.random().toString(36).slice(2); sh.add(`<clipPath id="${id}"><path clip-rule="evenodd" d="M-400 -500L400 -500L400 100L-400 100Z${poly(h)}"/></clipPath><g clip-path="url(#${id})">`); deco(sh, M); sh.add('</g>'); } });
   sh.line(hole, { closed: true });
 };
-const OUTFITS = {
-  None: {},
-  Ninja: { top(sh, M, t, tilt) { const c = M([0, -182]); sh.add(`<g transform="translate(${f1(c[0])} ${f1(c[1])}) rotate(${f1(tilt)})">`); K.band(sh, { cloth: '#5a8dee' }, BODY.map(q => [q[0], q[1] + 182, q[2]]), 0, Math.sin(t * 9) * 4); sh.add('</g>'); } },
-  Chef: {
-    suit(sh, M) { const a = [[-46, -72, 1], [0, -68], [48, -72, 1], [58, -44], [54, -8, 1], [-54, -8, 1], [-58, -44]].map(M); sh.inside(BODY.map(M), () => { sh.shape(a, '#fff'); sh.shape([[-20, -46, 1], [24, -46, 1], [22, -26], [2, -21], [-18, -26]].map(M), '#fff', { w: .7 }); }); },
-    hat(sh) { K.chefHat(sh, { hatCol: '#fff' }, 0, 0, 1.12, 0); },
-  },
-  Frog: {
-    arm: '#8cc152', suit: suit('#8cc152', (sh, M) => sh.fill([[-40, -62], [4, -74], [52, -62], [60, -6], [-50, -6]].map(M), '#d9ecae')),
-    hat(sh) { [-28, 28].forEach(x => { sh.oval(x, -12, 19, 18, '#8cc152'); sh.oval(x, -14, 11, 11, '#fff', { w: .8 }); sh.dot(x + 3, -13, 4.5); }); },
-  },
-  Strawberry: {
-    arm: '#ef5160', suit: suit('#ef5160', (sh, M) => { for (let r = 0; r < 9; r++) for (let q = -3; q <= 3; q++) { const p = M([q * 34 + (r % 2 ? 17 : 0), -230 + r * 25]); sh.blob(p[0], p[1], 2.6, 4.4, '#ffe08a'); } }),
-    hat(sh) { sh.shape([[-3, 4, 1], [-5, -24], [4, -36], [9, -30], [4, 2, 1]], '#5f9e3f'); sh.shape([[0, -10], [28, -12], [58, 10, 1], [30, 8], [22, 28, 1], [6, 10], [-10, 30, 1], [-22, 9], [-56, 14, 1], [-30, -10]], '#7cbb52'); },
-  },
-  Bee: {
-    arm: '#3e3a42', suit: suit('#ffcf3f', (sh, M) => [-58, -22, -206].forEach(y => sh.fill([[-130, y - 9, 1], [0, y - 5], [130, y - 9, 1], [130, y + 9, 1], [0, y + 13], [-130, y + 9, 1]].map(M), '#3e3a42'))),
-    back(sh, t) { [-1, 1].forEach(d => { const w = Math.sin(t * 30) * 6; sh.shape([[d * 70, -96], [d * 112, -150 - w], [d * 158, -146 - w], [d * 156, -106], [d * 112, -84]], '#dff2fb'); }); },
-    hat(sh) { [-1, 1].forEach(d => { sh.line([[d * 12, 2], [d * 16, -26], [d * 28, -42]]); sh.dot(d * 30, -46, 7); }); },
-  },
-  Sushi: {
-    suit(sh, M) { sh.inside(BODY.map(M), () => sh.shape([[-130, -62, 1], [0, -58], [130, -62, 1], [130, -34, 1], [0, -30], [-130, -34, 1]].map(M), '#2f4a3c')); },
-    hat(sh) { const p = [[-96, 24], [-98, -2], [-66, -26], [0, -34], [66, -28], [98, -4], [98, 24], [80, 32], [40, 12], [0, 8], [-40, 11], [-78, 32]]; sh.fill(p, '#ff8d62'); sh.inside(p, () => [-70, -34, 2, 38, 74].forEach(x => sh.line([[x + 16, -40], [x, -8], [x - 8, 40]], { col: '#ffd9c4', w: 2 }))); sh.line(p, { closed: true }); },
-  },
-  Wizard: {
-    tall: -322,
-    back(sh) { sh.shape([[-70, -100, 1], [0, -110], [74, -100, 1], [112, -40], [124, -4, 1], [0, -10], [-120, -4, 1], [-108, -40]], '#5b4a9c'); },
-    hat(sh, t) { sh.shape([[-40, 0, 1], [-22, -46], [-6, -88], [24, -108 + Math.sin(t * 3) * 3, 1], [22, -80], [30, -40], [44, 0, 1]], '#6f5cc0'); sh.shape(star(4, -34, 12), '#ffd84a', { w: .6 }); sh.shape(star(12, -72, 7), '#ffd84a', { w: .5 }); sh.shape([[-76, 6], [-40, -8], [0, -12], [44, -8], [78, 4], [50, 14], [0, 16], [-50, 15]], '#6f5cc0'); },
-  },
-  Pirate: {
-    onFace: 1,
-    top(sh, M) { const p = [[4, -186], [90, -198]].map(M); sh.line([M([-92, -166]), M([16, -172])]); sh.line([M([60, -168]), M([94, -184])]); sh.shape([[12, -176, 1], [38, -180], [66, -176, 1], [62, -146], [40, -130], [18, -144]].map(M), '#2d2b33'); },
-    hat(sh) { sh.shape([[-86, 10], [-74, -16], [-40, -30], [-22, -52], [4, -58], [28, -50], [44, -30], [78, -16], [88, 10], [40, 0], [0, -3], [-40, 1]], '#3b3843'); sh.oval(2, -30, 10, 9, '#fff', { w: .6 }); sh.fill([[-4, -24, 1], [8, -24, 1], [7, -16, 1], [-3, -16, 1]], '#fff');[-3, 6].forEach(x => sh.dot(x, -30, 2.4)); },
-  },
-  Puffer: {   // quilted vest, open over a knit jumper, white T-shirt showing underneath
-    arm: '#a3c8ea', cuff: '#7ea9d1',
-    wear(sh, M) {
-      const m = p => p.map(M), V = '#54406f', Q = '#3b2b52', KN = '#a3c8ea', RB = '#7ea9d1';
-      sh.inside(BODY.map(M), () => {
-        sh.fill(m([[-140, -90, 1], [140, -90, 1], [140, 0, 1], [-140, 0, 1]]), '#fff'); sh.shape(m([[-140, -92, 1], [140, -92, 1], [140, -32, 1], [4, -28], [-140, -32, 1]]), KN);
-        for (let x = -92; x <= 100; x += 9) sh.line(m([[x, -42], [x, -33]]), { col: RB, w: .7 });
-        for (let y = -76; y < -46; y += 9) for (let x = -16; x < 28; x += 9) sh.line(m([[x - 3, y - 2], [x, y + 2], [x + 3, y - 2]]), { col: RB, w: .55 });
-      });
-      const L = [[-92, -100], [-106, -88], [-101, -74], [-109, -60], [-101, -48], [-102, -36, 1], [-66, -31], [-26, -34, 1], [-20, -62], [-30, -92, 1]];
-      [[p => p, 1], [p => p.map(([x, y, k]) => [6 - x, y, k]), -1]].forEach(([f]) => {
-        sh.shape(m(f(L)), V); [[[-101, -74], [-64, -68], [-23, -72]], [[-101, -49], [-62, -45], [-21, -51]]].forEach(q => sh.line(m(f(q)), { col: Q, w: 1.1 }));
-        sh.line(m(f([[-31, -88], [-25, -62], [-31, -38]])), { col: '#c9c3d6', w: .55 });
-        sh.shape(m(f([[-96, -108], [-62, -98], [-26, -94, 1], [-30, -80], [-62, -82], [-99, -90]])), V);   // puffy collar
-      });
-      sh.shape(m([[-27, -95, 1], [3, -89], [33, -95, 1], [31, -79], [3, -74], [-25, -79]]), KN); [-16, -7, 3, 13, 22].forEach(x => sh.line(m([[x, -89], [x, -78]]), { col: RB, w: .7 }));
-      const z = M([-29, -34]); sh.oval(z[0], z[1] + 4, 3, 5, '#c9c3d6', { w: .5 });
-    },
-  },
-  ...(() => {
-    // ----- everyday clothes. x = 4 is the middle of the front; the neck is at about y = -88, the waist at -38.
+// Clothes come in pieces: something for the head, the top half, the bottom half and the feet, one of each at a time, in any mix.
+// suit: drawn on the body, under the face. wear: on top of the outline. back: behind the cat. hat: on top of the face. top: over the head.
+// long: goes over the bottoms. whole: covers the haunches too when the cat sits. col: the cloth seen from behind, when the sleeves are not the same.
+// x = 4 is the middle of the front; the neck is at about y = -88, the waist at -38.
+const PIECES = (() => {
     const NECK = [[-140, -106, 1], [-60, -92], [4, -88], [68, -92], [148, -106, 1]], mir = p => p.map(([x, y, k]) => [8 - x, y, k]), both = f => { f(p => p); f(mir); };
-    const top = (col, deco, pants) => (sh, M, t) => {
-      const m = p => p.map(M), area = m([...NECK, [148, 0, 1], [-140, 0, 1]]);
-      sh.inside(BODY.map(M), () => {
-        sh.fill(area, col); if (deco) sh.inside(area, () => deco(sh, m, t));
-        if (pants) sh.shape(m([[-140, -40, 1], [4, -34], [148, -40, 1], [148, 0, 1], [-140, 0, 1]]), pants);
-        sh.line(area.slice(0, 5));
-      });
+    // Anything for the top half: it ends in a hem, with fur below, unless bottoms go over it. A coat goes all the way down.
+    const top = (col, deco, coat) => (sh, M, t) => {
+      const m = p => p.map(M), area = m([...NECK, ...(coat ? [[148, 0, 1], [-140, 0, 1]] : [[148, -29, 1], [4, -23], [-140, -29, 1]])]);
+      sh.inside(BODY.map(M), () => { sh.fill(area, col); if (deco) sh.inside(area, () => deco(sh, m, t)); sh.line(area.slice(0, 5)); if (!coat) sh.line(area.slice(5)); });
     };
+    const WAIST = [[-140, -40, 1], [4, -34], [148, -40, 1], [148, 0, 1], [-140, 0, 1]];
+    const pants = (col, deco) => (sh, M) => { const m = p => p.map(M), P = m(WAIST); sh.inside(BODY.map(M), () => { sh.shape(P, col); if (deco) sh.inside(P, () => deco(sh, m)); }); };
+    const pockets = col => (sh, m) => both(f => sh.line(m(f([[-44, -38], [-50, -27], [-78, -22]])), { col, w: .8 }));
+    const string = col => (sh, m) => [-1, 1].forEach(d => sh.line(m([[4 + d * 2, -34], [4 + d * 7, -25], [4 + d * 5, -17]]), { col, w: .95 }));
     const crew = (sh, m, col) => sh.line(m([[-60, -85], [4, -81], [68, -85]]), { col, w: .8 });
     const ringOn = (m, nn, i, col, w, sh) => sh.line([[m[i][0] + nn[i][0] * 12, m[i][1] + nn[i][1] * 12], [m[i][0] - nn[i][0] * 12, m[i][1] - nn[i][1] * 12]], { col, w });
     const short = col => (sh, m, nn) => { sh.line(m.slice(0, 5), { col, w: 6, }); ringOn(m, nn, 4, INK, .9, sh); };
@@ -297,53 +247,128 @@ const OUTFITS = {
       const m = p => f(p).map(M); sh.shape(m([[-92, -99], [-101, -84], [-103, -60], [-101, -34, 1], [-60, -28], [edge, -30, 1], [edge - 3, -60], [edge - 6, -90, 1]]), col); line(sh, m);
     });
     return {
-      'Striped tee': { arm: '#fffdf8', legs: '#5d80b8', shoes: '#ef5160', sleeve: (sh, m, nn) => [1, 3, 5, 7].forEach(i => ringOn(m, nn, i, '#3f5a94', 1, sh)), suit: top('#fffdf8', (sh, m) => [-78, -65, -52, -39].forEach(y => sh.line(m([[-140, y - 8], [-60, y - 1], [4, y + 2], [68, y - 1], [148, y - 8]]), { col: '#3f5a94', w: 1.3 })), '#5d80b8') },
-      Hoodie: { arm: '#7fc3a0', legs: '#474a5a', shoes: '#fffdf8', sleeve: cuffs('#5da583'),
-        suit: top('#7fc3a0', (sh, m) => { sh.shape(m([[-28, -58, 1], [36, -58, 1], [48, -40, 1], [48, -30, 1], [-40, -30, 1], [-40, -40, 1]]), '#7fc3a0', { w: .85 }); }, '#474a5a'),
-        wear(sh, M) { const m = p => p.map(M); both(f => sh.shape(m(f([[-88, -112], [-101, -100], [-94, -86], [-56, -78], [-12, -73], [4, -76, 1], [4, -86, 1], [-40, -91]])), '#6cb18e')); [[-12, -52], [20, -48]].forEach(([x, y]) => { sh.line(m([[x, -76], [x - 1, -64], [x + 1, y - 4]]), { col: '#fff', w: .95 }); const p = M([x + 1, y - 2]); sh.dot(p[0], p[1], 2.4, '#fff'); }); } },
-      Dungarees: { arm: '#ffd45e', legs: '#5d80b8', shoes: '#ef5160', sleeve: cuffs('#e0a92f'),
-        suit: top('#ffd45e', (sh, m) => { crew(sh, m, '#e0a92f'); both(f => sh.shape(m(f([[-40, -98, 1], [-28, -98, 1], [-22, -66, 1], [-33, -64, 1]])), '#5d80b8', { w: .85 })); sh.shape(m([[-140, -46, 1], [-36, -44, 1], [-32, -71, 1], [40, -71, 1], [44, -44, 1], [148, -46, 1], [148, 0, 1], [-140, 0, 1]]), '#5d80b8'); sh.shape(m([[-14, -60, 1], [22, -60, 1], [20, -42], [4, -38], [-12, -42]]), '#6f93cb', { w: .75 }); button(sh, m, -27, -66, '#ffe9a8', 3.6); button(sh, m, 35, -66, '#ffe9a8', 3.6); }) },
-      Raincoat: { arm: '#ffd23f', legs: '#ef5160', shoes: '#ef5160', boots: 1, sleeve: cuffs('#dba91c'),
-        suit: top('#ffd23f', (sh, m) => { sh.line(m([[4, -88], [4, 0]])); [-68, -51, -34].forEach(y => button(sh, m, 14, y, '#fffdf8', 3.8)); both(f => sh.line(m(f([[-46, -40], [-22, -38]])), { w: .9 })); }),
-        wear(sh, M) { const m = p => p.map(M); both(f => sh.shape(m(f([[-90, -112], [-104, -98], [-92, -84], [-50, -78], [4, -74, 1], [4, -87, 1], [-40, -92]])), '#ffdf70')); } },
-      Office: { arm: '#dcebfa', legs: '#5a5d6b', shoes: '#7a5238', sleeve: cuffs('#ffffff'),
-        suit: top('#dcebfa', (sh, m) => { sh.line(m([[4, -88], [4, 0]]), { w: .6 }); [-30, 46].forEach(x => sh.line(m([[x, -60], [x + 1, -40]]), { col: '#b9d2ea', w: .8 })); }, '#5a5d6b'),
-        wear(sh, M) { const m = p => p.map(M); sh.shape(m([[-3, -78, 1], [11, -78, 1], [17, -44, 1], [4, -34, 1], [-9, -44, 1]]), '#ef5160'); [[-66, -60], [-54, -48]].forEach(([a, b]) => sh.line(m([[-5, a], [12, b]]), { col: '#ffc2c8', w: .8 })); points(sh, m, '#ffffff'); sh.shape(m([[-6, -86, 1], [14, -86, 1], [10, -73, 1], [-2, -73, 1]]), '#ef5160', { w: .85 }); } },
-      Scarf: { arm: '#fff1dc', legs: '#7a5238', shoes: '#7a5238', boots: 1, sleeve: cuffs('#e3c9a4'),
-        suit: top('#fff1dc', (sh, m) => { for (let x = -84; x <= 92; x += 22) { sh.line(m([[x - 7, -62], [x, -50, 1], [x + 7, -62, 1], [x, -40]]), { col: '#e3c9a4', w: .9 }); } }, '#7a5238'),
-        wear(sh, M, t) { const m = p => p.map(M), sw = Math.sin(t * 2.4) * 2, C = '#d9463e', tail = m([[-44, -80, 1], [-16, -76, 1], [-12 + sw, -34, 1], [-42 + sw, -34, 1]]); sh.fill(tail, C); sh.inside(tail, () => [-62, -48].forEach(y => sh.line(m([[-60, y], [0, y]]), { col: '#ffd9a0', w: 1.5 }))); sh.line(tail, { closed: true }); [-39, -31, -23, -15].forEach(x => sh.line(m([[x + sw, -34], [x + sw * 1.3, -26]]), { w: .8 }));
-          const w = m([[-98, -112], [-108, -98], [-100, -82], [-50, -72], [4, -69], [58, -72], [108, -82], [116, -98], [106, -112], [66, -95], [4, -90], [-58, -95]]); sh.fill(w, C); sh.inside(w, () => [-76, -48, -20, 8, 36, 64, 92].forEach(x => sh.line(m([[x, -116], [x + 6, -62]]), { col: '#ffd9a0', w: 1.5 }))); sh.line(w, { closed: true }); } },
-      'Gym kit': { noCollar: 1, legs: null, shoes: '#5b93f0', sleeve: (sh, m, nn) => ringOn(m, nn, 7, '#ffffff', 2, sh),
-        suit(sh, M) { const m = p => p.map(M); sh.inside(BODY.map(M), () => { sh.shape(m([[-58, -110, 1], [-36, -100, 1], [-28, -80], [4, -72], [36, -80], [44, -100, 1], [66, -110, 1], [70, -84], [84, -66], [148, -58, 1], [148, 0, 1], [-140, 0, 1], [-140, -58, 1], [-76, -66], [-62, -84]]), '#ff7a59'); sh.shape(m([[-140, -40, 1], [4, -34], [148, -40, 1], [148, 0, 1], [-140, 0, 1]]), '#474a5a'); sh.line(m([[-140, -31], [4, -26], [148, -31]]), { col: '#fff', w: .8 }); const p = M([4, -52]); sh.shape(star(p[0], p[1], 10), '#ffe169', { w: .6 }); }); },
-        top(sh, M) { const m = p => p.map(M); sh.inside(BODY.map(M), () => { sh.shape(m([[-140, -192, 1], [4, -196], [148, -192, 1], [148, -176, 1], [4, -180], [-140, -176, 1]]), '#ffffff'); sh.line(m([[-140, -184], [4, -188], [148, -184]]), { col: '#ff7a59', w: 1 }); }); } },
-      Pyjamas: { arm: '#b9d4f3', legs: '#b9d4f3', shoes: '#ff9fc0', sleeve: cuffs('#ffffff'),
-        suit: top('#b9d4f3', (sh, m) => { [[-72, -70], [-34, -48], [-84, -36], [28, -52], [76, -72], [62, -34], [88, -46], [-14, -28]].forEach(([x, y], i) => { const p = m([[x, y]])[0]; if (i % 2) sh.fill(star(p[0], p[1], 7), '#fff3b0'); else { sh.dot(p[0], p[1], 6, '#ffffff'); sh.dot(p[0] + 3.4, p[1] - 1.6, 5, '#b9d4f3'); } }); sh.line(m([[4, -84], [4, 0]]), { col: '#fff', w: 1.4 }); [-60, -44, -29].forEach(y => button(sh, m, 4, y, '#ffffff', 3.2)); }),
-        wear(sh, M) { points(sh, p => p.map(M), '#d9e8fa', 4); } },
-      'Summer dress': { arm: null, noCollar: 1, shoes: '#c98b52',
-        wear(sh, M, t) { const m = p => p.map(M), P = '#ff9d8a', sw = Math.sin(t * 2.4) * 2; const bod = m([[-95, -98, 1], [-60, -92], [4, -88], [68, -92], [101, -98, 1], [98, -50, 1], [-92, -50, 1]]), sk = m([[-90, -52, 1], [96, -52, 1], [118 + sw, -16, 1], [92 + sw, -10], [62 + sw, -16], [32 + sw, -9], [4 + sw, -15], [-26 + sw, -9], [-56 + sw, -16], [-86 + sw, -10], [-112 + sw, -16, 1]]);
-          sh.shape(bod, P); sh.fill(sk, P); sh.inside(sk, () => [[-84, -32], [-48, -38], [-14, -26], [22, -38], [56, -27], [90, -36], [-62, -16], [104, -18]].forEach(([x, y]) => flower(sh, m, x, y, 4.4, '#fffdf8', '#ffd45e'))); sh.line(sk, { closed: true }); both(f => sh.shape(m(f([[4, -89, 1], [-40, -94, 1], [-44, -80], [-22, -70], [0, -76]])), '#fffdf8', { w: .85 })); [[-66, -70], [-34, -60], [40, -60], [76, -72]].forEach(([x, y]) => flower(sh, m, x, y, 3.6, '#fffdf8', '#ffd45e')); sh.line(m([[-91, -51], [4, -47], [97, -51]]), { col: '#fffdf8', w: 1.3 }); },
-        hat(sh) { sh.shape([[-100, 10], [-62, -6], [0, -12], [64, -6], [102, 10], [60, 18], [0, 20], [-60, 18]], '#f3d08a'); sh.shape([[-46, -4, 1], [-44, -34], [-22, -52], [4, -54], [28, -50], [46, -32], [47, -4, 1], [0, 2]], '#f3d08a'); sh.shape([[-47, -18, 1], [0, -12], [48, -18, 1], [47, -4, 1], [0, 2], [-46, -4, 1]], '#ff9d8a', { w: .85 }); } },
-      'Denim jacket': { arm: '#6f93cb', legs: '#474a5a', shoes: '#fffdf8', sleeve: cuffs('#4d70a8'), suit: top('#fffdf8', (sh, m) => crew(sh, m, '#d8d2c6'), '#474a5a'),
-        wear(sh, M) { open('#6f93cb', (sh2, m) => { sh.line(m([[-98, -72], [-60, -66], [-30, -68]]), { col: '#f0c27a', w: .7 }); sh.shape(m([[-66, -62, 1], [-40, -62, 1], [-41, -50], [-53, -45], [-65, -50]]), '#7fa3d9', { w: .7 }); button(sh, m, -53, -57, '#f0c27a', 2.4); [-74, -56, -38].forEach(y => button(sh, m, -29, y, '#f0c27a', 2.4)); }, -23)(sh, M); const m = p => p.map(M); both(f => sh.shape(m(f([[-88, -110], [-100, -97], [-60, -82], [-30, -66, 1], [-18, -84, 1], [-34, -94], [-60, -99]])), '#83a7dc')); } },
-      'Holiday shirt': { arm: null, noCollar: 1, legs: '#f3e2bd', shoes: '#c98b52', cap: '#36b3a8', sleeve: short('#36b3a8'),
-        suit: top('#36b3a8', (sh, m) => { [[-76, -66], [-30, -46], [34, -60], [82, -52], [-84, -44]].forEach(([x, y]) => { sh.line(m([[x - 14, y + 7], [x + 14, y - 7]]), { col: '#1f8a80', w: 1.5 }); flower(sh, m, x, y, 5.4, '#ff8fa8', '#ffe169'); }); sh.line(m([[4, -84], [4, 0]]), { w: .8 }); [-56, -42].forEach(y => button(sh, m, 10, y, '#fffdf8', 2.8)); }, '#f3e2bd'),
-        wear(sh, M) { points(sh, p => p.map(M), '#4cc6ba', 2); } },
-      'Trench coat': { arm: '#d9b98a', legs: '#474a5a', shoes: '#7a5238', sleeve: cuffs('#a98754'),
-        suit: top('#d9b98a', (sh, m) => { sh.shape(m([[-30, -100, 1], [38, -100, 1], [4, -58, 1]]), '#fffdf8', { w: .8 }); sh.line(m([[14, -58], [12, 0]]), { w: .8 }); [[-14, -52], [24, -52]].forEach(([x, y]) => button(sh, m, x, y, '#7a5238', 3)); sh.shape(m([[-140, -45, 1], [4, -40], [148, -45, 1], [148, -34, 1], [4, -29], [-140, -34, 1]]), '#c3a06c', { w: .85 }); sh.shape(m([[-6, -43, 1], [14, -43, 1], [14, -27, 1], [-6, -27, 1]]), '#ffe9a8', { w: .85 }); }),
-        wear(sh, M) { const m = p => p.map(M); both(f => sh.shape(m(f([[-88, -112], [-101, -98], [-62, -84], [-40, -68, 1], [-28, -74, 1], [2, -56, 1], [-24, -92, 1], [-56, -100]])), '#c3a06c')); } },
-    };
-  })(),
-  'Green cap': { hat(sh) { const p = [[-106, 34, 1], [-114, 0], [-98, -42], [-52, -66], [0, -73], [54, -67], [100, -43], [115, 0], [106, 34, 1], [62, 10], [0, 1], [-62, 10]]; sh.fill(p, '#2f9e4f'); sh.inside(p, () => sh.fill([[-130, 60], [-100, 14], [-50, -8], [0, -15], [50, -8], [102, 14], [130, 60], [60, 40], [0, 34], [-60, 40]], '#247f3e')); sh.line(p, { closed: true }); sh.line([[-84, -28], [-54, -47], [-24, -54]], { col: '#6cc985', w: 1.3 }); } },
-  'Ice cream': { tall: -372, hat(sh) {
+    Hat: {
+      'Green cap': { hat(sh, t, behind) {   // a baseball cap between the ears, with a fish on the badge. From behind there is a strap instead
+        const P = [[-61, 6, 1], [-61, -20], [-46, -46], [-16, -59], [16, -59], [46, -46], [61, -20], [61, 6, 1], [0, -2]]; sh.fill(P, '#3fae62'); sh.inside(P, () => sh.fill([[38, -70], [80, -40], [80, 20], [44, 20], [50, -20]], '#2f9450')); sh.line(P, { closed: true });
+        [-1, 1].forEach(d => sh.line([[d * 3, -59], [d * 27, -42], [d * 34, -4]], { w: .7, col: '#1f6e39' })); sh.oval(0, -60, 8, 4.5, '#2f9450', { w: .9 });
+        if (behind) { sh.shape([[-20, 0, 1], [-19, -15], [0, -25], [19, -15], [20, 0, 1], [0, -2]], '#1f6e39', { w: .8 }); sh.shape([[-61, -7, 1], [0, -10], [61, -7, 1], [61, 6, 1], [0, 3], [-61, 6, 1]], '#2f9450', { w: .9 }); return; }
+        sh.oval(0, -29, 19, 15, '#fffdf8', { w: .8 }); sh.fill([[-11, -29], [-3, -36], [6, -31], [13, -36, 1], [12, -22, 1], [6, -27], [-3, -22]], '#ff9a3c'); sh.dot(-5, -30, 1.7);
+        const V = [[-63, 3, 1], [-34, -7], [0, -10], [34, -7], [63, 3, 1], [72, 17], [44, 21], [0, 17], [-44, 21], [-72, 17]]; sh.shape(V, '#2f9450'); sh.line([[-60, 12], [-32, 6], [0, 4], [32, 6], [60, 12]], { w: .7, col: '#7fd19a' });
+      } },
+      'Straw hat': { hat(sh) { sh.shape([[-100, 10], [-62, -6], [0, -12], [64, -6], [102, 10], [60, 18], [0, 20], [-60, 18]], '#f3d08a'); sh.shape([[-46, -4, 1], [-44, -34], [-22, -52], [4, -54], [28, -50], [46, -32], [47, -4, 1], [0, 2]], '#f3d08a'); sh.shape([[-47, -18, 1], [0, -12], [48, -18, 1], [47, -4, 1], [0, 2], [-46, -4, 1]], '#ff9d8a', { w: .85 }); } },
+      Sweatband: { top(sh, M) { const m = p => p.map(M); sh.inside(BODY.map(M), () => { sh.shape(m([[-140, -192, 1], [4, -196], [148, -192, 1], [148, -176, 1], [4, -180], [-140, -176, 1]]), '#ffffff'); sh.line(m([[-140, -184], [4, -188], [148, -184]]), { col: '#ff7a59', w: 1 }); }); } },
+      'Ninja headband': { top(sh, M, t, tilt) { const c = M([0, -182]); sh.add(`<g transform="translate(${f1(c[0])} ${f1(c[1])}) rotate(${f1(tilt)})">`); K.band(sh, { cloth: '#5a8dee' }, BODY.map(q => [q[0], q[1] + 182, q[2]]), 0, Math.sin(t * 9) * 4); sh.add('</g>'); } },
+      'Chef hat': { hat(sh) { K.chefHat(sh, { hatCol: '#fff' }, 0, 0, 1.12, 0); } },
+      'Frog eyes': { hat(sh) { [-28, 28].forEach(x => { sh.oval(x, -12, 19, 18, '#8cc152'); sh.oval(x, -14, 11, 11, '#fff', { w: .8 }); sh.dot(x + 3, -13, 4.5); }); } },
+      'Strawberry leaves': { hat(sh) { sh.shape([[-3, 4, 1], [-5, -24], [4, -36], [9, -30], [4, 2, 1]], '#5f9e3f'); sh.shape([[0, -10], [28, -12], [58, 10, 1], [30, 8], [22, 28, 1], [6, 10], [-10, 30, 1], [-22, 9], [-56, 14, 1], [-30, -10]], '#7cbb52'); } },
+      'Bee feelers': { hat(sh) { [-1, 1].forEach(d => { sh.line([[d * 12, 2], [d * 16, -26], [d * 28, -42]]); sh.dot(d * 30, -46, 7); }); } },
+      'Salmon slice': { hat(sh) { const p = [[-96, 24], [-98, -2], [-66, -26], [0, -34], [66, -28], [98, -4], [98, 24], [80, 32], [40, 12], [0, 8], [-40, 11], [-78, 32]]; sh.fill(p, '#ff8d62'); sh.inside(p, () => [-70, -34, 2, 38, 74].forEach(x => sh.line([[x + 16, -40], [x, -8], [x - 8, 40]], { col: '#ffd9c4', w: 2 }))); sh.line(p, { closed: true }); } },
+      'Wizard hat': { tall: -322, hat(sh, t) { sh.shape([[-40, 0, 1], [-22, -46], [-6, -88], [24, -108 + Math.sin(t * 3) * 3, 1], [22, -80], [30, -40], [44, 0, 1]], '#6f5cc0'); sh.shape(star(4, -34, 12), '#ffd84a', { w: .6 }); sh.shape(star(12, -72, 7), '#ffd84a', { w: .5 }); sh.shape([[-76, 6], [-40, -8], [0, -12], [44, -8], [78, 4], [50, 14], [0, 16], [-50, 15]], '#6f5cc0'); } },
+      'Pirate hat': {
+    onFace: 1,
+    top(sh, M) { const p = [[4, -186], [90, -198]].map(M); sh.line([M([-92, -166]), M([16, -172])]); sh.line([M([60, -168]), M([94, -184])]); sh.shape([[12, -176, 1], [38, -180], [66, -176, 1], [62, -146], [40, -130], [18, -144]].map(M), '#2d2b33'); },
+    hat(sh) { sh.shape([[-86, 10], [-74, -16], [-40, -30], [-22, -52], [4, -58], [28, -50], [44, -30], [78, -16], [88, 10], [40, 0], [0, -3], [-40, 1]], '#3b3843'); sh.oval(2, -30, 10, 9, '#fff', { w: .6 }); sh.fill([[-4, -24, 1], [8, -24, 1], [7, -16, 1], [-3, -16, 1]], '#fff');[-3, 6].forEach(x => sh.dot(x, -30, 2.4)); },
+      },
+      'Ice cream hat': { tall: -372, hat(sh) {
     const cone = [[-50, -52, 1], [-2, -152, 1], [50, -52, 1]]; sh.fill(cone, '#f6e3c0'); sh.inside(cone, () => [-90, -66, -42, -18, 6, 30, 54].forEach(x => { sh.line([[x, -40], [x + 62, -160]], { col: '#d9b983', w: .7 }); sh.line([[x + 40, -40], [x - 22, -160]], { col: '#d9b983', w: .7 }); })); sh.line(cone, { closed: true });
     sh.shape([[-108, 20], [-116, -8], [-98, -38], [-58, -60], [0, -68], [60, -60], [100, -38], [116, -8], [108, 20], [92, 30], [76, 14], [58, 6], [40, 12], [22, 0], [0, 8], [-22, 0], [-42, 12], [-60, 6], [-78, 14], [-92, 30]], '#6b4433'); sh.line([[-82, -28], [-56, -44], [-30, -51]], { col: '#a87f6c', w: 1.4 });
     [[-2, -154, 11, '#ff8fb8'], [-34, -92, 9, '#9fd3f2'], [34, -96, 9, '#ffe9a8'], [-66, -58, 9, '#fff6dd'], [76, -50, 9, '#ffe169'], [-108, 0, 9, '#c79be0'], [104, -18, 8, '#ff8fb8']].forEach(([x, y, q, c]) => sh.oval(x, y, q, q, c, { w: .7 }));
   } },
-  Astronaut: {
-    arm: '#f4f6f8', suit(sh, M) { sh.inside(BODY.map(M), () => { sh.shape([[-130, -84, 1], [0, -74], [130, -84, 1], [130, 20, 1], [-130, 20, 1]].map(M), '#f4f6f8'); sh.shape([[-24, -58, 1], [28, -58, 1], [28, -32, 1], [-24, -32, 1]].map(M), '#cfd8df', { w: .8 }); [['#e2402f', -12], ['#ffd84a', 2], ['#5a8dee', 16]].forEach(([c, x]) => { const p = M([x, -45]); sh.dot(p[0], p[1], 4.5, c); }); }); },
-    top(sh, M) { const r = ring(0, -156, 128, 104, 0, 16).map(M); sh.fill(r, '#bfe3f4', { extra: 'opacity=".16"' }); sh.line(r, { closed: true }); sh.line([[-98, -190], [-84, -218], [-60, -236]].map(M), { col: '#fff', w: 2 }); sh.shape([[-88, -74], [0, -62], [90, -74], [92, -58], [0, -46], [-90, -58]].map(M), '#cfd8df'); },
-  },
+      'Space helmet': { top(sh, M) { const r = ring(0, -156, 128, 104, 0, 16).map(M); sh.fill(r, '#bfe3f4', { extra: 'opacity=".16"' }); sh.line(r, { closed: true }); sh.line([[-98, -190], [-84, -218], [-60, -236]].map(M), { col: '#fff', w: 2 }); sh.shape([[-88, -74], [0, -62], [90, -74], [92, -58], [0, -46], [-90, -58]].map(M), '#cfd8df'); } },
+    },
+    Top: {
+      'Puffer vest': { arm: '#a3c8ea', cuff: '#7ea9d1',   // quilted, open over a knit jumper, with a white T-shirt showing underneath
+        suit(sh, M) { const m = p => p.map(M); top('#ffffff')(sh, M); sh.inside(BODY.map(M), () => {
+          sh.shape(m([[-140, -92, 1], [140, -92, 1], [140, -36, 1], [4, -32], [-140, -36, 1]]), '#a3c8ea'); for (let x = -92; x <= 100; x += 9) sh.line(m([[x, -45], [x, -37]]), { col: '#7ea9d1', w: .7 });
+          for (let y = -76; y < -46; y += 9) for (let x = -16; x < 28; x += 9) sh.line(m([[x - 3, y - 2], [x, y + 2], [x + 3, y - 2]]), { col: '#7ea9d1', w: .55 });
+        }); },
+        wear(sh, M) {
+      const m = p => p.map(M), V = '#54406f', Q = '#3b2b52', KN = '#a3c8ea', RB = '#7ea9d1';
+      const L = [[-92, -100], [-106, -88], [-101, -74], [-109, -60], [-101, -48], [-102, -36, 1], [-66, -31], [-26, -34, 1], [-20, -62], [-30, -92, 1]];
+      [[p => p, 1], [p => p.map(([x, y, k]) => [6 - x, y, k]), -1]].forEach(([f]) => {
+        sh.shape(m(f(L)), V); [[[-101, -74], [-64, -68], [-23, -72]], [[-101, -49], [-62, -45], [-21, -51]]].forEach(q => sh.line(m(f(q)), { col: Q, w: 1.1 }));
+        sh.line(m(f([[-31, -88], [-25, -62], [-31, -38]])), { col: '#c9c3d6', w: .55 });
+        sh.shape(m(f([[-96, -108], [-62, -98], [-26, -94, 1], [-30, -80], [-62, -82], [-99, -90]])), V);   // puffy collar
+      });
+      sh.shape(m([[-27, -95, 1], [3, -89], [33, -95, 1], [31, -79], [3, -74], [-25, -79]]), KN); [-16, -7, 3, 13, 22].forEach(x => sh.line(m([[x, -89], [x, -78]]), { col: RB, w: .7 }));
+      const z = M([-29, -34]); sh.oval(z[0], z[1] + 4, 3, 5, '#c9c3d6', { w: .5 });
+        } },
+      'Striped tee': { arm: '#fffdf8', sleeve: (sh, m, nn) => [1, 3, 5, 7].forEach(i => ringOn(m, nn, i, '#3f5a94', 1, sh)), suit: top('#fffdf8', (sh, m) => [-78, -65, -52, -39].forEach(y => sh.line(m([[-140, y - 8], [-60, y - 1], [4, y + 2], [68, y - 1], [148, y - 8]]), { col: '#3f5a94', w: 1.3 }))) },
+      Hoodie: { arm: '#7fc3a0', sleeve: cuffs('#5da583'),
+        suit: top('#7fc3a0', (sh, m) => { sh.shape(m([[-28, -58, 1], [36, -58, 1], [48, -40, 1], [48, -30, 1], [-40, -30, 1], [-40, -40, 1]]), '#7fc3a0', { w: .85 }); }),
+        wear(sh, M) { const m = p => p.map(M); both(f => sh.shape(m(f([[-88, -112], [-101, -100], [-94, -86], [-56, -78], [-12, -73], [4, -76, 1], [4, -86, 1], [-40, -91]])), '#6cb18e')); [[-12, -52], [20, -48]].forEach(([x, y]) => { sh.line(m([[x, -76], [x - 1, -64], [x + 1, y - 4]]), { col: '#fff', w: .95 }); const p = M([x + 1, y - 2]); sh.dot(p[0], p[1], 2.4, '#fff'); }); } },
+      'Yellow tee': { arm: '#ffd45e', sleeve: cuffs('#e0a92f'), suit: top('#ffd45e', (sh, m) => crew(sh, m, '#e0a92f')) },
+      Raincoat: { long: 1, whole: 1, arm: '#ffd23f', sleeve: cuffs('#dba91c'),
+        suit: top('#ffd23f', (sh, m) => { sh.line(m([[4, -88], [4, 0]])); [-68, -51, -34].forEach(y => button(sh, m, 14, y, '#fffdf8', 3.8)); both(f => sh.line(m(f([[-46, -40], [-22, -38]])), { w: .9 })); }, 1),
+        wear(sh, M) { const m = p => p.map(M); both(f => sh.shape(m(f([[-90, -112], [-104, -98], [-92, -84], [-50, -78], [4, -74, 1], [4, -87, 1], [-40, -92]])), '#ffdf70')); } },
+      'Shirt and tie': { arm: '#dcebfa', sleeve: cuffs('#ffffff'),
+        suit: top('#dcebfa', (sh, m) => { sh.line(m([[4, -88], [4, 0]]), { w: .6 }); [-30, 46].forEach(x => sh.line(m([[x, -60], [x + 1, -40]]), { col: '#b9d2ea', w: .8 })); }),
+        wear(sh, M) { const m = p => p.map(M); sh.shape(m([[-3, -78, 1], [11, -78, 1], [17, -44, 1], [4, -34, 1], [-9, -44, 1]]), '#ef5160'); [[-66, -60], [-54, -48]].forEach(([a, b]) => sh.line(m([[-5, a], [12, b]]), { col: '#ffc2c8', w: .8 })); points(sh, m, '#ffffff'); sh.shape(m([[-6, -86, 1], [14, -86, 1], [10, -73, 1], [-2, -73, 1]]), '#ef5160', { w: .85 }); } },
+      'Jumper and scarf': { arm: '#fff1dc', sleeve: cuffs('#e3c9a4'),
+        suit: top('#fff1dc', (sh, m) => { for (let x = -84; x <= 92; x += 22) { sh.line(m([[x - 7, -62], [x, -50, 1], [x + 7, -62, 1], [x, -40]]), { col: '#e3c9a4', w: .9 }); } }),
+        wear(sh, M, t) { const m = p => p.map(M), sw = Math.sin(t * 2.4) * 2, C = '#d9463e', tail = m([[-44, -80, 1], [-16, -76, 1], [-12 + sw, -34, 1], [-42 + sw, -34, 1]]); sh.fill(tail, C); sh.inside(tail, () => [-62, -48].forEach(y => sh.line(m([[-60, y], [0, y]]), { col: '#ffd9a0', w: 1.5 }))); sh.line(tail, { closed: true }); [-39, -31, -23, -15].forEach(x => sh.line(m([[x + sw, -34], [x + sw * 1.3, -26]]), { w: .8 }));
+          const w = m([[-98, -112], [-108, -98], [-100, -82], [-50, -72], [4, -69], [58, -72], [108, -82], [116, -98], [106, -112], [66, -95], [4, -90], [-58, -95]]); sh.fill(w, C); sh.inside(w, () => [-76, -48, -20, 8, 36, 64, 92].forEach(x => sh.line(m([[x, -116], [x + 6, -62]]), { col: '#ffd9a0', w: 1.5 }))); sh.line(w, { closed: true }); } },
+      'Gym tee': { col: '#ff7a59', cap: '#ff7a59', sleeve: (sh, m, nn) => { short('#ff7a59')(sh, m, nn); ringOn(m, nn, 7, '#ffffff', 2, sh); },
+        suit: top('#ff7a59', (sh, m) => { sh.line(m([[-140, -102], [-60, -87], [4, -83], [68, -87], [148, -102]]), { col: '#fffdf8', w: 2.4 }); const p = m([[4, -52]])[0]; sh.shape(star(p[0], p[1], 11), '#ffe169', { w: .7 }); }) },
+      'Pyjama top': { arm: '#b9d4f3', sleeve: cuffs('#ffffff'),
+        suit: top('#b9d4f3', (sh, m) => { [[-72, -70], [-34, -48], [-84, -36], [28, -52], [76, -72], [62, -34], [88, -46], [-14, -28]].forEach(([x, y], i) => { const p = m([[x, y]])[0]; if (i % 2) sh.fill(star(p[0], p[1], 7), '#fff3b0'); else { sh.dot(p[0], p[1], 6, '#ffffff'); sh.dot(p[0] + 3.4, p[1] - 1.6, 5, '#b9d4f3'); } }); sh.line(m([[4, -84], [4, 0]]), { col: '#fff', w: 1.4 }); [-60, -44, -29].forEach(y => button(sh, m, 4, y, '#ffffff', 3.2)); }),
+        wear(sh, M) { points(sh, p => p.map(M), '#d9e8fa', 4); } },
+      'Summer dress': { col: '#ff9d8a',
+        wear(sh, M, t) { const m = p => p.map(M), P = '#ff9d8a', sw = Math.sin(t * 2.4) * 2; const bod = m([[-95, -98, 1], [-60, -92], [4, -88], [68, -92], [101, -98, 1], [98, -50, 1], [-92, -50, 1]]), sk = m([[-90, -52, 1], [96, -52, 1], [118 + sw, -16, 1], [92 + sw, -10], [62 + sw, -16], [32 + sw, -9], [4 + sw, -15], [-26 + sw, -9], [-56 + sw, -16], [-86 + sw, -10], [-112 + sw, -16, 1]]);
+          sh.shape(bod, P); sh.fill(sk, P); sh.inside(sk, () => [[-84, -32], [-48, -38], [-14, -26], [22, -38], [56, -27], [90, -36], [-62, -16], [104, -18]].forEach(([x, y]) => flower(sh, m, x, y, 4.4, '#fffdf8', '#ffd45e'))); sh.line(sk, { closed: true }); both(f => sh.shape(m(f([[4, -89, 1], [-40, -94, 1], [-44, -80], [-22, -70], [0, -76]])), '#fffdf8', { w: .85 })); [[-66, -70], [-34, -60], [40, -60], [76, -72]].forEach(([x, y]) => flower(sh, m, x, y, 3.6, '#fffdf8', '#ffd45e')); sh.line(m([[-91, -51], [4, -47], [97, -51]]), { col: '#fffdf8', w: 1.3 }); } },
+      'Denim jacket': { arm: '#6f93cb', sleeve: cuffs('#4d70a8'), suit: top('#fffdf8', (sh, m) => crew(sh, m, '#d8d2c6')),
+        wear(sh, M) { open('#6f93cb', (sh2, m) => { sh.line(m([[-98, -72], [-60, -66], [-30, -68]]), { col: '#f0c27a', w: .7 }); sh.shape(m([[-66, -62, 1], [-40, -62, 1], [-41, -50], [-53, -45], [-65, -50]]), '#7fa3d9', { w: .7 }); button(sh, m, -53, -57, '#f0c27a', 2.4); [-74, -56, -38].forEach(y => button(sh, m, -29, y, '#f0c27a', 2.4)); }, -23)(sh, M); const m = p => p.map(M); both(f => sh.shape(m(f([[-88, -110], [-100, -97], [-60, -82], [-30, -66, 1], [-18, -84, 1], [-34, -94], [-60, -99]])), '#83a7dc')); } },
+      'Holiday shirt': { col: '#36b3a8', cap: '#36b3a8', sleeve: short('#36b3a8'),
+        suit: top('#36b3a8', (sh, m) => { [[-76, -66], [-30, -46], [34, -60], [82, -52], [-84, -44]].forEach(([x, y]) => { sh.line(m([[x - 14, y + 7], [x + 14, y - 7]]), { col: '#1f8a80', w: 1.5 }); flower(sh, m, x, y, 5.4, '#ff8fa8', '#ffe169'); }); sh.line(m([[4, -84], [4, 0]]), { w: .8 }); [-56, -42].forEach(y => button(sh, m, 10, y, '#fffdf8', 2.8)); }),
+        wear(sh, M) { points(sh, p => p.map(M), '#4cc6ba', 2); } },
+      'Trench coat': { long: 1, whole: 1, arm: '#d9b98a', sleeve: cuffs('#a98754'),
+        suit: top('#d9b98a', (sh, m) => { sh.shape(m([[-30, -100, 1], [38, -100, 1], [4, -58, 1]]), '#fffdf8', { w: .8 }); sh.line(m([[14, -58], [12, 0]]), { w: .8 }); [[-14, -52], [24, -52]].forEach(([x, y]) => button(sh, m, x, y, '#7a5238', 3)); sh.shape(m([[-140, -45, 1], [4, -40], [148, -45, 1], [148, -34, 1], [4, -29], [-140, -34, 1]]), '#c3a06c', { w: .85 }); sh.shape(m([[-6, -43, 1], [14, -43, 1], [14, -27, 1], [-6, -27, 1]]), '#ffe9a8', { w: .85 }); }, 1),
+        wear(sh, M) { const m = p => p.map(M); both(f => sh.shape(m(f([[-88, -112], [-101, -98], [-62, -84], [-40, -68, 1], [-28, -74, 1], [2, -56, 1], [-24, -92, 1], [-56, -100]])), '#c3a06c')); } },
+      Apron: { long: 1, suit(sh, M) { const a = [[-46, -72, 1], [0, -68], [48, -72, 1], [58, -44], [54, -8, 1], [-54, -8, 1], [-58, -44]].map(M); sh.inside(BODY.map(M), () => { sh.shape(a, '#fff'); sh.shape([[-20, -46, 1], [24, -46, 1], [22, -26], [2, -21], [-18, -26]].map(M), '#fff', { w: .7 }); }); } },
+      'Frog suit': { whole: 1, arm: '#8cc152', suit: suit('#8cc152', (sh, M) => sh.fill([[-40, -62], [4, -74], [52, -62], [60, -6], [-50, -6]].map(M), '#d9ecae')) },
+      'Strawberry suit': { whole: 1, arm: '#ef5160', suit: suit('#ef5160', (sh, M) => { for (let r = 0; r < 9; r++) for (let q = -3; q <= 3; q++) { const p = M([q * 34 + (r % 2 ? 17 : 0), -230 + r * 25]); sh.blob(p[0], p[1], 2.6, 4.4, '#ffe08a'); } }) },
+      'Bee suit': { whole: 1, arm: '#3e3a42', suit: suit('#ffcf3f', (sh, M) => [-58, -22, -206].forEach(y => sh.fill([[-130, y - 9, 1], [0, y - 5], [130, y - 9, 1], [130, y + 9, 1], [0, y + 13], [-130, y + 9, 1]].map(M), '#3e3a42'))),
+        back(sh, t) { [-1, 1].forEach(d => { const w = Math.sin(t * 30) * 6; sh.shape([[d * 70, -96], [d * 112, -150 - w], [d * 158, -146 - w], [d * 156, -106], [d * 112, -84]], '#dff2fb'); }); } },
+      'Seaweed belt': { long: 1, suit(sh, M) { sh.inside(BODY.map(M), () => sh.shape([[-130, -62, 1], [0, -58], [130, -62, 1], [130, -34, 1], [0, -30], [-130, -34, 1]].map(M), '#2f4a3c')); } },
+      'Wizard cape': { col: '#5b4a9c', back(sh) { sh.shape([[-70, -100, 1], [0, -110], [74, -100, 1], [112, -40], [124, -4, 1], [0, -10], [-120, -4, 1], [-108, -40]], '#5b4a9c'); } },
+      'Space suit': { whole: 1, arm: '#f4f6f8', suit(sh, M) { sh.inside(BODY.map(M), () => { sh.shape([[-130, -84, 1], [0, -74], [130, -84, 1], [130, 20, 1], [-130, 20, 1]].map(M), '#f4f6f8'); sh.shape([[-24, -58, 1], [28, -58, 1], [28, -32, 1], [-24, -32, 1]].map(M), '#cfd8df', { w: .8 }); [['#e2402f', -12], ['#ffd84a', 2], ['#5a8dee', 16]].forEach(([c, x]) => { const p = M([x, -45]); sh.dot(p[0], p[1], 4.5, c); }); }); } },
+    },
+    Bottoms: {
+      Jeans: { col: '#5d80b8', suit: pants('#5d80b8', pockets('#47689c')) },
+      Dungarees: { col: '#5d80b8', suit(sh, M) { const m = p => p.map(M); sh.inside(BODY.map(M), () => { both(f => sh.shape(m(f([[-39, -87, 1], [-27, -86, 1], [-22, -66, 1], [-33, -64, 1]])), '#5d80b8', { w: .85 })); sh.shape(m([[-140, -46, 1], [-36, -44, 1], [-32, -71, 1], [40, -71, 1], [44, -44, 1], [148, -46, 1], [148, 0, 1], [-140, 0, 1]]), '#5d80b8'); sh.shape(m([[-14, -60, 1], [22, -60, 1], [20, -42], [4, -38], [-12, -42]]), '#6f93cb', { w: .75 }); button(sh, m, -27, -66, '#ffe9a8', 3.6); button(sh, m, 35, -66, '#ffe9a8', 3.6); }); } },
+      'Black jeans': { col: '#474a5a', suit: pants('#474a5a', pockets('#6b6f84')) },
+      'Black joggers': { col: '#474a5a', suit: pants('#474a5a', string('#ffffff')) },
+      'Grey trousers': { col: '#7d8294', suit: pants('#7d8294', (sh, m) => sh.line(m([[4, -34], [4, 0]]), { col: '#5a5d6b', w: .8 })) },
+      'Brown cords': { col: '#7a5238', suit: pants('#7a5238', (sh, m) => { for (let x = -92; x <= 100; x += 12) sh.line(m([[x, -40], [x, 0]]), { col: '#94694b', w: .8 }); }) },
+      'Cream trousers': { col: '#f3e2bd', suit: pants('#f3e2bd', string('#c9a86a')) },
+      'Pyjama bottoms': { col: '#b9d4f3', suit: pants('#b9d4f3', (sh, m) => [[-80, -24], [-48, -16], [-20, -25], [30, -17], [60, -26], [86, -18]].forEach(([x, y], i) => { const p = m([[x, y]])[0]; if (i % 2) sh.fill(star(p[0], p[1], 6), '#fff3b0'); else { sh.dot(p[0], p[1], 5, '#ffffff'); sh.dot(p[0] + 2.8, p[1] - 1.3, 4.2, '#b9d4f3'); } })) },
+      'Gym shorts': { col: '#474a5a', short: 1, suit: pants('#474a5a', (sh, m) => sh.line(m([[-140, -31], [4, -26], [148, -31]]), { col: '#fff', w: .8 })) },
+    },
+    Shoes: {
+      'Red trainers': { col: '#ef5160' }, 'White trainers': { col: '#fffdf8' }, 'Blue trainers': { col: '#5b93f0' }, 'Brown shoes': { col: '#7a5238' }, Sandals: { col: '#c98b52' }, 'Pink slippers': { col: '#ff9fc0' },
+      'Brown boots': { col: '#7a5238', boots: 1 }, 'Red wellies': { col: '#ef5160', boots: 1, legs: '#ef5160' },
+    },
+    };
+})();
+// Whole outfits, which is how the neighbours dress. Some share a piece.
+const SETS = {
+  None: [], Ninja: ['Ninja headband'], Chef: ['Chef hat', 'Apron'], Frog: ['Frog eyes', 'Frog suit'], Strawberry: ['Strawberry leaves', 'Strawberry suit'], Bee: ['Bee feelers', 'Bee suit'], Sushi: ['Salmon slice', 'Seaweed belt'], Wizard: ['Wizard hat', 'Wizard cape'], Pirate: ['Pirate hat'],
+  Puffer: ['Puffer vest'], 'Striped tee': ['Striped tee', 'Jeans', 'Red trainers'], Hoodie: ['Hoodie', 'Black joggers', 'White trainers'], Dungarees: ['Yellow tee', 'Dungarees', 'Red trainers'], Raincoat: ['Raincoat', 'Red wellies'], Office: ['Shirt and tie', 'Grey trousers', 'Brown shoes'],
+  Scarf: ['Jumper and scarf', 'Brown cords', 'Brown boots'], 'Gym kit': ['Sweatband', 'Gym tee', 'Gym shorts', 'Blue trainers'], Pyjamas: ['Pyjama top', 'Pyjama bottoms', 'Pink slippers'], 'Summer dress': ['Straw hat', 'Summer dress', 'Sandals'], 'Denim jacket': ['Denim jacket', 'Black jeans', 'White trainers'],
+  'Holiday shirt': ['Holiday shirt', 'Cream trousers', 'Sandals'], 'Trench coat': ['Trench coat', 'Black jeans', 'Brown shoes'], 'Green cap': ['Green cap'], 'Ice cream': ['Ice cream hat'], Astronaut: ['Space helmet', 'Space suit'],
 };
+// Puts pieces together into one outfit for drawCat.
+function together(names) {
+  const [h, u, b, s] = Object.values(PIECES).map(P => P[names.find(n => P[n])] || {}), all = (...f) => (f = f.filter(Boolean)).length ? (...a) => f.forEach(q => q(...a)) : null;
+  return { back: u.back, suit: all(...(u.long ? [b.suit, u.suit] : [u.suit, b.suit])), wear: u.wear, top: h.top, onFace: h.onFace, hat: h.hat, tall: h.tall, arm: u.arm, cuff: u.cuff, sleeve: u.sleeve, cap: u.cap,
+    legs: s.legs || (b.short ? null : b.col), lap: b.col || (u.whole ? u.arm : null), shoes: s.col, boots: s.boots, cloth: u.col || u.arm, long: u.long || u.whole, pants: b.col };
+}
+const OUTFITS = Object.fromEntries(Object.entries(SETS).map(([n, l]) => [n, together(l)])), mixed = {};
+// What a cat has on is one word: the name of a whole outfit, or its pieces with a + before each, like +Hoodie+Jeans.
+const outfit = f => OUTFITS[f] || (f && f[0] === '+' ? mixed[f] || (mixed[f] = together(f.slice(1).split('+'))) : OUTFITS.None);
+const piecesOf = f => f && f[0] === '+' ? f.slice(1).split('+') : SETS[f] || [];
+// Two cats look dressed alike when they have the same hat or the same top. Plenty of cats have the same jeans.
+const alike = (f, g) => { const G = piecesOf(g); return piecesOf(f).some(n => (PIECES.Hat[n] || PIECES.Top[n]) && G.includes(n)); };
 
 // ---------- accessories ----------
 // Things only your own cat can have. They go with the cat, not with the outfit, so it keeps them on in every pose and with any clothes.
@@ -430,7 +455,7 @@ const act = (t, a, b, c, d) => keys(t, [[a - .16, 0], [a, -.07], [b, 1.06], [b +
 // ---------- the cat ----------
 function drawCat(sh, catName, outfitName, t, o = {}) {
   const c = typeof catName === 'object' ? catName : CATS[catName] || CATS.Marmalade; TURN = headTurn(clamp(o.turn || 0, -1, 1), clamp(o.pitch || 0, -1, 1));
-  const fit = OUTFITS[outfitName] || {};
+  const fit = outfit(outfitName);
   BODY = o.body ? o.body.map(TURN.ears) : (c.body || B.head).map(q => c.body && (fit.arm || fit.sleeve) && Math.abs(q[0]) > 98 && q[1] > -100 ? [Math.sign(q[0]) * 97, q[1]] : q).map(TURN.ears);   // clothes flatten the fluff under them
   const sy = o.sy || 1, sx = o.sx || 1 / sy, lean = o.lean || 0;
   const M = q => [q[0] * sx - q[1] * lean, q[1] * sy, q[2]], tilt = lean * 40;
@@ -492,11 +517,11 @@ const puff = (sh, x, y, r) => sh.shape([[x - r, y], [x - r * .8, y - r * .8], [x
 // Sitting down: haunches either side, the back feet poking out, front paws together and the tail curled round.
 // Takes the same options as drawCat, so the paws can hold something instead.
 function sit(sh, cat, fit, t, o = {}) {
-  const c = typeof cat === 'object' ? cat : CATS[cat] || CATS.Marmalade, F = OUTFITS[fit] || {}, toe = F.shoes || c.paws || c.base, w = Math.sin(t * 1.7), flick = Math.max(0, Math.sin(t * 5)) * (t % 4 > 3 ? 1 : 0);
-  const side = d => F.legs || F.arm || (d < 0 ? (c.armL ? c.armLc || c.coat : c.base) : (c.armR ? c.armRc || c.coat : c.base));
+  const c = typeof cat === 'object' ? cat : CATS[cat] || CATS.Marmalade, F = outfit(fit), toe = F.shoes || c.paws || c.base, w = Math.sin(t * 1.7), flick = Math.max(0, Math.sin(t * 5)) * (t % 4 > 3 ? 1 : 0);
+  const side = d => F.lap || (d < 0 ? (c.armL ? c.armLc || c.coat : c.base) : (c.armR ? c.armRc || c.coat : c.base));
   group(sh, 'translate(0 14)', () => drawCat(sh, cat, fit, t, { S: [[-34, -66], [36, -66]], L: [-17, -20], R: [19, -20], bend: [5, -5], ...o, legs: [], tail: false, sy: (o.sy || 1) * .96, sx: o.sx || 1.02,
     hold: (R, L, W) => {
-      [-1, 1].forEach(d => { const P = [[d * 34, -18], [d * 36, -44], [d * 58, -62], [d * 84, -58], [d * 101, -36], [d * 98, -14], [d * 66, -8]]; sh.fill(P, side(d)); if (c.painted && !F.legs && !F.arm) sh.inside(P, () => c.draw.forEach(q => q(sh))); sh.line(P, { closed: true }); sh.shape([[d * 34, -14], [d * 40, -26], [d * 58, -28], [d * 74, -20], [d * 74, -10], [d * 52, -7]], toe); if (!F.shoes) [46, 55].forEach(x => sh.line([[d * x, -9], [d * (x - 1), -16]], { w: .65 })); });
+      [-1, 1].forEach(d => { const P = [[d * 34, -18], [d * 36, -44], [d * 58, -62], [d * 84, -58], [d * 101, -36], [d * 98, -14], [d * 66, -8]]; sh.fill(P, side(d)); if (c.painted && !F.lap) sh.inside(P, () => c.draw.forEach(q => q(sh))); sh.line(P, { closed: true }); sh.shape([[d * 34, -14], [d * 40, -26], [d * 58, -28], [d * 74, -20], [d * 74, -10], [d * 52, -7]], toe); if (!F.shoes) [46, 55].forEach(x => sh.line([[d * x, -9], [d * (x - 1), -16]], { w: .65 })); });
       if (o.hold) o.hold(R, L, W);
     }, over: (R, L, W) => {
       const T = curve([[-92, -26], [-116, -10], [-92, 7], [-46, 11], [-4, 9 - flick * 3], [30 + w * 4, 1 - flick * 16]]), tw = c.tailW ? [20, 24] : [17, 16]; limb(sh, flat(T), tw[0], tw[1], c.coat, { round: 1, tip: c.tip || c.base, marks: c.plainTail ? null : c.tailMarks ? (m, nn) => c.tailMarks(sh, m, nn) : (m, nn) => { for (let i = 6; i < m.length - 4; i += 9) sh.line([[m[i][0] + nn[i][0] * 20, m[i][1] + nn[i][1] * 20], [m[i][0] - nn[i][0] * 20, m[i][1] - nn[i][1] * 20]], { col: c.dark, w: 1.5 }); } });
@@ -507,11 +532,11 @@ function sit(sh, cat, fit, t, o = {}) {
 // Sitting on a chair the way a person does: bottom on the seat, which is y=0, and two short legs that stick out over the edge and keep still.
 const hook = { front: null };   // drawn between the lap and the paws, for a desk
 function seat(sh, cat, fit, t, o = {}) {
-  const c = typeof cat === 'object' ? cat : CATS[cat] || CATS.Marmalade, F = OUTFITS[fit] || {}, toe = F.shoes || c.paws || c.base, w = Math.sin(t * 1.7);
-  const side = d => F.legs || F.arm || (d < 0 ? (c.armL ? c.armLc || c.coat : c.base) : (c.armR ? c.armRc || c.coat : c.base));
+  const c = typeof cat === 'object' ? cat : CATS[cat] || CATS.Marmalade, F = outfit(fit), toe = F.shoes || c.paws || c.base, w = Math.sin(t * 1.7);
+  const side = d => F.lap || (d < 0 ? (c.armL ? c.armLc || c.coat : c.base) : (c.armR ? c.armRc || c.coat : c.base));
   const leg = d => {
     const x = d * 38, P = [[x - 21, 8, 1], [x - 21, -14], [x - 17, -26], [x, -32], [x + 17, -26], [x + 21, -14], [x + 21, 8, 1]];
-    sh.fill(P, side(d)); if (c.painted && !F.legs && !F.arm) sh.inside(P, () => c.draw.forEach(q => q(sh))); sh.line([[x - 21, 8], [x - 21, -14], [x - 17, -26]]); sh.line([[x + 21, 8], [x + 21, -14], [x + 17, -26]]);
+    sh.fill(P, side(d)); if (c.painted && !F.lap) sh.inside(P, () => c.draw.forEach(q => q(sh))); sh.line([[x - 21, 8], [x - 21, -14], [x - 17, -26]]); sh.line([[x + 21, 8], [x + 21, -14], [x + 17, -26]]);
     const f = x + d * 2;
     sh.shape([[f - 19, 3], [f - 23, 12], [f - 18, 20], [f, 22], [f + 18, 20], [f + 23, 12], [f + 19, 3], [f, -1]], toe); if (!F.shoes) [-7, 7].forEach(q => sh.line([[f + q, 21], [f + q, 13]], { w: .65 }));
   };
@@ -648,7 +673,7 @@ const ACTIONS = {
   } },
 };
 
-const faceView = fit => { const top = Math.min(-272, (OUTFITS[fit] || {}).tall || 0), h = -16 - top; return [-h * .625, top, h * 1.25, h].map(f1); };
+const faceView = fit => { const top = Math.min(-272, outfit(fit).tall || 0), h = -16 - top; return [-h * .625, top, h * 1.25, h].map(f1); };
 
 const seed = t => 1 + Math.floor(t * 6) % 3, sheet = (t, still) => new Sheet(B.pen, INK, still ? 1 : seed(t));
 const CLOTHES = ['Puffer', 'Striped tee', 'Hoodie', 'Dungarees', 'Raincoat', 'Office', 'Scarf', 'Gym kit', 'Pyjamas', 'Summer dress', 'Denim jacket', 'Holiday shirt', 'Trench coat', 'Green cap'];
@@ -656,7 +681,7 @@ root.Marker = {
   EXTRAS, kit: { worn, earAt, keys, swing, ARC, arcTo, act, drawCat, side, EDGE, elbow, fry, sit, seat, hook, shadow, puff, star, heart, group, B, INK },   // used by game.js
   CLOTHES,
   HUES, PATTERNS, paint, FUNKY: [...Object.keys(FUNKY), 'Confetti'],
-  CATS, OUTFITS, EXPR, ACTIONS, faceView,
+  CATS, OUTFITS, PIECES, SETS, outfit, alike, EXPR, ACTIONS, faceView,
   FACEVIEW: [-160, -272, 320, 256], VIEW: [-206, -390, 412, 412],
   face(name, t, cat, fit, still) { const sh = sheet(t, still); drawCat(sh, cat, fit, t, { face: name, sy: 1 + .01 * Math.sin(t * 3.9), look: [0, 0], blink: typeof EXPR[name].eye === 'object' }); return sh.out.join(''); },
   action(name, t, cat, fit, still) { const A = ACTIONS[name], sh = sheet(t, still); t = ((t % A.len) + A.len) % A.len; A.draw(sh, cat, fit === 'Auto' || !fit ? A.fit || 'None' : fit, t); return sh.out.join(''); },

@@ -4,9 +4,9 @@
 (function (root) {
 'use strict';
 const Ink = root.Ink || require('./ink.js').Ink, M = root.Marker || require('./marker.js').Marker, House = root.House || require('./house.js').House, Food = root.Food || require('./food.js').Food;
-const { lerp, TAU, rotAt, f1, ease, span } = Ink.kit, { star, heart, group, drawCat, shadow } = M.kit, { put, mug } = House, { box, each, plant, sock, slab, sky, paw } = House.kit;
+const { alike } = M, { lerp, TAU, rotAt, f1, ease, span } = Ink.kit, { star, heart, group, drawCat, shadow } = M.kit, { put, mug } = House, { box, each, plant, sock, slab, sky, paw } = House.kit;
 const RED = '#e2543a', CORAL = '#f07a5e', PINK = '#f7a6c2', ROSE = '#ef5160', BLUE = '#5a8dee', SKY = '#bfe6f7', YEL = '#ffd84a', CREAM = '#fff6e6', WOOD = '#c98b52', DWOOD = '#a9693c', GREEN = '#4f9d62', LGREEN = '#7cc47f', MINT = '#8fd6bd', LILAC = '#b9a5ec', PURPLE = '#6f5cc0', GREY = '#c9d2d8', DARK = '#4b4a57', GLASS = '#d8f0f8', GLOW = '#ffe08a', NAVY = '#2c3568';
-const PLACES = { Woods: -1120, 'Picnic lawn': -560, Park: 0, Shops: 560, 'Café': 1120, 'Front yard': 1680 }, BASE = -48, KERB = 62;
+const PLACES = { Woods: -1120, 'Picnic lawn': -560, Park: 0, Shops: 560, Arcade: 1120, 'Café': 1680, 'Front yard': 2240 }, BASE = -48, KERB = 62;
 
 // Things that shine at night. They are drawn after everything else has been darkened.
 let lights = [];
@@ -100,7 +100,7 @@ function backdrop(sh, x0, x1, night) {
   if (night) for (let i = Math.floor(x0 / 47); i * 47 < x1; i++) { const h = Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1, g = Math.abs(Math.sin(i * 78.2) * 1258.5) % 1; if (i % 5) sh.dot(i * 47 + g * 30, -740 + h * 400, 1.6 + g * 1.8, '#fff3b0'); else sh.fill(star(i * 47, -740 + h * 380, 6), '#fff3b0'); }
   if (x0 < 260 && x1 > 0) { if (night) lights.push(() => sh.fill([[132, -482, 1], [108, -474], [98, -452], [108, -428], [132, -421], [154, -434, 1], [132, -437], [118, -454], [122, -472]], '#fff3b0')); else sh.oval(128, -452, 30, 30, YEL); }
   const cloud = (x, y, k) => sh.fill([[-58, 10], [-46, -8], [-24, -12], [-10, -30], [16, -28], [28, -12], [50, -10], [60, 10], [0, 15]].map(p => [x + p[0] * k, y + p[1] * k]), night ? '#5564a4' : '#ffffff');
-  [[-460, -600, 1], [-700, -500, .8], [-930, -640, 1.1], [-1180, -540, .9], [-1400, -600, 1], [-600, -780, 1], [-1040, -810, .9], [-1560, -520, 1.1], [-190, -560, 1.1], [60, -640, .8], [330, -520, .9], [640, -600, 1.2], [820, -500, .7], [1010, -610, 1], [1290, -540, .9], [1500, -480, 1.1], [1770, -600, .9], [-120, -790, .9], [420, -730, 1.1], [900, -800, .8], [1190, -740, 1], [1620, -780, 1.1]].forEach(c => c[0] > x0 - 90 && c[0] < x1 + 90 && cloud(...c));
+  [[-460, -600, 1], [-700, -500, .8], [-930, -640, 1.1], [-1180, -540, .9], [-1400, -600, 1], [-600, -780, 1], [-1040, -810, .9], [-1560, -520, 1.1], [-190, -560, 1.1], [60, -640, .8], [330, -520, .9], [640, -600, 1.2], [820, -500, .7], [1010, -610, 1], [1290, -540, .9], [1500, -480, 1.1], [1770, -600, .9], [-120, -790, .9], [420, -730, 1.1], [900, -800, .8], [1190, -740, 1], [1620, -780, 1.1], [2060, -520, 1], [2330, -600, 1.1], [1960, -780, .9], [2400, -790, 1]].forEach(c => c[0] > x0 - 90 && c[0] < x1 + 90 && cloud(...c));
   const wave = (y, a, w, p, c) => { const P = [[x0 - 10, 0, 1]]; for (let x = x0 - 10; x <= x1 + 40; x += 40) P.push([x, y + Math.sin(x / w + p) * a + Math.sin(x / w * 2.3 + p) * a * .4]); P.push([x1 + 40, 0, 1]); sh.fill(P, c); };
   wave(-196, 34, 150, 1, night ? '#35568a' : '#a9dcc9');
   // far-off houses
@@ -121,7 +121,7 @@ function ground(sh, x0, x1) {
     for (let x = Math.ceil(Math.max(x0 - 60, E + 160) / 96) * 96; x < x1 + 30; x += 96) sh.fill([[x + 4, 142, 1], [x + 52, 142, 1], [x + 49, 151, 1], [x, 151, 1]], '#ffffff'); }
 }
 
-// ---------- the four places. x is counted from the middle of each. ----------
+// ---------- the places. x is counted from the middle of each. ----------
 const SCENE = {
   Woods(sh, night) {
     grove(sh, [[-262, .8, 1], [-196, .62, 0], [-132, .84, 1], [-60, .7, 1], [6, .66, 0], [78, .86, 1], [152, .7, 0], [214, .8, 1], [276, .64, 0]]);
@@ -172,6 +172,19 @@ const SCENE = {
     awning(sh, c - 6, d + 6, -264, ROSE, '#ffffff', 9, 40);
     lamp(sh, 276, 2);
   },
+  Arcade(sh, night) {
+    const a = -262, b = 150, C = '#7f9ff0'; tree(sh, 226, -58, .98, '#8ccf80', '#5fae6a'); bush(sh, 172, -52, .62); sh.shape(box(a, -452, b, BASE), C); bricks(sh, a, b, -446, -318, '#5f80d8'); sh.shape(box(a - 10, -470, b + 10, -448), YEL);
+    // the sign on the roof, with bulbs that light up after dark
+    const S = [[-216, -474, 1], [-216, -536], [-196, -560], [-56, -574], [84, -560], [104, -536], [104, -474, 1]], bulbs = [...Array(15).keys()].map(i => { const k = i / 14; return [lerp(-196, 84, k), -548 - 12 * Math.sin(k * Math.PI)]; }), sign = () => { sh.fill(star(-150, -508, 20), YEL); sh.fill(heart(38, -508, 18), PINK); paw(sh, -56, -506, 27, '#ffffff'); };
+    [-160, 48].forEach(x => sh.shape(box(x - 5, -482, x + 5, -466), DARK, { w: .8 })); sh.shape(S, PURPLE); sign(); bulbs.forEach(([x, y]) => sh.oval(x, y, 5, 5, CREAM, { w: .6 })); lights.push(() => { haze(sh, -56, -512, 150); sh.shape(S, '#8a74e0'); sign(); bulbs.forEach(([x, y], i) => sh.oval(x, y, 5.4, 5.4, i % 2 ? '#fff3b8' : '#ffb7cf', { w: .6 })); });
+    [[-236, -170], [-88, -24], [58, 124]].forEach(([p, q], i) => win(sh, p, -424, q, -346, { nx: 2, ny: 2, in: () => drapes(sh, p, -424, q, -346, [PINK, YEL, PINK][i]) }));
+    // a claw machine in one window and an old game in the other
+    win(sh, -246, -204, -112, -90, { trim: YEL, sill: false, in: () => { sh.shape(box(-222, -196, -136, -78), ROSE, { w: .9 }); sh.shape(box(-214, -184, -144, -112), SKY, { w: .8 }); sh.line([[-184, -184], [-184, -160]], { w: .9 }); sh.line([[-194, -146], [-190, -160], [-178, -160], [-174, -146]], { w: 1.1 }); [[-204, YEL], [-186, PINK], [-168, MINT], [-153, LILAC]].forEach(([x, c]) => { sh.oval(x, -120, 10, 9, c, { w: .7 }); sh.dot(x - 3, -122, 1.3); sh.dot(x + 3, -122, 1.3); }); } });
+    win(sh, 26, -204, 132, -90, { trim: YEL, sill: false, in: () => { sh.shape([[46, -78, 1], [42, -192, 1], [114, -192, 1], [110, -78, 1]], MINT, { w: .9 }); sh.shape(box(52, -180, 104, -132), NAVY, { w: .8 }); fishy(sh, 76, -156, .5, YEL); sh.shape(box(40, -124, 116, -112), YEL, { w: .8 }); sh.oval(64, -128, 5, 5, ROSE, { w: .6 }); } });
+    [[-246, -112], [26, 132]].forEach(([p, q]) => sh.shape(box(p, -78, q, -54), '#5f80d8', { w: .8 })); door(sh, -44, 96, 164, ROSE, { trim: YEL, sign: (x, y) => { sh.oval(x, y, 17, 17, '#fff', { w: .7 }); paw(sh, x, y + 1, 11, ROSE); } }); awning(sh, a - 6, b + 6, -274, ROSE, YEL, 11, 42);
+    // the sweets machine outside
+    put(sh, 176, -30, .92, () => { sh.shape([[-20, 0, 1], [-7, -10], [-7, -52, 1], [7, -52, 1], [7, -10], [20, 0, 1]], DARK, { w: .9 }); sh.shape([[-22, -50, 1], [22, -50, 1], [17, -82, 1], [-17, -82, 1]], RED); sh.shape(box(-7, -68, 7, -57), CREAM, { w: .6 }); sh.oval(0, -106, 27, 27, '#eaf7fc'); [[-12, -94, ROSE], [2, -90, YEL], [14, -97, BLUE], [-4, -105, GREEN], [-17, -107, YEL], [9, -111, PINK], [-8, -118, BLUE]].forEach(([x, y, c]) => sh.oval(x, y, 6, 6, c, { w: .5 })); sh.shape(box(-12, -138, 12, -130), RED, { w: .8 }); }); lamp(sh, 284, 2);
+  },
   'Café'(sh, night) {
     const a = -262, b = 26; chimney(sh, -200, -496, 52); sh.shape(box(a, -484, b, BASE), '#9fd3c0'); bricks(sh, a, b, -478, -300, '#7db9a4'); sh.shape(box(a - 10, -500, b + 10, -480), CREAM); each(9, i => sh.shape(box(a + 6 + i * 32, -480, a + 20 + i * 32, -470), CREAM, { w: .7 }));
     [[-240, -174], [-150, -84], [-60, 6]].forEach(([p, q], i) => { win(sh, p, -440, q, -346, { nx: 2, ny: 2, out: i === 2, in: () => drapes(sh, p, -440, q, -346, [YEL, CORAL, YEL][i]) }); blooms(sh, p - 2, q + 2, -334, CORAL); });
@@ -207,7 +220,7 @@ const FOLK = [
   { place: 'Woods', cat: 'Miso', fits: ['Green cap', 'Raincoat', 'Dungarees', 'Hoodie'], at: [-206, 12, .56], days: [[['play', 'Film camera', 12], ['action', 'Look around', 5.2]], [['play', 'Journal', 18], ['action', 'Sit', 6]]] },
   { place: 'Picnic lawn', cat: 'Biscuit', fits: ['Summer dress', 'Scarf', 'Dungarees'], at: [-228, 6, .54], days: [[['eat', 'Onigiri', 6.4], ['life', 'Sip coffee', 5.6], ['action', 'Sit', 6]], [['play', 'Guitar', 14.4], ['eat', 'Strawberry shortcake', 6.4], ['action', 'Sit', 6]], [['play', 'Board game', 16], ['eat', 'Crisps', 6.4]]] },
   { place: 'Picnic lawn', cat: 'Olive', fits: ['Holiday shirt', 'None', 'Striped tee', 'Denim jacket'], at: [-32, 6, .54], days: [[['action', 'Sit', 6], ['eat', 'Strawberry shortcake', 6.4], ['life', 'Relax', 12]], [['eat', 'Chocolate sticks', 6.4], ['life', 'Loaf', 12], ['eat', 'Strawberry milk', 6.4]], [['life', 'Read', 14], ['eat', 'Onigiri', 6.4]]] },
-  { place: 'Woods', cat: 'Pickle', fits: ['Frog', 'Bee', 'Green cap'], at: [196, 88, .54], front: true, days: [[['life', 'Belly up', 20], ['life', 'Loaf', 12]], [['play', 'Yo-yo', 12], ['action', 'Sit', 12]], [['life', 'Dance', 9.6], ['action', 'Sit', 8], ['play', 'Record player', 12.8]]] },
+  { place: 'Arcade', cat: 'Pickle', fits: ['Frog', 'Bee', 'Green cap'], at: [214, 12, .56], days: [[['life', 'Belly up', 20], ['life', 'Loaf', 12]], [['play', 'Yo-yo', 12], ['action', 'Sit', 12]], [['life', 'Dance', 9.6], ['action', 'Sit', 8], ['play', 'Record player', 12.8]]] },
   { place: 'Park', cat: 'Ragdoll', fits: ['Scarf', 'Hoodie', 'Denim jacket', 'Puffer'], at: [160, -74, .62], chair: true, days: [[['life', 'Read', 21], ['life', 'Relax', 12], ['eat', 'Croissant', 6.4]], [['play', 'Game console', 18], ['life', 'Relax', 12], ['eat', 'Onigiri', 6.4]], [['life', 'Sip coffee', 11.2], ['play', 'Journal', 18], ['life', 'Relax', 12]]] },
   { place: 'Park', cat: 'Watermelon', fits: ['Raincoat', 'None', 'Striped tee'], at: [-206, 14, .52], days: [[['life', 'Fish', 24], ['action', 'Sit', 8]], [['life', 'Fish', 16], ['life', 'Loaf', 12], ['life', 'Fish', 8]]] },
   { place: 'Park', cat: 'Tabby', fits: ['None', 'Bee', 'None', 'Frog', 'Scarf'], at: [146, 78, .56], front: true, days: [[['life', 'Belly up', 20], ['life', 'Loaf', 24]], [['life', 'Loaf', 24], ['action', 'Sit', 12], ['eat', 'Milk', 6.4]]] },
@@ -228,6 +241,7 @@ const by = cat => FOLK.find(f => f.cat === cat), NIGHT = [
   { ...by('Olive'), fits: ['Denim jacket', 'Puffer', 'None'], off: 0, days: [[['life', 'Stargaze', 24], ['eat', 'Milk', 6.4], ['action', 'Sit', 5.6]], [['life', 'Stargaze', 24], ['action', 'Sit', 12]], [['life', 'Stargaze', 24], ['eat', 'Chocolate sticks', 6.4], ['action', 'Sit', 5.6]]] },
   { ...by('Watermelon'), fits: ['Raincoat', 'None', 'Striped tee'], over: lantern },
   { ...by('Sorbet'), over: (sh, name, t) => { cart(sh, name, t); haze(sh, -263, -137, 58); } },
+  { ...by('Miso'), place: 'Arcade', fits: ['Hoodie', 'Raincoat', 'Dungarees'], days: [[['play', 'Game console', 18], ['action', 'Sit', 6]], [['play', 'Film camera', 12], ['action', 'Look around', 5.2], ['play', 'Yo-yo', 9.6]]] },
   { place: 'Shops', cat: 'Pickle', fits: ['Frog', 'Bee', 'Scarf'], at: [-32, -42, .56], days: [[['life', 'Eat a skewer', 6], ['action', 'Look around', 5.2], ['stand', '', 5]], [['action', 'Look around', 5.2], ['life', 'Eat a skewer', 12], ['life', 'Laugh', 2]]] },
   { ...by('Siamese'), days: [[['play', 'Laptop', 20], ['life', 'Sip coffee', 5.6], ['play', 'Laptop', 10]], [['play', 'Laptop', 25], ['life', 'Relax', 12]]] },
   by('Tuxedo'),
@@ -266,19 +280,19 @@ const stick3 = sh => { sh.line([[0, 34], [0, -36]], { w: 1.8, col: '#d9a566' });
 function bakes(sh, name) { sh.shape(box(128, -112, 256, -94), WOOD, { w: .8 }); croissant(sh, 150, -118, .72); if (name !== 'Knead') put(sh, 192, -112, .62, () => slab(sh, 0, 0, '#ffd9a0', PINK)); loaf(sh, 232, -112, .62); sh.line(box(128, -198, 256, -94), { closed: true, w: 1.1 }); }
 // Cats on their way somewhere: along the far side of the pavement, along the near side, and Soot on the road. They go one way, are gone for a bit, and come back the other way.
 // Whoever walks past is somebody else each time.
-const START = -1580, END = 2120, WALKERS = [{ y: -22, k: .58, v: 72, gap: 9, off: 14, late: true }, { y: 46, k: .72, v: 88, gap: 24, off: 47, front: true, late: true }];
+const START = -1580, END = 2680, WALKERS = [{ y: -22, k: .58, v: 72, gap: 9, off: 14, late: true }, { y: 46, k: .72, v: 88, gap: 24, off: 47, front: true, late: true }];
 const PASSERS = ['Plum', 'Odd socks', 'Bubblegum', 'Galaxy', 'Grape', 'Confetti'], WEAR = ['Hoodie', 'Raincoat', 'Striped tee', 'Holiday shirt', 'Puffer', 'Denim jacket', 'Summer dress', 'None', 'Frog', 'Scarf', 'Bee'];
 // On the road it is Soot on a skateboard and Marmalade on a bicycle by turns, there and back each.
 const RIDERS = [{ cat: 'Soot', fit: 'Green cap', kind: 'play', name: 'Skateboard' }, { cat: 'Marmalade', fit: 'Striped tee', kind: 'life', name: 'Cycle' }];
 const SKATER = { k: .62, y: 94, v: 165, gap: 12, off: 5, turn: 470, down: 400 };   // the road comes up from the bottom at the corner, so that is where Soot comes from
 // How far along its way something is: how far, which way, and the number of the trip. Nothing when it is not about.
 const trip = (t, long, v, gap, off) => { const T = long / v + gap, n = Math.floor((t + off) / T), d = ((t + off) - n * T) * v; return d > long ? null : { d: n % 2 ? long - d : d, back: n % 2 === 1, n }; };
-// Nobody wears what your cat is wearing, so it is always the only one in that outfit.
-const unlike = (fit, mine) => fit === mine ? 'None' : fit;
+// Nobody has the same hat or top on as your cat, so it is always easy to spot.
+const unlike = (fit, mine) => alike(fit, mine) ? 'None' : fit;
 // The clocks of the ones on their way somewhere can be behind, because they stop for somebody. clocks has one for each of the two walkers and one for Soot.
 const nth = (l, i) => l[((i % l.length) + l.length) % l.length];
 function movers(t, me, late, mine, clocks, day = 0) {
-  const out = [], half = (l, i) => l.filter((_, j) => j % 2 === i), pool = i => half(PASSERS, i).filter(c => c !== me), wear = i => half(WEAR, i).filter(f => f !== mine);   // each walker has half of the cats and half of the clothes, so the two never look the same
+  const out = [], half = (l, i) => l.filter((_, j) => j % 2 === i), pool = i => half(PASSERS, i).filter(c => c !== me), wear = i => half(WEAR, i).filter(f => !alike(f, mine));   // each walker has half of the cats and half of the clothes, so the two never look the same
   WALKERS.forEach((w, i) => { if (late && !w.late) return; const T = clocks ? clocks[i] : t, p = trip(T, END - START, w.v, w.gap, w.off); if (p) out.push({ id: 'walker' + i, x: START + p.d, y: w.y, k: w.k, back: p.back, front: !!w.front, cat: nth(pool(i), p.n + day), fit: nth(wear(i), p.n + Math.floor(p.n / 3) + day * 2), kind: 'action', name: 'Walk', t: T * w.v / (123 * w.k) }); });
   const p = late ? null : trip(clocks ? clocks[2] : t, END - SKATER.turn + SKATER.down, SKATER.v, SKATER.gap, SKATER.off);
   if (p) { const R = nth(RIDERS, Math.floor(p.n / 2) + day), low = Math.max(0, SKATER.down - p.d) / SKATER.down; out.push({ id: 'skater', x: SKATER.turn - 72 * low + Math.max(0, p.d - SKATER.down), y: SKATER.y + 390 * low, k: SKATER.k, back: p.back, front: true, cat: me === R.cat ? 'Popsicle' : R.cat, fit: unlike(R.fit, mine), kind: R.kind, name: R.name, t }); }
@@ -294,7 +308,7 @@ const MEET = {
   Miso: { mine: { at: [-20, 8, .72] }, says: [['theirs', 'photo', .3, 2.2, [-8, -178]], ['mine', 'heart', 8.6, 10.2, [66, -206]]], does: [['life', 'Wave', 2.4], ['face', 'Happy', 6], ['life', 'Laugh', 2]], theirs: [['life', 'Wave', 2.4], ['play', 'Film camera', 6], ['life', 'Laugh', 2]] },
   Biscuit: { mine: { at: [-130, 18, .58] }, says: [['theirs', 'onigiri', .3, 2.2, [0, -170]], ['mine', 'heart', 8.9, 10.8, [0, -178]]], does: [['face', 'Happy', 2.4], ['eat', 'Onigiri', 6.4], ['face', 'Happy', 2.2]], theirs: [['face', 'Happy', 2.4], ['eat', 'Onigiri', 6.4], ['face', 'Happy', 2.2]], also: { Olive: [['face', 'Happy', 2.4], ['eat', 'Onigiri', 6.4], ['face', 'Happy', 2.2]] } },
   Olive: { mine: { at: [-130, 18, .58] }, says: [['theirs', 'cake', .3, 2.2, [0, -170]], ['mine', 'heart', 8.9, 10.8, [0, -178]]], does: [['face', 'Happy', 2.4], ['eat', 'Strawberry shortcake', 6.4], ['face', 'Happy', 2.2]], theirs: [['face', 'Happy', 2.4], ['eat', 'Strawberry shortcake', 6.4], ['face', 'Happy', 2.2]], also: { Biscuit: [['face', 'Happy', 2.4], ['eat', 'Strawberry shortcake', 6.4], ['face', 'Happy', 2.2]] } },
-  Pickle: { mine: { at: [84, 18, .66] }, says: [['theirs', 'note', .3, 2.2, [0, -170]], ['mine', 'note', 8.4, 10, [-70, -188]]], does: [['life', 'Wave', 2.4], ['life', 'Dance', 8]], theirs: [['life', 'Wave', 2.4], ['life', 'Dance', 8]] },
+  Pickle: { mine: { at: [92, 12, .66] }, says: [['theirs', 'note', .3, 2.2, [0, -170]], ['mine', 'note', 8.4, 10, [-70, -188]]], does: [['life', 'Wave', 2.4], ['life', 'Dance', 8]], theirs: [['life', 'Wave', 2.4], ['life', 'Dance', 8]] },
   Ragdoll: { mine: { at: [106, -74, .6], chair: true }, at: [212, -74, .62], says: [['theirs', 'book', .3, 2.2, [-6, -196]], ['mine', 'heart', 9.8, 11.6, [-40, -186]]],
     does: [['life', 'Wave', 2.4], ['life', 'Read', 7], ['life', 'Relax', 2.4]], theirs: [['life', 'Wave', 2.4], ['life', 'Read', 7, .6], ['life', 'Relax', 2.4]] },
   Tabby: { mine: { at: [42, 16, .62] }, says: [['mine', 'sun', .4, 2.2, [-76, -178]], ['theirs', 'heart', 9.6, 11.6, [30, -140]]],
@@ -413,6 +427,7 @@ const SIGHTS = {
   'Picnic lawn': { picnic: [44, -66, 232, 104], blossom: [-300, -360, 190, 300], flags: [-110, -236, 240, 80] },
   Park: { pond: [-262, 12, 230, 84], bench: [58, -140, 202, 122], tree: [-290, -345, 200, 290], apples: [-50, -290, 170, 230] },
   Shops: { postbox: [-302, -150, 66, 156], packs: [-268, -470, 262, 424], bakery: [6, -450, 274, 404] },
+  Arcade: { arcade: [-268, -576, 424, 530], sweets: [146, -160, 60, 134] },
   'Café': { table: [-196, -170, 180, 190], neighbours: [56, -460, 214, 414], cafe: [-268, -500, 300, 454] },
   'Front yard': { door: [150, -316, 126, 280], letterbox: [-162, -168, 92, 168], bins: [30, -116, 120, 96], washing: [-262, -300, 232, 122] },
 };
@@ -421,7 +436,7 @@ const SEAT = [-58, -44, .7];
 root.Town = { greets, other, HELLOS, kit: { win, drapes, blooms, croissant, loaf, fishy, table, seat, flags, basket, mushroom, bubble, PAINT, PASSERS, WEAR, nth, unlike, now, long, box }, outfits: (long, me, mine) => { const out = new Set([...FOLK, ...NIGHT].flatMap(f => f.fits.map(x => unlike(x, mine)))); for (let day = 0; day < 6; day++) for (let t = 0; t < long; t += 3) movers(t, me, false, mine, null, day).forEach(x => out.add(x.fit)); return [...out]; }, today, PLACES, FOLK, NIGHT, met, called, resident, guest, SIGHTS, SEAT, movers, folk, crowd, meet, MEET, CHAT,
   // One place without any cats. The ground and the hills are always drawn all the way along, so that they meet exactly at the edges.
   street(sh, name, night) {
-    const X = PLACES[name], x0 = -1820, x1 = 2400; lights = []; group(sh, `translate(${-X} 0)`, () => {
+    const X = PLACES[name], x0 = -1820, x1 = 2960; lights = []; group(sh, `translate(${-X} 0)`, () => {
       sh.k = 0; backdrop(sh, x0, x1, night); sh.k = 2000; ground(sh, x0, x1);
       Object.entries(PLACES).forEach(([n, x], i) => { if (Math.abs(x - X) < 600) { sh.k = 5000 * (i + 1); at(sh, x, () => SCENE[n](sh, night)); } });
       if (night) { sh.add(`<path d="M${x0} -960L${x1} -960L${x1} 360L${x0} 360Z" fill="${NAVY}" opacity="0.5"/>`); lights.forEach(f => f()); }

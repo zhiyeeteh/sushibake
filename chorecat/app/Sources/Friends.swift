@@ -133,6 +133,7 @@ struct FriendsView: View {
     var go: (String) -> Void
     var close: () -> Void
     @Environment(Store.self) private var store
+    @State private var messaging = false
     var body: some View {
         VStack(spacing: 0) {
             HStack { Text("Friends").font(Pen.title(34, .largeTitle)); Spacer(); Button("Done", action: close).buttonStyle(InkButton(fill: .white)) }.padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
@@ -143,6 +144,7 @@ struct FriendsView: View {
                     Text("Remind me").font(Pen.title(22, .headline)).padding(.top, 4)
                     Picker("Remind me", selection: Binding { store.save.every } set: { store.remind(every: $0) }) { ForEach(Friendship.gaps, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.segmented)
                     if store.save.note == nil, let d = store.nextNote.flatMap(Store.date) { Text("The next reminder comes on \(d.formatted(.dateTime.weekday(.wide).day().month(.wide))).").font(.subheadline).foregroundStyle(Pen.ink.opacity(0.7)) }
+                    Button { messaging = true } label: { Label(store.save.friendMessage ? "Phone messages" : "Get these on your phone", systemImage: "bell").font(.body.weight(.semibold)).frame(minHeight: 44).contentShape(.rect) }.buttonStyle(.plain)
                     Text("Say hello with").font(Pen.title(22, .headline)).padding(.top, 4)
                     HStack(spacing: 10) { ForEach(store.house.hellos, id: \.self) { n in HelloCard(name: n, on: store.save.hello == n) { store.sayHello(with: n); Buzz.hit(.light) } } }
                     ForEach(store.residents, id: \.cat) { f in
@@ -159,7 +161,7 @@ struct FriendsView: View {
                     }
                 }.padding(.horizontal, 16).padding(.bottom, 24)
             }
-        }.foregroundStyle(Pen.ink).background(Pen.paper.ignoresSafeArea())
+        }.foregroundStyle(Pen.ink).background(Pen.paper.ignoresSafeArea()).sheet(isPresented: $messaging) { MessagesView() }
     }
 }
 
