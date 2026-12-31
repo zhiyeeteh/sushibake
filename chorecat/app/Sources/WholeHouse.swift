@@ -59,17 +59,17 @@ struct WholeHouse: View {
     private func house(_ p: Plan) -> some View {
         let page = CGRect(origin: .zero, size: p.size), cat = store.house.stops[at].name
         return ZStack(alignment: .topLeading) {
-            InkStill(spec: ["kind": "garden", "w": Double(p.size.width), "h": Double(p.size.height), "y": Double(p.ground), "night": HouseView.night, "pen": 0.55], box: page)
-            InkStill(spec: p.js.merging(["kind": "outside", "part": "back"]) { a, _ in a }, box: page)
+            InkStill(spec: ["kind": "garden", "w": Double(p.size.width), "h": Double(p.size.height), "y": Double(p.ground), "night": HouseView.night, "weather": Weather.today.rawValue, "pen": 0.55], box: page)
+            InkStill(spec: p.js.merging(["kind": "outside", "part": "back", "weather": Weather.today.rawValue]) { a, _ in a }, box: page)
             attic(p, cat: cat == "Attic")
             ForEach(store.house.rooms.filter { p.rooms[$0.name] != nil }, id: \.name) { r in let q = p.rooms[r.name]!; room(r, q, p.unit, cat: cat == r.name).frame(width: q.width, height: q.height).clipped().offset(x: q.minX, y: q.minY) }
-            InkStill(spec: p.js.merging(["kind": "outside", "part": "lines"]) { a, _ in a }, box: page).allowsHitTesting(false)
+            InkStill(spec: p.js.merging(["kind": "outside", "part": "lines", "weather": Weather.today.rawValue]) { a, _ in a }, box: page).allowsHitTesting(false)
         }
     }
     private func room(_ r: House.Room, _ q: CGRect, _ u: CGFloat, cat: Bool) -> some View {
         let tall = q.height / u, box = CGRect(x: -280, y: 84 - tall, width: 560, height: tall)
         return ZStack(alignment: .topLeading) {
-            InkStill(spec: store.hung(["kind": "room", "name": r.name, "night": HouseView.night, "set": store.decor(r.name), "desk": store.onDesk(in: r.name), "mini": true, "pen": 1.7]), box: box)
+            InkStill(spec: store.hung(["kind": "room", "name": r.name, "night": HouseView.night, "weather": Weather.today.rawValue, "set": store.decor(r.name), "desk": store.onDesk(in: r.name), "mini": true, "pen": 1.7]), box: box)
             life(r, box, u, cat: cat)
             cover(r)
         }
@@ -79,7 +79,7 @@ struct WholeHouse: View {
         let r = store.house.room("Attic"), a = p.attic, u = p.unit, w = a.width / u, h = a.height / u, box = CGRect(x: -w / 2, y: 40 - h, width: w, height: h)
         let tri = Path { q in q.addLines([CGPoint(x: 0, y: a.height), CGPoint(x: a.width / 2, y: 0), CGPoint(x: a.width, y: a.height)]); q.closeSubpath() }
         return ZStack(alignment: .topLeading) {
-            InkStill(spec: ["kind": "loft", "night": HouseView.night, "set": store.decor("Attic"), "desk": store.onDesk(in: "Attic"), "pen": 1.7, "roof": [[-w / 2, 40, 1], [0, 40 - h, 1], [w / 2, 40, 1]].map { $0.map { Double($0) } }], box: box)
+            InkStill(spec: ["kind": "loft", "night": HouseView.night, "weather": Weather.today.rawValue, "set": store.decor("Attic"), "desk": store.onDesk(in: "Attic"), "pen": 1.7, "roof": [[-w / 2, 40, 1], [0, 40 - h, 1], [w / 2, 40, 1]].map { $0.map { Double($0) } }], box: box)
             life(r, box, u, cat: cat).clipShape(tri)
             cover(r).clipShape(tri)
         }

@@ -237,40 +237,46 @@ const ROOMS = {
 };
 
 // ---------- windows, floors and the doorway between rooms ----------
+// The weather outside the windows: sun, wind, rain or snow.
+let air = 'sun'; const grey = () => air === 'rain' || air === 'snow', heaven = night => air === 'rain' ? night ? '#333e69' : '#b3c3cf' : air === 'snow' ? night ? '#55619a' : '#d0dde7' : night ? '#3d4a86' : SKY, CLOUD = night => air === 'rain' ? night ? '#465289' : '#94a7b6' : air === 'snow' ? night ? '#6d79ad' : '#eef3f7' : '#ffffff';
+const land = (night, near) => air === 'snow' ? near ? night ? '#a9b9d4' : '#ffffff' : night ? '#93a8c8' : '#edf4f9' : near ? night ? '#274b47' : '#5fae66' : night ? '#2f5a55' : '#7cc47f';
+// What is coming down, between x0 and x1, for h above y.
+const falling = (sh, night, x0, x1, y, h, k = 1) => { if (!grey()) return; const n = Math.round((x1 - x0) * h / (air === 'rain' ? 900 : 760) / k), r = i => (Math.abs(Math.sin(i * 12.9898) * 43758.5)) % 1; each(n, i => { const x = x0 + r(i + 1) * (x1 - x0), q = y - r(i + 71) * h; if (air === 'rain') sh.line([[x, q], [x - 5 * k, q + 17 * k]], { w: .9 * k, col: night ? '#8fa6dc' : '#ffffffd0' }); else sh.dot(x, q, (1.8 + r(i + 9) * 2) * k, '#ffffff'); }); };
 function sky(sh, night, x, y) {   // seen through a window whose middle is x, y
-  if (night) { sh.dot(x + 28, y - 34, 17, '#fff3b0'); sh.dot(x + 36, y - 39, 15, '#3d4a86'); [[-42, -40], [-18, 8], [14, 22], [48, 8], [-46, 30]].forEach(([a, b]) => sh.fill(star(x + a, y + b, 5), '#fff3b0')); }
+  if (grey()) [[-34, -22, 1.5], [30, -30, 1.7], [4, 6, 1.2]].forEach(([a, b, q]) => sh.fill([[x + a - 30 * q, y + b], [x + a - 18 * q, y + b - 13 * q], [x + a, y + b - 17 * q], [x + a + 18 * q, y + b - 11 * q], [x + a + 30 * q, y + b], [x + a, y + b + 5]], CLOUD(night)));
+  else if (night) { sh.dot(x + 28, y - 34, 17, '#fff3b0'); sh.dot(x + 36, y - 39, 15, '#3d4a86'); [[-42, -40], [-18, 8], [14, 22], [48, 8], [-46, 30]].forEach(([a, b]) => sh.fill(star(x + a, y + b, 5), '#fff3b0')); }
   else { sh.oval(x + 40, y - 40, 18, 18, YEL, { w: .8 }); [[-34, 0, 1], [24, 30, .8]].forEach(([a, b, q]) => sh.fill([[x + a - 30 * q, y + b], [x + a - 18 * q, y + b - 15 * q], [x + a, y + b - 19 * q], [x + a + 18 * q, y + b - 12 * q], [x + a + 30 * q, y + b], [x + a, y + b + 5]], '#ffffff')); }
 }
-const hills = (sh, night, x0, x1, y) => sh.fill([[x0 - 10, y - 18], [x0 + 26, y - 36], [(x0 + x1) / 2, y - 24], [x1 - 30, y - 40], [x1 + 10, y - 22], [x1 + 10, y + 10, 1], [x0 - 10, y + 10, 1]], night ? '#2f5a55' : '#7cc47f');
+const hills = (sh, night, x0, x1, y) => { sh.fill([[x0 - 10, y - 18], [x0 + 26, y - 36], [(x0 + x1) / 2, y - 24], [x1 - 30, y - 40], [x1 + 10, y - 22], [x1 + 10, y + 10, 1], [x0 - 10, y + 10, 1]], land(night)); falling(sh, night, x0, x1 + 8, y + 6, 280); };
 // The living room's window: three panes wide.
 function bigWindow(sh, night, x0, y0, x1, y1, cloth, trim) {
-  const P = box(x0, y0, x1, y1), w = x1 - x0, my = y0 + (y1 - y0) * .42; sh.fill(P, night ? '#3d4a86' : SKY);
-  sh.inside(P, () => { group(sh, `translate(${f1(x0 + w * .42)} ${f1(y0 + 126)}) scale(1.35)`, () => sky(sh, night, 0, 0)); if (!night) group(sh, `translate(${f1(x0 + w * .78)} ${f1(y0 + 74)})`, () => sh.fill([[-40, 14], [-24, -4], [0, -10], [26, 0], [40, 14], [0, 18]], '#ffffff')); hills(sh, night, x0, x1, y1 - 14); sh.fill([[x0 - 10, y1 - 26], [x0 + 70, y1 - 30], [x0 + 170, y1 - 14], [x1 + 10, y1 - 24], [x1 + 10, y1 + 10, 1], [x0 - 10, y1 + 10, 1]], night ? '#274b47' : '#5fae66'); });
+  const P = box(x0, y0, x1, y1), w = x1 - x0, my = y0 + (y1 - y0) * .42; sh.fill(P, heaven(night));
+  sh.inside(P, () => { group(sh, `translate(${f1(x0 + w * .42)} ${f1(y0 + 126)}) scale(1.35)`, () => sky(sh, night, 0, 0)); if (!night && !grey()) group(sh, `translate(${f1(x0 + w * .78)} ${f1(y0 + 74)})`, () => sh.fill([[-40, 14], [-24, -4], [0, -10], [26, 0], [40, 14], [0, 18]], '#ffffff')); hills(sh, night, x0, x1, y1 - 14); sh.fill([[x0 - 10, y1 - 26], [x0 + 70, y1 - 30], [x0 + 170, y1 - 14], [x1 + 10, y1 - 24], [x1 + 10, y1 + 10, 1], [x0 - 10, y1 + 10, 1]], land(night, true)); });
   sh.line(P, { closed: true, w: 1.6 }); [1, 2].forEach(i => sh.line([[x0 + w * i / 3, y0], [x0 + w * i / 3, y1]], { w: 1.1 })); sh.line([[x0, my], [x1, my]], { w: 1.1 }); sh.shape(box(x0 - 14, y1 - 2, x1 + 14, y1 + 13), CREAM);
   if (cloth) [-1, 1].forEach(d => { const e = d < 0 ? x0 - 8 : x1 + 8, m = lerp(y0, y1, .62); sh.shape([[e, y0 - 10, 1], [e - d * 66, y0 - 10, 1], [e - d * 50, lerp(y0, y1, .3)], [e - d * 24, m], [e - d * 30, y1 - 8, 1], [e, y1 - 6, 1]], cloth); sh.line([[e - d * 24, m], [e, m + 4]], { col: trim, w: 2 }); sh.line([[e - d * 34, y0 + 10], [e - d * 24, lerp(y0, y1, .34)]], { w: .6 }); });
 }
-const view = (sh, night, x0, x1, y0, y1) => { const w = x1 - x0, m = (y0 + y1) / 2; group(sh, `translate(${f1(x0 + w * .52)} ${f1(m - 2)}) scale(1.35)`, () => sky(sh, night, 0, 0)); if (!night) group(sh, `translate(${f1(x0 + w * .2)} ${f1(m - 40)})`, () => sh.fill([[-40, 14], [-24, -4], [0, -10], [26, 0], [40, 14], [0, 18]], '#ffffff')); hills(sh, night, x0, x1, y1 - 12); sh.fill([[x0 - 10, y1 - 22], [x0 + 70, y1 - 28], [x0 + w * .55, y1 - 12], [x1 + 10, y1 - 22], [x1 + 10, y1 + 10, 1], [x0 - 10, y1 + 10, 1]], night ? '#274b47' : '#5fae66'); };
+const view = (sh, night, x0, x1, y0, y1) => { const w = x1 - x0, m = (y0 + y1) / 2; group(sh, `translate(${f1(x0 + w * .52)} ${f1(m - 2)}) scale(1.35)`, () => sky(sh, night, 0, 0)); if (!night && !grey()) group(sh, `translate(${f1(x0 + w * .2)} ${f1(m - 40)})`, () => sh.fill([[-40, 14], [-24, -4], [0, -10], [26, 0], [40, 14], [0, 18]], '#ffffff')); hills(sh, night, x0, x1, y1 - 12); sh.fill([[x0 - 10, y1 - 22], [x0 + 70, y1 - 28], [x0 + w * .55, y1 - 12], [x1 + 10, y1 - 22], [x1 + 10, y1 + 10, 1], [x0 - 10, y1 + 10, 1]], land(night, true)); };
 // The coffee corner's: one wide pane, like a cafe, with a row of small ones along the top.
 function shopWindow(sh, night, x0, y0, x1, y1) {
-  const P = box(x0, y0, x1, y1), my = y0 + (y1 - y0) * .3; sh.shape(box(x0 - 11, y0 - 11, x1 + 11, y1 + 2), DWOOD); sh.fill(P, night ? '#3d4a86' : SKY); sh.inside(P, () => { view(sh, night, x0, x1, my, y1); });
+  const P = box(x0, y0, x1, y1), my = y0 + (y1 - y0) * .3; sh.shape(box(x0 - 11, y0 - 11, x1 + 11, y1 + 2), DWOOD); sh.fill(P, heaven(night)); sh.inside(P, () => { view(sh, night, x0, x1, my, y1); });
   sh.line(P, { closed: true, w: 1.3 }); sh.line([[x0, my], [x1, my]], { w: 1.4 }); [1, 2, 3, 4].forEach(i => sh.line([[lerp(x0, x1, i / 5), y0], [lerp(x0, x1, i / 5), my]])); sh.line([[(x0 + x1) / 2, my], [(x0 + x1) / 2, y1]]); sh.shape(box(x0 - 16, y1 - 2, x1 + 16, y1 + 12), WOOD);
 }
 // The bedroom's: a wide arch.
 function archWindow(sh, night, x0, x1, y1, shoulder, peak) {
   const m = (x0 + x1) / 2, arch = g => { const r = (x1 - x0) / 2 + g, h = shoulder - peak + g, P = [[m - r, y1, 1]]; for (let i = 0; i <= 12; i++) { const a = Math.PI * (1 - i / 12); P.push([m + Math.cos(a) * r, shoulder - Math.sin(a) * h]); } return [...P, [m + r, y1, 1]]; }, P = arch(0), up = x => shoulder - (shoulder - peak) * Math.sqrt(1 - ((x - m) / ((x1 - x0) / 2)) ** 2);
-  sh.shape(arch(11), CREAM); sh.fill(P, night ? '#3d4a86' : SKY); sh.inside(P, () => view(sh, night, x0, x1, shoulder - 30, y1)); sh.line(P, { closed: true, w: 1.3 });
+  sh.shape(arch(11), CREAM); sh.fill(P, heaven(night)); sh.inside(P, () => view(sh, night, x0, x1, shoulder - 30, y1)); sh.line(P, { closed: true, w: 1.3 });
   [.25, .5, .75].map(k => lerp(x0, x1, k)).forEach(x => sh.line([[x, up(x)], [x, y1]])); sh.line([[x0, shoulder], [x1, shoulder]]); sh.shape(box(x0 - 20, y1, x1 + 14, y1 + 13), CREAM);
 }
 // The attic's big window, pointed at the top like the roof. The sill runs along y1.
 function gable(sh, night, x0, x1, y1, shoulder, peak) {
   const m = (x0 + x1) / 2, P = [[x0, y1, 1], [x0, shoulder, 1], [m, peak, 1], [x1, shoulder, 1], [x1, y1, 1]], a = (x1 - x0) / 6;
   sh.shape([[x0 - 11, y1, 1], [x0 - 11, shoulder - 6, 1], [m, peak - 14, 1], [x1 + 11, shoulder - 6, 1], [x1 + 11, y1, 1]], CREAM);
-  sh.fill(P, night ? '#3d4a86' : SKY); sh.inside(P, () => { group(sh, `translate(${m} ${(y1 + shoulder) / 2 - 8}) scale(1.25)`, () => sky(sh, night, 0, 0)); hills(sh, night, x0, x1, y1); });
+  sh.fill(P, heaven(night)); sh.inside(P, () => { group(sh, `translate(${m} ${(y1 + shoulder) / 2 - 8}) scale(1.25)`, () => sky(sh, night, 0, 0)); hills(sh, night, x0, x1, y1); });
   sh.line(P, { closed: true, w: 1.4 }); [-1, 1].forEach(d => sh.line([[m + d * a, y1], [m + d * a, shoulder + (peak - shoulder) * 2 / 3]])); sh.line([[x0, shoulder], [x1, shoulder]]); sh.line([[x0, (y1 + shoulder) / 2 + 4], [x1, (y1 + shoulder) / 2 + 4]]);
   sh.shape(box(x0 - 22, y1, x1 + 22, y1 + 15), CREAM);
 }
 function roundWindow(sh, night, x, y, r) {
-  const C = r => Array.from({ length: 16 }, (_, i) => [x + Math.cos(i / 16 * TAU) * r, y + Math.sin(i / 16 * TAU) * r]), P = C(r); sh.shape(C(r + 13), CREAM); sh.fill(P, night ? '#3d4a86' : SKY); sh.inside(P, () => view(sh, night, x - r, x + r, y - r * .8, y + r * .84)); sh.line(P, { closed: true }); sh.line([[x, y - r], [x, y + r]]); sh.line([[x - r, y], [x + r, y]]);
+  const C = r => Array.from({ length: 16 }, (_, i) => [x + Math.cos(i / 16 * TAU) * r, y + Math.sin(i / 16 * TAU) * r]), P = C(r); sh.shape(C(r + 13), CREAM); sh.fill(P, heaven(night)); sh.inside(P, () => view(sh, night, x - r, x + r, y - r * .8, y + r * .84)); sh.line(P, { closed: true }); sh.line([[x, y - r], [x, y + r]]); sh.line([[x - r, y], [x + r, y]]);
 }
 const FLOORS = { wood: ['#e3a861', '#cf9048'], dark: ['#b98258', '#9c6843'], cream: ['#fff3da', '#e5cfa4'], blue: ['#e4f1f6', '#a9cbd9'], rubber: ['#8b93a5', '#747c90'] };
 function floor(sh, kind) {
@@ -309,7 +315,7 @@ function outside(sh, o) {
     sh.shape([[x1 - 62, eave - 20, 1], [x1 - 62, up + 12, 1], [x1 - 68, up + 12, 1], [x1 - 68, up - 4, 1], [x1 - 26, up - 4, 1], [x1 - 26, up + 12, 1], [x1 - 32, up + 12, 1], [x1 - 32, eave - 4, 1]], '#a9693c');
     sh.shape(box(x0, eave - 6, x1, y1), BR); sh.shape([[x0 - lip, eave, 1], [mx, up, 1], [x1 + lip, eave, 1]], BR); sh.fill([[x0 + 2, eave - 10, 1], [x1 - 2, eave - 10, 1], [x1 - 2, eave + 4, 1], [x0 + 2, eave + 4, 1]], BR);
     [[.2, .5], [.62, .3], [.4, .8], [.85, .62], [.1, .86], [.9, .16]].forEach(([a, b]) => { const y = eave + (y1 - eave) * b; [x0 + 3, x1 - bw + 3].forEach(x => sh.line([[x, y + a * 20], [x + bw - 7, y + a * 20]], { w: .6, col: '#a27040' })); });
-  } else { o.rooms.forEach(([x, y, w, h]) => sh.line(box(x, y, x + w, y + h), { closed: true })); sh.line(R.map(p => [p[0], p[1], 1]), { closed: true }); }
+  } else { o.rooms.forEach(([x, y, w, h]) => sh.line(box(x, y, x + w, y + h), { closed: true })); sh.line(R.map(p => [p[0], p[1], 1]), { closed: true }); if (air === 'snow') { const S = [[x0 - lip, eave - 1], [mx, up - 1, 1], [x1 + lip, eave - 1]]; sh.line(S, { w: 9 }); sh.line(S, { w: 7, col: '#f7fbfe' }); } }
 }
 // One thing by itself, for the shop. Wallpaper is shown as a swatch.
 function thing(sh, name, spot, item) {
@@ -347,15 +353,15 @@ const PLACES = { laundry: ['Laundry room', -186, 74, 8, 80], dishes: ['Kitchen',
 const strip = o => Object.entries(o).map(([name, v]) => ({ name, price: v[0] }));
 // Outdoors, behind the house. w and h are the size of the screen in points, y is where the ground starts.
 function garden(sh, w, h, y, night) {
-  sh.fill(box(-5, -5, w + 5, h + 5), night ? '#3d4a86' : SKY); if (night) { each(26, i => sh.dot((i * 97) % w, 14 + (i * 61) % (y * .7), i % 4 ? 1.1 : 1.9, '#fff3b0')); sh.dot(w * .15, 152, 17, '#fff3b0'); sh.dot(w * .15 + 8, 146, 15, '#3d4a86'); }
-  else { sh.oval(w * .14, 150, 19, 19, YEL); [[.8, 96, 1], [.3, 88, .6], [.04, 210, .7]].forEach(([a, b, k]) => sh.fill([[-40, 8], [-26, -9], [-6, -17], [16, -11], [36, 8], [0, 13]].map(p => [w * a + p[0] * k, b + p[1] * k]), '#ffffff')); }
-  sh.fill([[-10, y - 26], [w * .2, y - 44], [w * .5, y - 26], [w * .8, y - 46], [w + 10, y - 24], [w + 10, h + 10, 1], [-10, h + 10, 1]], night ? '#2f5a55' : '#a5d99a'); sh.fill([[-10, y - 6], [w * .3, y - 10], [w * .7, y - 4], [w + 10, y - 8], [w + 10, h + 10, 1], [-10, h + 10, 1]], night ? '#274b47' : '#7cc47f');
-  each(9, i => { const x = 14 + i * w / 8.6, q = y + 14 + (i * 23) % 26; if (q < h - 6) { sh.line([[x, q + 9], [x, q]], { w: .5, col: night ? '#1d3a37' : DLEAF }); each(4, j => sh.dot(x + Math.cos(j * TAU / 4) * 3, q - 2 + Math.sin(j * TAU / 4) * 3, 2.3, [ROSE, '#fff', YEL, PINK][i % 4])); sh.dot(x, q - 2, 1.7, YEL); } });
+  sh.fill(box(-5, -5, w + 5, h + 5), heaven(night)); if (night && !grey()) { each(26, i => sh.dot((i * 97) % w, 14 + (i * 61) % (y * .7), i % 4 ? 1.1 : 1.9, '#fff3b0')); sh.dot(w * .15, 152, 17, '#fff3b0'); sh.dot(w * .15 + 8, 146, 15, '#3d4a86'); }
+  else { if (!grey()) sh.oval(w * .14, 150, 19, 19, YEL); (grey() ? [[.8, 96, 1.6], [.36, 88, 1.3], [.06, 190, 1.2], [.97, 230, 1]] : [[.8, 96, 1], [.3, 88, .6], [.04, 210, .7]]).forEach(([a, b, k]) => sh.fill([[-40, 8], [-26, -9], [-6, -17], [16, -11], [36, 8], [0, 13]].map(p => [w * a + p[0] * k, b + p[1] * k]), CLOUD(night))); }
+  sh.fill([[-10, y - 26], [w * .2, y - 44], [w * .5, y - 26], [w * .8, y - 46], [w + 10, y - 24], [w + 10, h + 10, 1], [-10, h + 10, 1]], air === 'snow' ? land(night) : night ? '#2f5a55' : '#a5d99a'); sh.fill([[-10, y - 6], [w * .3, y - 10], [w * .7, y - 4], [w + 10, y - 8], [w + 10, h + 10, 1], [-10, h + 10, 1]], air === 'snow' ? land(night, true) : night ? '#274b47' : '#7cc47f'); falling(sh, night, 0, w, h, h, .7);
+  if (air !== 'snow') each(9, i => { const x = 14 + i * w / 8.6, q = y + 14 + (i * 23) % 26; if (q < h - 6) { sh.line([[x, q + 9], [x, q]], { w: .5, col: night ? '#1d3a37' : DLEAF }); each(4, j => sh.dot(x + Math.cos(j * TAU / 4) * 3, q - 2 + Math.sin(j * TAU / 4) * 3, 2.3, [ROSE, '#fff', YEL, PINK][i % 4])); sh.dot(x, q - 2, 1.7, YEL); } });
 }
 // Where the cat sits like a person: by room, or by the piece of furniture that stands on the left. x and y of the seat, and the size of the cat there.
 // Where the cat stands to use the coffee machine.
 const BARISTA = [18, -12, .8];
 const SEATS = { 'Coffee machine': BARISTA, Bed: BED, Attic: DESK, Bedroom: [6, -84, .8], Kitchen: [-10, -86, .8], 'Coffee corner': [2, -86, .8], 'Purple armchair': [-168, -88, .72], 'Pink armchair': [-168, -88, .72], 'Blue sofa': [-161, -88, .76] };
-root.House = { photo, kit: { box, each, plant, hang, sock, slab, sky, paw, machine, dome, jar, floor, shopWindow, roundWindow, spots }, room, BED, tuck, counter, desk, laptopBack, DESK, dust, SEATS, BARISTA, loft, garden, outside, put, mug, TABLE, thing, wall: (sh, n) => (WALLS[n] || WALLS['Mint stripes'])[1](sh), mess: (sh, n) => MESS[n](sh), ROOMS, SPOTS, PLACES, start, VIEWS, MESS: Object.keys(MESS), things,
+root.House = { weather: w => { air = w || 'sun'; }, photo, kit: { heaven, land, falling, grey, box, each, plant, hang, sock, slab, sky, paw, machine, dome, jar, floor, shopWindow, roundWindow, spots }, room, BED, tuck, counter, desk, laptopBack, DESK, dust, SEATS, BARISTA, loft, garden, outside, put, mug, TABLE, thing, wall: (sh, n) => (WALLS[n] || WALLS['Mint stripes'])[1](sh), mess: (sh, n) => MESS[n](sh), ROOMS, SPOTS, PLACES, start, VIEWS, MESS: Object.keys(MESS), things,
   lists: () => ({ rooms: Object.entries(ROOMS).map(([name, r]) => ({ name, price: r.price, labels: ['Wallpaper', 'Rug', ...r.labels], start: start(name), things: Object.fromEntries(SPOTS.map(s => [s, strip(things(name, s))])) })), places: PLACES, views: VIEWS, spots: SPOTS }) };
 })(typeof module !== 'undefined' ? module.exports : window);

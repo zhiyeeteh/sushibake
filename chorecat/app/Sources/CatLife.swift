@@ -37,7 +37,13 @@ final class CatLife {
     static func chair(room: String, seat: String?) -> SIMD3<Double>? { Catalog.shared.seats[room == "Living room" ? seat ?? "" : room] }
 
     /// The kind of thing that goes on in each room. The first room of the day starts with something different from last time.
-    static func plan(room: String, seat: String?, open: Bool, sleepy: Bool, bed: Bool, baked: String?, done: Bool, plush: String, guest: Bool = false) -> [Doing] {
+    static func plan(room: String, seat: String?, open: Bool, sleepy: Bool, bed: Bool, baked: String?, done: Bool, plush: String, guest: Bool = false, weather: Weather = .sun) -> [Doing] {
+        if weather == .rain || weather == .snow, let s = Catalog.shared.house.outdoors.first(where: { $0.name == room }) {
+            let dry = plan(room: s.name, seat: seat, open: open, sleepy: sleepy, bed: bed, baked: baked, done: done, plush: plush, guest: guest)
+            // On wet ground it does not lie down or read, and it looks for a puddle. In the snow by the front door it keeps clear of the snow cat.
+            if weather == .rain { return dry.filter { $0.chair || !["Loaf", "Belly up", "Read"].contains($0.name) || sheltered($0.at, in: room) } + outside("puddle", room: room, not: nil) }
+            return room == "Front yard" ? dry.map { var d = $0; d.at.x = max(d.at.x + 52, 58); return d } + outside("snowcat", room: room, not: nil) : dry
+        }
         let sit = Doing(kind: "action", name: "Sit", long: 12, sits: true), look = Doing(kind: "action", name: "Look around", long: 6), sleep = Doing(kind: "sleep", name: plush, long: 24, dress: true), tucked = inBed(plush, 24)
         func life(_ n: String, _ times: Double, _ x: Double = 0, _ y: Double = 0, _ k: Double = 1, sits: Bool = false) -> Doing { Doing(name: n, at: [x, y, k], long: (Catalog.shared.lives[n] ?? 6) * times, sits: sits) }
         let chair = chair(room: room, seat: seat)
@@ -69,6 +75,10 @@ final class CatLife {
         }
     }
 
+    /// Whether there is something over it when it rains: the parasols on the lawn and at the café.
+    static func sheltered(_ p: SIMD3<Double>, in place: String) -> Bool {
+        switch place { case "Picnic lawn": return abs(p.x + 130) < 105 || abs(p.x - 160) < 88; case "Café": return p.x < -40; default: return false }
+    }
     /// Over to the friend in the living room, for a chat.
     static var hello: Doing { meet("guest", x: -168, from: [0, 0, 1]).first ?? Doing(kind: "action", name: "Look around", long: 6) }
     /// On the fallen tree in the woods, and on the free blanket on the lawn.
@@ -130,7 +140,7 @@ final class CatLife {
         }
     }
     /// What the cat does about something on the street. Empty for the ones that open a page or a door instead.
-    static func outside(_ sight: String?, room: String, not now: String?) -> [Doing] {
+    static func outside(_ sight: String?, room: String, not now: String?, weather: Weather = .sun) -> [Doing] {
         let c = Catalog.shared, seat = c.seats["Café"] ?? [0, 0, 1]
         // Up to the door, facing it. The app opens it when the cat gets there.
         if let s = c.house.shops.first(where: { $0.place == room && $0.sight == sight }) { return [Doing(kind: "door", name: s.name, at: s.door, long: 3)] }
@@ -139,6 +149,9 @@ final class CatLife {
         func have(_ food: String, _ at: SIMD3<Double>, chair: Bool) -> Doing { Doing(kind: "eat", name: food, at: at, long: c.eatSeconds, sits: true, chair: chair) }
         switch sight {
         case "door": return []
+        case "puddle": return c.house.wet[room]?["puddle"].map { [life("Splash", 3, $0.midX, 14, 0.74)] } ?? []
+        case "snowcat": return [life("Look out", 0.7, 36, 6), life("Laugh", 1.5, 36, 6)]
+        case nil where weather == .rain: return outside("puddle", room: room, not: nil).first.map { [$0] } ?? [Doing(kind: "action", name: "Sit", at: [16, 2, 0.8], long: 12, sits: true)]
         case "postbox": return [life("Reach left", 1, -160, 10)]
         case "table": return [up("Sip coffee", 2), have("Strawberry shortcake", seat, chair: true)]
         case "sweets": return [life("Look out", 0.7, 150, -8, 0.72), life("Laugh", 1.5, 120, 4, 0.72)]
@@ -158,11 +171,11 @@ final class CatLife {
         case "bench": return [life("Look out", 0.7, 60), life("Read", 2, 10, 2, 0.8, sits: true)]
         case "tree": return [life("Look out", 1, -150, -6)]
         case "apples": return [life("Look out", 0.7, 34, -6), have("Milk", [10, 2, 0.76], chair: false)]
-        default: let x = room == "Shops" ? 92.0 : 10; return [life("Loaf", 1, x, 6, 0.72, sits: true), life("Belly up", 1, x, 6, 0.72, sits: true), Doing(kind: "action", name: "Sit", at: [x + 6, 2, 0.8], long: 12, sits: true)].filter { $0.name != now && (room == "Park" || $0.name != "Belly up") }.randomElement().map { [$0] } ?? []
+        default: let x = room == "Shops" ? 92.0 : 10; return [life("Loaf", 1, x, 6, 0.72, sits: true), life("Belly up", 1, x, 6, 0.72, sits: true), Doing(kind: "action", name: "Sit", at: [x + 6, 2, 0.8], long: 12, sits: true)].filter { $0.name != now && (room == "Park" || weather == .snow || $0.name != "Belly up") }.randomElement().map { [$0] } ?? []
         }
     }
     /// The things on the street in words, for VoiceOver.
-    static let sightNames = ["pond": "Try to catch a fish", "bench": "Go to the bench", "tree": "Look at the kite", "apples": "Go to the apple tree", "postbox": "Go to the post box", "packs": "Go into the pack shop", "bakery": "Go into the bakery", "arcade": "Go into the arcade", "sweets": "Look at the sweets machine", "log": "Sit on the fallen tree", "stream": "Look at the stream", "mushrooms": "Look at the mushrooms", "owl": "Look at the owl", "pines": "Look at the trees", "picnic": "Have a picnic", "blossom": "Look at the blossom", "flags": "Dance under the flags", "table": "Sit at the café table", "neighbours": "Visit next door", "cafe": "Go into the café", "door": "Go inside", "letterbox": "Check the letterbox", "bins": "Go to the bins", "washing": "Look at the washing"]
+    static let sightNames = ["puddle": "Jump in the puddle", "snowcat": "Look at the snow cat", "pond": "Try to catch a fish", "bench": "Go to the bench", "tree": "Look at the kite", "apples": "Go to the apple tree", "postbox": "Go to the post box", "packs": "Go into the pack shop", "bakery": "Go into the bakery", "arcade": "Go into the arcade", "sweets": "Look at the sweets machine", "log": "Sit on the fallen tree", "stream": "Look at the stream", "mushrooms": "Look at the mushrooms", "owl": "Look at the owl", "pines": "Look at the trees", "picnic": "Have a picnic", "blossom": "Look at the blossom", "flags": "Dance under the flags", "table": "Sit at the café table", "neighbours": "Visit next door", "cafe": "Go into the café", "door": "Go inside", "letterbox": "Check the letterbox", "bins": "Go to the bins", "washing": "Look at the washing"]
     /// How a tap on something is put into words, for VoiceOver.
     static func label(_ t: Thing, room: String, set: [String: String]) -> String? {
         switch (room, t) {

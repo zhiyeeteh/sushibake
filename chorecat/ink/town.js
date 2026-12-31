@@ -8,6 +8,17 @@ const { alike } = M, { lerp, TAU, rotAt, f1, ease, span } = Ink.kit, { star, hea
 const RED = '#e2543a', CORAL = '#f07a5e', PINK = '#f7a6c2', ROSE = '#ef5160', BLUE = '#5a8dee', SKY = '#bfe6f7', YEL = '#ffd84a', CREAM = '#fff6e6', WOOD = '#c98b52', DWOOD = '#a9693c', GREEN = '#4f9d62', LGREEN = '#7cc47f', MINT = '#8fd6bd', LILAC = '#b9a5ec', PURPLE = '#6f5cc0', GREY = '#c9d2d8', DARK = '#4b4a57', GLASS = '#d8f0f8', GLOW = '#ffe08a', NAVY = '#2c3568';
 const PLACES = { Woods: -1120, 'Picnic lawn': -560, Park: 0, Shops: 560, Arcade: 1120, 'Café': 1680, 'Front yard': 2240 }, BASE = -48, KERB = 62;
 
+// The weather, which is the same all along the street: sun, wind, rain or snow.
+let air = 'sun'; const grey = () => air === 'rain' || air === 'snow', snow = () => air === 'snow', SNOW = '#f7fbfe';
+const heaven = night => air === 'rain' ? night ? '#333e69' : '#b3c3cf' : snow() ? night ? '#55619a' : '#d0dde7' : night ? '#3d4a86' : SKY;
+const path = () => snow() ? '#dde4ee' : air === 'rain' ? '#d9cfc0' : '#efe3cf';
+// Snow on top of things. cap lies along something flat, and rim follows a slope or a curve.
+const cap = (sh, x0, x1, y, h = 9) => { if (!snow()) return; const n = Math.max(2, Math.round((x1 - x0) / 24)), P = [[x0 - 3, y + 1, 1], [x0 + 3, y - h * .8], [(x0 + x1) / 2, y - h], [x1 - 3, y - h * .8], [x1 + 3, y + 1, 1]]; for (let i = 1; i < n; i++) P.push([lerp(x1, x0, i / n), y + (i % 2 ? h * .6 : 1)]); sh.shape(P, SNOW, { w: .8 }); };
+const rim = (sh, P, w = 5) => { if (snow()) { sh.line(P, { w: w + 1.4 }); sh.line(P, { w, col: SNOW }); } };
+// A puddle on the pavement. The cat can jump in the big ones.
+const puddle = (sh, x, y, w) => { const P = [[-1, 0], [-.7, -.13], [-.15, -.17], [.4, -.14], [.95, -.06], [1, .05], [.55, .14], [0, .17], [-.6, .13]].map(([a, b]) => [x + a * w, y + b * w]); sh.fill(P.map(([a, b]) => [a, b + 2]), '#00000018'); sh.fill(P, '#93bcd8'); sh.inside(P, () => { sh.fill([[x - w * .7, y - 2], [x - w * .1, y - w * .1], [x + w * .3, y - w * .09], [x - w * .2, y + 1]], '#cfe6f3'); }); sh.line(P, { closed: true, w: .6, col: '#5f8fb0' }); };
+const PUDDLES = { Park: [84, 16, 50], Shops: [24, 18, 56], Arcade: [-124, 20, 58], 'Café': [112, 20, 56], 'Front yard': [-40, 20, 52] };
+
 // Things that shine at night. They are drawn after everything else has been darkened.
 let lights = [];
 const at = (sh, x, fn) => { const mine = lights; lights = []; group(sh, `translate(${f1(x)} 0)`, fn); const got = lights; lights = mine; if (got.length) lights.push(() => group(sh, `translate(${f1(x)} 0)`, () => got.forEach(f => f()))); };
@@ -36,8 +47,8 @@ const bricks = (sh, x0, x1, y0, y1, c) => { let i = 0; for (let y = y1 - 26; y >
 const boards = (sh, x0, x1, y0, y1, c) => { for (let y = y1 - 26; y > y0; y -= 26) sh.line([[x0 + 3, y], [x1 - 3, y]], { w: .55, col: c }); };
 // A tiled roof with sloping sides.
 function roof(sh, x0, x1, y, h, c, d, cut = 34) { const P = [[x0 - 16, y, 1], [x0 + cut, y - h, 1], [x1 - cut, y - h, 1], [x1 + 16, y, 1]]; sh.fill(P, c); sh.inside(P, () => { let r = 0; for (let q = y - 2; q > y - h; q -= 21, r++) for (let x = x0 - 30 + (r % 2) * 17; x < x1 + 30; x += 34) sh.line([[x, q - 15], [x + 5, q - 4], [x + 17, q], [x + 29, q - 4], [x + 34, q - 15]], { w: .6, col: d }); }); sh.line(P, { closed: true }); sh.shape(box(x0 - 20, y - 5, x1 + 20, y + 8), CREAM, { w: .9 }); }
-const gableTop = (sh, x0, x1, y, h, c, trim, draw) => { const m = (x0 + x1) / 2; sh.shape([[x0, y + 2, 1], [m, y - h, 1], [x1, y + 2, 1]], c); if (draw) draw(m, y - h * .36); [-1, 1].forEach(d => sh.shape([[m, y - h - 20, 1], [m + d * ((x1 - x0) / 2 + 22), y + 10, 1], [m + d * ((x1 - x0) / 2 + 6), y + 14, 1], [m, y - h + 2, 1]], trim, { w: .9 })); };
-const chimney = (sh, x, y, h, c = '#c98b6a') => { sh.shape(box(x - 17, y - h, x + 17, y), c); sh.shape(box(x - 22, y - h - 11, x + 22, y - h + 2), CREAM, { w: .9 }); };
+let gableTop = (sh, x0, x1, y, h, c, trim, draw) => { const m = (x0 + x1) / 2; sh.shape([[x0, y + 2, 1], [m, y - h, 1], [x1, y + 2, 1]], c); if (draw) draw(m, y - h * .36); [-1, 1].forEach(d => sh.shape([[m, y - h - 20, 1], [m + d * ((x1 - x0) / 2 + 22), y + 10, 1], [m + d * ((x1 - x0) / 2 + 6), y + 14, 1], [m, y - h + 2, 1]], trim, { w: .9 })); };
+let chimney = (sh, x, y, h, c = '#c98b6a') => { sh.shape(box(x - 17, y - h, x + 17, y), c); sh.shape(box(x - 22, y - h - 11, x + 22, y - h + 2), CREAM, { w: .9 }); };
 // A round sign that hangs over the pavement from a bar.
 const hanging = (sh, x, y, d, c, draw) => { sh.line([[x, y - 34], [x + d * 46, y - 34]], { w: 1.8 }); sh.line([[x + d * 30, y - 34], [x + d * 30, y - 22]], { w: .8 }); sh.oval(x + d * 30, y, 23, 23, c); draw(x + d * 30, y); };
 const board = (sh, x0, x1, y0, y1, c, draw) => { sh.shape(box(x0, y0, x1, y1), c); draw((x0 + x1) / 2, (y0 + y1) / 2); };
@@ -62,9 +73,9 @@ function tree(sh, x, y, k, c = LGREEN, d = GREEN, fruit) {
     [[-44, -196], [-8, -222], [36, -200], [-20, -172], [54, -170]].forEach(([a, b]) => sh.line([[a - 9, b], [a, b + 6], [a + 9, b]], { w: .8, col: d })); if (fruit) [[-56, -160], [-20, -200], [20, -168], [52, -206], [4, -236]].forEach(([a, b]) => sh.oval(a, b, 8, 8, fruit, { w: .8 }));
   });
 }
-const bush = (sh, x, y, k, c = LGREEN) => put(sh, x, y, k, () => { sh.shape([[-52, 0, 1], [-60, -20], [-46, -38], [-28, -40], [-14, -56], [10, -56], [24, -42], [46, -40], [60, -20], [52, 0, 1]], c); [[-26, -22], [8, -34], [30, -18]].forEach(([a, b]) => sh.line([[a - 8, b], [a, b + 5], [a + 8, b]], { w: .8, col: GREEN })); });
+let bush = (sh, x, y, k, c = LGREEN) => put(sh, x, y, k, () => { sh.shape([[-52, 0, 1], [-60, -20], [-46, -38], [-28, -40], [-14, -56], [10, -56], [24, -42], [46, -40], [60, -20], [52, 0, 1]], c); [[-26, -22], [8, -34], [30, -18]].forEach(([a, b]) => sh.line([[a - 8, b], [a, b + 5], [a + 8, b]], { w: .8, col: GREEN })); });
 // A tree with needles, in three layers.
-const pine = (sh, x, y, k, c = '#5fae7c', d = '#4b9468') => put(sh, x, y, k, () => { sh.shape(box(-9, -44, 9, 0), DWOOD); [[-84, 84, -34, -128], [-68, 68, -98, -186], [-48, 48, -160, -246]].forEach(([l, r, b, t], i) => { const P = [[l, b, 1], [l * .5, b + 9], [0, b + 3], [r * .5, b + 9], [r, b, 1], [r * .42, (b + t) / 2 + 8], [0, t, 1], [l * .42, (b + t) / 2 + 8]]; sh.fill(P, c); sh.inside(P, () => sh.fill([[l - 4, b + 14, 1], [l * .3, b - 16], [r * .4, b - 8], [r + 4, b - 26, 1], [r + 4, b + 14, 1]], d)); sh.line(P, { closed: true }); }); });
+let pine = (sh, x, y, k, c = '#5fae7c', d = '#4b9468') => put(sh, x, y, k, () => { sh.shape(box(-9, -44, 9, 0), DWOOD); [[-84, 84, -34, -128], [-68, 68, -98, -186], [-48, 48, -160, -246]].forEach(([l, r, b, t], i) => { const P = [[l, b, 1], [l * .5, b + 9], [0, b + 3], [r * .5, b + 9], [r, b, 1], [r * .42, (b + t) / 2 + 8], [0, t, 1], [l * .42, (b + t) / 2 + 8]]; sh.fill(P, c); sh.inside(P, () => sh.fill([[l - 4, b + 14, 1], [l * .3, b - 16], [r * .4, b - 8], [r + 4, b - 26, 1], [r + 4, b + 14, 1]], d)); sh.line(P, { closed: true }); }); });
 // Trees further off, one behind the other. Each one is where, how big, and what sort: 0 leafy, 1 needles.
 const grove = (sh, list) => list.forEach(([x, k, kind]) => kind ? pine(sh, x, -64, k, '#7fc095', '#6bae83') : tree(sh, x, -64, k, '#9fd79a', '#86c687'));
 const mushroom = (sh, x, y, k, c = RED) => put(sh, x, y, k, () => { sh.shape([[-8, 0, 1], [-6, -22, 1], [6, -22, 1], [8, 0, 1]], CREAM, { w: .9 }); sh.shape([[-23, -19, 1], [-19, -34], [0, -43], [19, -34], [23, -19, 1], [0, -14]], c); [[-9, -29, 3.4], [4, -34, 4], [12, -24, 3]].forEach(([a, b, r]) => sh.dot(a, b, r, '#fff')); });
@@ -75,20 +86,20 @@ const dish = (sh, x, y, k, food) => put(sh, x, y, k, () => { sh.oval(0, 0, 70, 1
 // Little flags on a string from one point to another.
 const flags = (sh, x0, y0, x1, y1, sag, n) => { const at = q => [lerp(x0, x1, q), lerp(y0, y1, q) + Math.sin(q * Math.PI) * sag]; sh.line([0, .25, .5, .75, 1].map(at), { w: .9 }); each(n, i => { const a = at((i + .25) / n), b = at((i + .95) / n); sh.shape([[a[0], a[1], 1], [b[0], b[1], 1], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 26, 1]], [ROSE, YEL, BLUE, '#fff', GREEN][i % 5], { w: .8 }); }); };
 // A fallen tree to sit on. y is the ground, and the top is 58 higher.
-const log = (sh, x, y, w) => { sh.blob(x, y + 1, w + 14, 8, '#00000018'); sh.shape([[x - w, y - 56], [x, y - 60], [x + w, y - 56, 1], [x + w, y, 1], [x, y + 2], [x - w, y]], DWOOD); sh.oval(x + w, y - 28, 15, 29, '#e9c08d'); sh.oval(x + w, y - 28, 9, 19, null, { w: .7 }); sh.oval(x + w, y - 28, 3.5, 8, null, { w: .7 }); [[-.7, -40, 40], [-.2, -20, 52], [-.55, -11, 26], [.25, -42, 34]].forEach(([a, b, l]) => sh.line([[x + a * w, y + b], [x + a * w + l, y + b + 2]], { w: .7 })); sh.shape([[x - w - 4, y - 50], [x - w + 14, y - 64], [x - w + 44, y - 60], [x - w + 52, y - 50], [x - w + 30, y - 44], [x - w + 12, y - 38]], LGREEN, { w: .9 }); };
+let log = (sh, x, y, w) => { sh.blob(x, y + 1, w + 14, 8, '#00000018'); sh.shape([[x - w, y - 56], [x, y - 60], [x + w, y - 56, 1], [x + w, y, 1], [x, y + 2], [x - w, y]], DWOOD); sh.oval(x + w, y - 28, 15, 29, '#e9c08d'); sh.oval(x + w, y - 28, 9, 19, null, { w: .7 }); sh.oval(x + w, y - 28, 3.5, 8, null, { w: .7 }); [[-.7, -40, 40], [-.2, -20, 52], [-.55, -11, 26], [.25, -42, 34]].forEach(([a, b, l]) => sh.line([[x + a * w, y + b], [x + a * w + l, y + b + 2]], { w: .7 })); sh.shape([[x - w - 4, y - 50], [x - w + 14, y - 64], [x - w + 44, y - 60], [x - w + 52, y - 50], [x - w + 30, y - 44], [x - w + 12, y - 38]], LGREEN, { w: .9 }); };
 const owl = (sh, x, y, k) => put(sh, x, y, k, () => { sh.oval(0, 0, 38, 44, '#5a3a22'); sh.shape([[-26, 34, 1], [-28, -8], [-26, -32, 1], [-10, -22], [10, -22], [26, -32, 1], [28, -8], [26, 34, 1]], '#c9a27a', { w: .9 }); const eye = c => [-11, 11].forEach(d => { sh.oval(d, -6, 11, 11, c, { w: .8 }); sh.dot(d, -5, 5); }); eye('#fff'); lights.push(() => put(sh, x, y, k, () => eye(YEL))); sh.shape([[-4, 3, 1], [4, 3, 1], [0, 11, 1]], '#ffb14a', { w: .7 }); [[-8, 20], [8, 20], [0, 26]].forEach(([a, b]) => sh.line([[a - 5, b], [a, b + 4], [a + 5, b]], { w: .7 })); });
-const flowers = (sh, list) => list.forEach(([x, y, c, h = 18], i) => { sh.line([[x, y], [x + (i % 2 ? 2 : -2), y - h]], { w: .8, col: '#2f7a52' }); each(5, j => sh.dot(x + Math.cos(j * TAU / 5) * 5, y - h + Math.sin(j * TAU / 5) * 5, 4, c)); sh.dot(x, y - h, 3, c === YEL ? '#fff' : YEL); });
+let flowers = (sh, list) => list.forEach(([x, y, c, h = 18], i) => { sh.line([[x, y], [x + (i % 2 ? 2 : -2), y - h]], { w: .8, col: '#2f7a52' }); each(5, j => sh.dot(x + Math.cos(j * TAU / 5) * 5, y - h + Math.sin(j * TAU / 5) * 5, 4, c)); sh.dot(x, y - h, 3, c === YEL ? '#fff' : YEL); });
 const tuft = (sh, x, y, c = GREEN) => [-5, 0, 5].forEach(d => sh.line([[x + d, y], [x + d * 1.9, y - 10 + Math.abs(d) * .5]], { w: .8, col: c }));
-const picket = (sh, x0, x1, y) => { [-46, -20].forEach(q => sh.shape(box(x0, y + q, x1, y + q + 8), '#ffffff', { w: .8 })); const n = Math.round((x1 - x0) / 24); each(n, i => { const x = x0 + 8 + i * (x1 - x0 - 16) / (n - 1); sh.shape([[x - 7, y, 1], [x - 7, y - 56, 1], [x, y - 66, 1], [x + 7, y - 56, 1], [x + 7, y, 1]], '#ffffff', { w: .9 }); }); };
+let picket = (sh, x0, x1, y) => { [-46, -20].forEach(q => sh.shape(box(x0, y + q, x1, y + q + 8), '#ffffff', { w: .8 })); const n = Math.round((x1 - x0) / 24); each(n, i => { const x = x0 + 8 + i * (x1 - x0 - 16) / (n - 1); sh.shape([[x - 7, y, 1], [x - 7, y - 56, 1], [x, y - 66, 1], [x + 7, y - 56, 1], [x + 7, y, 1]], '#ffffff', { w: .9 }); }); };
 // Round table and seats outside the cafe. The seats are the height a cat sits at.
 const table = (sh, x, y) => { sh.shape([[x - 25, y, 1], [x, y - 9], [x + 25, y, 1]], DARK, { w: .9 }); sh.shape(box(x - 4, y - 78, x + 4, y - 5), DARK, { w: .8 }); sh.shape([[x - 50, y - 80], [x, y - 90], [x + 50, y - 80], [x, y - 71]], CREAM); };
 const seat = (sh, x, y, c) => { [-34, 34].forEach(a => sh.shape(box(x + a - 4, y - 54, x + a + 4, y), DWOOD, { w: .8 })); sh.shape([[x - 48, y - 54], [x - 42, y - 66], [x + 42, y - 66], [x + 48, y - 54], [x, y - 49]], c); };
-const parasol = (sh, x, y, c, d) => { sh.shape(box(x - 4, y - 262, x + 4, y - 86), WOOD, { w: .8 }); const P = [[x - 122, y - 240, 1], [x - 74, y - 288], [x, y - 308], [x + 74, y - 288], [x + 122, y - 240, 1], [x + 92, y - 228], [x + 62, y - 238, 1], [x + 30, y - 226], [x, y - 238, 1], [x - 30, y - 226], [x - 62, y - 238, 1], [x - 92, y - 228]]; sh.fill(P, c); sh.inside(P, () => { sh.fill([[x, y - 310, 1], [x - 62, y - 220, 1], [x, y - 220, 1]], d); sh.fill([[x, y - 310, 1], [x + 62, y - 220, 1], [x + 130, y - 220, 1]], d); sh.fill([[x, y - 310, 1], [x - 130, y - 220, 1], [x - 190, y - 220, 1]], d); }); sh.line(P, { closed: true }); sh.dot(x, y - 312, 6); };
-const bench = (sh, x, y) => { [-72, 72].forEach(a => { sh.shape(box(x + a - 5, y - 118, x + a + 5, y), DARK, { w: .8 }); }); [-116, -94].forEach(b => sh.shape(box(x - 92, y + b, x + 92, y + b + 15), WOOD, { w: .9 })); sh.shape([[x - 98, y - 62, 1], [x + 98, y - 62, 1], [x + 104, y - 48, 1], [x - 104, y - 48, 1]], WOOD); };
+let parasol = (sh, x, y, c, d) => { sh.shape(box(x - 4, y - 262, x + 4, y - 86), WOOD, { w: .8 }); const P = [[x - 122, y - 240, 1], [x - 74, y - 288], [x, y - 308], [x + 74, y - 288], [x + 122, y - 240, 1], [x + 92, y - 228], [x + 62, y - 238, 1], [x + 30, y - 226], [x, y - 238, 1], [x - 30, y - 226], [x - 62, y - 238, 1], [x - 92, y - 228]]; sh.fill(P, c); sh.inside(P, () => { sh.fill([[x, y - 310, 1], [x - 62, y - 220, 1], [x, y - 220, 1]], d); sh.fill([[x, y - 310, 1], [x + 62, y - 220, 1], [x + 130, y - 220, 1]], d); sh.fill([[x, y - 310, 1], [x - 130, y - 220, 1], [x - 190, y - 220, 1]], d); }); sh.line(P, { closed: true }); sh.dot(x, y - 312, 6); };
+let bench = (sh, x, y) => { [-72, 72].forEach(a => { sh.shape(box(x + a - 5, y - 118, x + a + 5, y), DARK, { w: .8 }); }); [-116, -94].forEach(b => sh.shape(box(x - 92, y + b, x + 92, y + b + 15), WOOD, { w: .9 })); sh.shape([[x - 98, y - 62, 1], [x + 98, y - 62, 1], [x + 104, y - 48, 1], [x - 104, y - 48, 1]], WOOD); };
 // The two bins that go out with the chore, and the letterbox for errands.
-const wheelie = (sh, x, y, c, lid) => { sh.shape([[x - 25, y - 72, 1], [x + 25, y - 72, 1], [x + 20, y - 4, 1], [x - 20, y - 4, 1]], c); sh.shape([[x - 30, y - 71, 1], [x - 27, y - 84], [x + 24, y - 86], [x + 30, y - 71, 1]], lid); [-14, 14].forEach(d => sh.oval(x + d, y - 4, 6, 6, DARK, { w: .7 })); paw(sh, x, y - 38, 11, '#ffffffbb'); };
-const letterbox = (sh, x, y) => { sh.shape(box(x - 5, y - 84, x + 5, y), WOOD, { w: .9 }); sh.shape([[x - 38, y - 82, 1], [x - 38, y - 116], [x - 28, y - 134], [x - 8, y - 134], [x + 40, y - 134], [x + 40, y - 82, 1]], BLUE); sh.shape([[x - 38, y - 82, 1], [x - 38, y - 116], [x - 26, y - 134], [x - 10, y - 118], [x - 8, y - 82, 1]], '#79a4f5'); sh.line([[x - 31, y - 104], [x - 15, y - 104]], { w: 1.4 }); sh.shape([[x + 20, y - 112, 1], [x + 20, y - 158, 1], [x + 46, y - 158, 1], [x + 46, y - 142, 1], [x + 27, y - 142, 1], [x + 27, y - 112, 1]], RED, { w: .9 }); };
-const postbox = (sh, x, y) => { sh.shape([[x - 27, y, 1], [x - 27, y - 116, 1], [x + 27, y - 116, 1], [x + 27, y, 1]], RED); sh.shape([[x - 33, y - 114, 1], [x - 31, y - 146, 1], [x - 15, y - 134], [x + 15, y - 134], [x + 31, y - 146, 1], [x + 33, y - 114, 1]], RED); sh.shape(box(x - 17, y - 100, x + 17, y - 92), DARK, { w: .7 }); sh.shape(box(x - 14, y - 78, x + 14, y - 54), CREAM, { w: .7 }); sh.line([[x - 14, y - 78], [x, y - 65], [x + 14, y - 78]], { w: .6 }); sh.shape(box(x - 31, y - 10, x + 31, y + 2), DARK, { w: .8 }); };
+let wheelie = (sh, x, y, c, lid) => { sh.shape([[x - 25, y - 72, 1], [x + 25, y - 72, 1], [x + 20, y - 4, 1], [x - 20, y - 4, 1]], c); sh.shape([[x - 30, y - 71, 1], [x - 27, y - 84], [x + 24, y - 86], [x + 30, y - 71, 1]], lid); [-14, 14].forEach(d => sh.oval(x + d, y - 4, 6, 6, DARK, { w: .7 })); paw(sh, x, y - 38, 11, '#ffffffbb'); };
+let letterbox = (sh, x, y) => { sh.shape(box(x - 5, y - 84, x + 5, y), WOOD, { w: .9 }); sh.shape([[x - 38, y - 82, 1], [x - 38, y - 116], [x - 28, y - 134], [x - 8, y - 134], [x + 40, y - 134], [x + 40, y - 82, 1]], BLUE); sh.shape([[x - 38, y - 82, 1], [x - 38, y - 116], [x - 26, y - 134], [x - 10, y - 118], [x - 8, y - 82, 1]], '#79a4f5'); sh.line([[x - 31, y - 104], [x - 15, y - 104]], { w: 1.4 }); sh.shape([[x + 20, y - 112, 1], [x + 20, y - 158, 1], [x + 46, y - 158, 1], [x + 46, y - 142, 1], [x + 27, y - 142, 1], [x + 27, y - 112, 1]], RED, { w: .9 }); };
+let postbox = (sh, x, y) => { sh.shape([[x - 27, y, 1], [x - 27, y - 116, 1], [x + 27, y - 116, 1], [x + 27, y, 1]], RED); sh.shape([[x - 33, y - 114, 1], [x - 31, y - 146, 1], [x - 15, y - 134], [x + 15, y - 134], [x + 31, y - 146, 1], [x + 33, y - 114, 1]], RED); sh.shape(box(x - 17, y - 100, x + 17, y - 92), DARK, { w: .7 }); sh.shape(box(x - 14, y - 78, x + 14, y - 54), CREAM, { w: .7 }); sh.line([[x - 14, y - 78], [x, y - 65], [x + 14, y - 78]], { w: .6 }); sh.shape(box(x - 31, y - 10, x + 31, y + 2), DARK, { w: .8 }); };
 const easelBoard = (sh, x, y, draw) => { sh.shape([[x - 30, y, 1], [x - 24, y - 88, 1], [x + 24, y - 88, 1], [x + 30, y, 1], [x + 22, y, 1], [x + 19, y - 12, 1], [x - 19, y - 12, 1], [x - 22, y, 1]], WOOD); sh.shape(box(x - 18, y - 80, x + 18, y - 20), DARK, { w: .7 }); draw(x, y - 48); };
 const washing = (sh, x0, x1, y) => { const Y = x => y + 20 * Math.sin((x - x0) / (x1 - x0) * Math.PI); sh.line([[x0, y], [(x0 + x1) / 2, y + 20], [x1, y]], { w: .9 }); const peg = x => sh.shape(box(x - 2.6, Y(x) - 6, x + 2.6, Y(x) + 9), WOOD, { w: .5 }), W = x1 - x0;
   const a = x0 + W * .1, b = x0 + W * .42, c = x0 + W * .7; sh.shape([[a, Y(a) + 2, 1], [a + 48, Y(a + 48) + 2, 1], [a + 46, Y(a) + 66], [a + 2, Y(a) + 64]], YEL, { w: .9 }); [18, 34].forEach(q => sh.line([[a + 2, Y(a) + q], [a + 47, Y(a) + q + 4]], { col: '#fff', w: 1.6 })); peg(a + 6); peg(a + 42);
@@ -96,36 +107,55 @@ const washing = (sh, x0, x1, y) => { const Y = x => y + 20 * Math.sin((x - x0) /
 
 // ---------- the background, the same all the way along ----------
 function backdrop(sh, x0, x1, night) {
-  sh.fill(box(x0 - 10, -960, x1 + 10, 360), night ? '#3d4a86' : SKY);
-  if (night) for (let i = Math.floor(x0 / 47); i * 47 < x1; i++) { const h = Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1, g = Math.abs(Math.sin(i * 78.2) * 1258.5) % 1; if (i % 5) sh.dot(i * 47 + g * 30, -740 + h * 400, 1.6 + g * 1.8, '#fff3b0'); else sh.fill(star(i * 47, -740 + h * 380, 6), '#fff3b0'); }
-  if (x0 < 260 && x1 > 0) { if (night) lights.push(() => sh.fill([[132, -482, 1], [108, -474], [98, -452], [108, -428], [132, -421], [154, -434, 1], [132, -437], [118, -454], [122, -472]], '#fff3b0')); else sh.oval(128, -452, 30, 30, YEL); }
-  const cloud = (x, y, k) => sh.fill([[-58, 10], [-46, -8], [-24, -12], [-10, -30], [16, -28], [28, -12], [50, -10], [60, 10], [0, 15]].map(p => [x + p[0] * k, y + p[1] * k]), night ? '#5564a4' : '#ffffff');
+  sh.fill(box(x0 - 10, -960, x1 + 10, 360), heaven(night));
+  if (night && !grey()) for (let i = Math.floor(x0 / 47); i * 47 < x1; i++) { const h = Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1, g = Math.abs(Math.sin(i * 78.2) * 1258.5) % 1; if (i % 5) sh.dot(i * 47 + g * 30, -740 + h * 400, 1.6 + g * 1.8, '#fff3b0'); else sh.fill(star(i * 47, -740 + h * 380, 6), '#fff3b0'); }
+  if (x0 < 260 && x1 > 0 && !grey()) { if (night) lights.push(() => sh.fill([[132, -482, 1], [108, -474], [98, -452], [108, -428], [132, -421], [154, -434, 1], [132, -437], [118, -454], [122, -472]], '#fff3b0')); else sh.oval(128, -452, 30, 30, YEL); }
+  const cloud = (x, y, k) => sh.fill([[-58, 10], [-46, -8], [-24, -12], [-10, -30], [16, -28], [28, -12], [50, -10], [60, 10], [0, 15]].map(p => [x + p[0] * k * (grey() ? 1.5 : 1), y + p[1] * k * (grey() ? 1.25 : 1)]), air === 'rain' ? night ? '#465289' : '#94a7b6' : snow() ? night ? '#6d79ad' : '#eef3f7' : night ? '#5564a4' : '#ffffff');
   [[-460, -600, 1], [-700, -500, .8], [-930, -640, 1.1], [-1180, -540, .9], [-1400, -600, 1], [-600, -780, 1], [-1040, -810, .9], [-1560, -520, 1.1], [-190, -560, 1.1], [60, -640, .8], [330, -520, .9], [640, -600, 1.2], [820, -500, .7], [1010, -610, 1], [1290, -540, .9], [1500, -480, 1.1], [1770, -600, .9], [-120, -790, .9], [420, -730, 1.1], [900, -800, .8], [1190, -740, 1], [1620, -780, 1.1], [2060, -520, 1], [2330, -600, 1.1], [1960, -780, .9], [2400, -790, 1]].forEach(c => c[0] > x0 - 90 && c[0] < x1 + 90 && cloud(...c));
   const wave = (y, a, w, p, c) => { const P = [[x0 - 10, 0, 1]]; for (let x = x0 - 10; x <= x1 + 40; x += 40) P.push([x, y + Math.sin(x / w + p) * a + Math.sin(x / w * 2.3 + p) * a * .4]); P.push([x1 + 40, 0, 1]); sh.fill(P, c); };
-  wave(-196, 34, 150, 1, night ? '#35568a' : '#a9dcc9');
+  wave(-196, 34, 150, 1, snow() ? night ? '#6f86b4' : '#dfeaf1' : night ? '#35568a' : '#a9dcc9');
   // far-off houses
-  for (let i = Math.floor(x0 / 118); i * 118 < x1; i++) { const x = i * 118 + (i * 37 % 40), h = 62 + (i * i * 13 % 40), w = 58, y = -128, c = night ? '#43508f' : ['#f6d7c0', '#f3e2b8', '#dcd3f0', '#f2c9cf'][((i % 4) + 4) % 4], r = night ? '#394680' : ['#dba58e', '#c9a27a', '#a99bd0', '#d497a2'][((i % 4) + 4) % 4]; sh.fill(box(x, y - h, x + w, y), c); sh.fill([[x - 8, y - h, 1], [x + w / 2, y - h - 34, 1], [x + w + 8, y - h, 1]], r); [[14, 16], [34, 16]].forEach(([a, b], j) => sh.fill(box(x + a, y - h + b, x + a + 12, y - h + b + 15), night && (i + j) % 3 ? GLOW : night ? '#2f3a70' : '#ffffffaa')); }
-  wave(-122, 16, 96, 0, night ? '#2f5a55' : '#7cc47f');
+  for (let i = Math.floor(x0 / 118); i * 118 < x1; i++) { const x = i * 118 + (i * 37 % 40), h = 62 + (i * i * 13 % 40), w = 58, y = -128, c = night ? '#43508f' : ['#f6d7c0', '#f3e2b8', '#dcd3f0', '#f2c9cf'][((i % 4) + 4) % 4], r = snow() ? night ? '#a9b8d6' : SNOW : night ? '#394680' : ['#dba58e', '#c9a27a', '#a99bd0', '#d497a2'][((i % 4) + 4) % 4]; sh.fill(box(x, y - h, x + w, y), c); sh.fill([[x - 8, y - h, 1], [x + w / 2, y - h - 34, 1], [x + w + 8, y - h, 1]], r); [[14, 16], [34, 16]].forEach(([a, b], j) => sh.fill(box(x + a, y - h + b, x + a + 12, y - h + b + 15), night && (i + j) % 3 ? GLOW : night ? '#2f3a70' : '#ffffffaa')); }
+  wave(-122, 16, 96, 0, snow() ? night ? '#93a8c8' : '#f1f6fa' : night ? '#2f5a55' : '#7cc47f');
 }
 // ---------- the ground ----------
 function ground(sh, x0, x1) {
-  const G = '#8ecf8b', E = 330;   // the road turns off towards us at the edge of the park
-  sh.fill(box(x0 - 10, -72, x1 + 10, 360), G); sh.line([[x0 - 10, -72], [x1 + 10, -72]], { w: .8, col: '#6fb673' });
+  const G = snow() ? '#eaf2f7' : '#8ecf8b', E = 330, PAVE = snow() ? '#dde4ee' : air === 'rain' ? '#d9cfc0' : '#efe3cf', SEAM = snow() ? '#c2cddb' : '#d6c6a9';   // the road turns off towards us at the edge of the park
+  sh.fill(box(x0 - 10, -72, x1 + 10, 360), G); sh.line([[x0 - 10, -72], [x1 + 10, -72]], { w: .8, col: snow() ? '#bccddb' : '#6fb673' });
   const P = [[x0 - 10, -14, 1], [x1 + 10, -14, 1], [x1 + 10, KERB, 1], [x0 - 10, KERB, 1]];
   if (x1 > E - 60) { const a = Math.max(E - 60, x0 - 10);
-    if (x0 < E + 130) sh.fill([[E - 72, 360, 1], [E - 60, 120], [E - 40, 40], [E - 28, -48, 1], [x1 + 10, -48, 1], [x1 + 10, 360, 1]], '#efe3cf'); else sh.fill(box(a, -48, x1 + 10, 360), '#efe3cf');
-    sh.fill([[E + 16, 360, 1], [E + 21, 164], [E + 40, 106], [E + 80, 79], [E + 134, KERB + 11, 1], [x1 + 10, KERB + 11, 1], [x1 + 10, 360, 1]], '#a5a3b4');
+    if (x0 < E + 130) sh.fill([[E - 72, 360, 1], [E - 60, 120], [E - 40, 40], [E - 28, -48, 1], [x1 + 10, -48, 1], [x1 + 10, 360, 1]], PAVE); else sh.fill(box(a, -48, x1 + 10, 360), PAVE);
+    sh.fill([[E + 16, 360, 1], [E + 21, 164], [E + 40, 106], [E + 80, 79], [E + 134, KERB + 11, 1], [x1 + 10, KERB + 11, 1], [x1 + 10, 360, 1]], snow() ? '#b9bfcf' : air === 'rain' ? '#8f90a5' : '#a5a3b4');
     // The kerb has two lines. Both are straight along the street, and bend towards us at the corner.
     [[[E + 4, 360], [E + 9, 160], [E + 30, 98], [E + 72, 68], [E + 130, KERB, 1], [x1 + 10, KERB, 1]], [[E + 16, 360], [E + 21, 164], [E + 40, 106], [E + 80, 79], [E + 134, KERB + 11, 1], [x1 + 10, KERB + 11, 1]]].forEach(K => sh.line(K, { w: 1 }));
-    for (let x = Math.ceil(Math.max(x0, E + 20) / 70) * 70; x < x1 + 60; x += 70) { sh.line([[x + 8, -46], [x, x < E + 100 ? 30 : KERB - 2]], { w: .6, col: '#d6c6a9' }); } sh.line([[Math.max(x0 - 10, E - 6), 4], [x1 + 10, 4]], { w: .6, col: '#d6c6a9' });
-    for (let x = Math.ceil(Math.max(x0 - 60, E + 160) / 96) * 96; x < x1 + 30; x += 96) sh.fill([[x + 4, 142, 1], [x + 52, 142, 1], [x + 49, 151, 1], [x, 151, 1]], '#ffffff'); }
+    for (let x = Math.ceil(Math.max(x0, E + 20) / 70) * 70; x < x1 + 60; x += 70) { sh.line([[x + 8, -46], [x, x < E + 100 ? 30 : KERB - 2]], { w: .6, col: SEAM }); } sh.line([[Math.max(x0 - 10, E - 6), 4], [x1 + 10, 4]], { w: .6, col: SEAM });
+    for (let x = Math.ceil(Math.max(x0 - 60, E + 160) / 96) * 96; x < x1 + 30; x += 96) sh.fill([[x + 4, 142, 1], [x + 52, 142, 1], [x + 49, 151, 1], [x, 151, 1]], '#ffffff');
+    if (air === 'rain') for (let x = Math.ceil(Math.max(x0, E + 260) / 310) * 310; x < x1; x += 310) puddle(sh, x, 104 + (x / 310 % 3) * 9, 44 + (x / 310 % 2) * 18); }
 }
 
 // ---------- the places. x is counted from the middle of each. ----------
+// What the snow does to the things above: it lies on whatever is flat on top, and flowers are under it.
+const snowed = (f, more) => (sh, ...a) => { f(sh, ...a); if (snow()) more(sh, ...a); }, bare = flowers; flowers = (sh, l) => { if (!snow()) bare(sh, l); };
+tree = snowed(tree, (sh, x, y, k) => put(sh, x, y, k, () => { sh.shape([[-66, -230], [-28, -254], [6, -266], [46, -252], [72, -222], [54, -214], [36, -226], [14, -214], [-10, -230], [-32, -214], [-50, -222]], SNOW, { w: .9 }); sh.fill([[-88, -164], [-72, -190], [-54, -176], [-66, -168]], SNOW); sh.fill([[46, -178], [74, -190], [88, -160], [66, -168]], SNOW); }));
+bush = snowed(bush, (sh, x, y, k) => put(sh, x, y, k, () => sh.shape([[-48, -34], [-28, -43], [-14, -59], [10, -59], [25, -45], [47, -40], [32, -31], [14, -40], [-4, -32], [-24, -30]], SNOW, { w: .9 })));
+pine = snowed(pine, (sh, x, y, k) => put(sh, x, y, k, () => [[56, -84, -132], [46, -144, -190], [32, -196, -250]].forEach(([w, b, t]) => sh.shape([[-w * .8, b], [-w * .3, (b + t) / 2], [0, t, 1], [w * .3, (b + t) / 2], [w * .8, b], [w * .4, b - 5], [w * .1, b + 7], [-w * .3, b - 4]], SNOW, { w: .8 }))));
+roof = snowed(roof, (sh, x0, x1, y, h, c, d, cut = 34) => { cap(sh, x0 + cut, x1 - cut, y - h, 12); rim(sh, [[x0 - 12, y - 8], [x0 + cut, y - h]]); rim(sh, [[x1 - cut, y - h], [x1 + 12, y - 8]]); });
+gableTop = snowed(gableTop, (sh, x0, x1, y, h) => { const m = (x0 + x1) / 2; rim(sh, [[x0 - 20, y + 2], [m, y - h - 22, 1], [x1 + 20, y + 2]], 7); });
+awning = snowed(awning, (sh, x0, x1, y) => cap(sh, x0 + 10, x1 - 10, y + 5, 11)); chimney = snowed(chimney, (sh, x, y, h) => cap(sh, x - 22, x + 22, y - h - 11, 11));
+bench = snowed(bench, (sh, x, y) => cap(sh, x - 92, x + 92, y - 116, 7)); letterbox = snowed(letterbox, (sh, x, y) => cap(sh, x - 30, x + 36, y - 133, 9)); postbox = snowed(postbox, (sh, x, y) => cap(sh, x - 20, x + 20, y - 136, 10)); wheelie = snowed(wheelie, (sh, x, y) => cap(sh, x - 24, x + 24, y - 84, 8));
+picket = snowed(picket, (sh, x0, x1, y) => { const n = Math.round((x1 - x0) / 24); each(n, i => { const x = x0 + 8 + i * (x1 - x0 - 16) / (n - 1); sh.shape([[x - 8, y - 56], [x, y - 71], [x + 8, y - 56], [x, y - 59]], SNOW, { w: .7 }); }); });
+lamp = snowed(lamp, (sh, x, y = 6) => cap(sh, x - 14, x + 14, y - 368, 8)); parasol = snowed(parasol, (sh, x, y) => sh.shape([[x - 78, y - 284], [x - 40, y - 302], [x, y - 314], [x + 40, y - 302], [x + 78, y - 284], [x + 40, y - 288], [x + 12, y - 282], [x - 24, y - 291], [x - 48, y - 280]], SNOW, { w: .8 }));
+log = snowed(log, (sh, x, y, w) => { cap(sh, x - w, x - w + 34, y - 57, 8); cap(sh, x + w - 36, x + w - 2, y - 57, 8); });
+// Somebody has made a cat out of snow. It has a scarf and a carrot.
+const snowcat = (sh, x, y, k) => put(sh, x, y, k, () => {
+  sh.blob(0, 0, 66, 9, '#00000016'); sh.shape([[-54, 0, 1], [-66, -34], [-50, -72], [0, -84], [50, -72], [66, -34], [54, 0, 1]], '#ffffff'); [[-58, -46, -104, -84], [58, -46, 102, -92]].forEach(([a, b, c, d]) => { sh.line([[a, b], [c, d]], { w: 2.2, col: DWOOD }); sh.line([[lerp(a, c, .7), lerp(b, d, .7)], [lerp(a, c, .8), d - 8]], { w: 1.6, col: DWOOD }); });
+  sh.shape([[-46, -84], [-48, -122], [-42, -168, 1], [-18, -146], [18, -146], [42, -168, 1], [48, -122], [46, -84], [0, -74]], '#ffffff'); sh.fill([[-46, -90], [-44, -110], [-34, -88], [0, -80], [0, -75]], '#dce8f1'); [-19, 19].forEach(d => sh.dot(d, -118, 4.6)); sh.shape([[-3, -110, 1], [34, -101, 1], [-2, -98, 1]], '#ff9a3c', { w: .8 }); sh.line([[-14, -91], [0, -87], [14, -91]], { w: .8 });
+  sh.shape([[-47, -84], [0, -74], [47, -84], [48, -70], [0, -60], [-48, -70]], ROSE); sh.shape([[22, -68, 1], [38, -70, 1], [42, -36, 1], [26, -34, 1]], ROSE); [-46, -30, -14].forEach(b => sh.dot(-4, b, 3.6));
+});
 const SCENE = {
   Woods(sh, night) {
     grove(sh, [[-262, .8, 1], [-196, .62, 0], [-132, .84, 1], [-60, .7, 1], [6, .66, 0], [78, .86, 1], [152, .7, 0], [214, .8, 1], [276, .64, 0]]);
-    sh.fill([[320, -40, 1], [180, -44], [40, -36], [-120, -46], [-320, -40, 1], [-320, -12, 1], [-120, -18], [40, -8], [180, -16], [320, -12, 1]], '#efe3cf');
+    sh.fill([[320, -40, 1], [180, -44], [40, -36], [-120, -46], [-320, -40, 1], [-320, -12, 1], [-120, -18], [40, -8], [180, -16], [320, -12, 1]], path());
     // a stream, with a bridge of planks over it
     const W = [[-104, -72, 1], [-68, -72, 1], [-54, -40], [-66, 20], [-40, 80], [-58, 160], [-20, 370, 1], [-150, 370, 1], [-164, 160], [-138, 80], [-152, 20], [-118, -34]]; sh.fill(W, night ? '#4f78c4' : '#8fd0ea'); sh.inside(W, () => [[-86, -56], [-104, 84], [-84, 112], [-120, 136], [-92, 190], [-70, 240], [-110, 280]].forEach(([x, y]) => sh.line([[x - 13, y], [x, y - 4], [x + 13, y]], { col: '#ffffff', w: .9 }))); sh.line(W.slice(1, 7).map(p => [p[0], p[1]]), {}); sh.line(W.slice(7).concat([W[0]]).map(p => [p[0], p[1]]), {});
     [[-150, -44], [-38, -44]].forEach(([x, y]) => sh.shape(box(x - 5, y - 36, x + 5, y + 6), DWOOD, { w: .9 })); sh.line([[-150, -74], [-94, -62], [-38, -74]], { w: 3 }); sh.line([[-150, -74], [-94, -62], [-38, -74]], { w: 1.2, col: '#f0d9b0' });
@@ -137,10 +167,11 @@ const SCENE = {
   },
   'Picnic lawn'(sh, night) {
     grove(sh, [[-250, .62, 0], [-150, .7, 1], [-84, .56, 0], [-14, .74, 1], [60, .6, 0], [128, .74, 1], [196, .6, 0]]);
-    sh.fill([[320, -40, 1], [180, -44], [40, -38], [-120, -46], [-320, -40, 1], [-320, -12, 1], [-120, -18], [40, -10], [180, -16], [320, -12, 1]], '#efe3cf');
+    sh.fill([[320, -40, 1], [180, -44], [40, -38], [-120, -46], [-320, -40, 1], [-320, -12, 1], [-120, -18], [40, -10], [180, -16], [320, -12, 1]], path());
     flags(sh, -196, -232, 214, -226, 44, 14); tree(sh, -214, -52, 1.14, '#f9c3d6', '#f09fbd'); tree(sh, 232, -54, 1.06); bush(sh, -128, -56, .7); bush(sh, 142, -58, .8, '#9ad68a'); lamp(sh, 16, -40);
     [[-262, 10], [-250, 44], [-186, -8], [-160, 52], [-236, 62], [-120, 58]].forEach(([x, y], i) => sh.oval(x, y, 4.4, 2.6, '#f9c3d6', { w: .5, rot: i }));
-    // the first blanket is theirs, the other one is free
+    // the first blanket is theirs, the other one is free. In the rain there is something to sit under
+    if (air === 'rain') { [[-130, 24], [160, 22]].forEach(([x, y]) => sh.shape(box(x - 5, -120, x + 5, y - 28), WOOD, { w: .8 })); put(sh, -130, -10, 1.18, () => parasol(sh, 0, 0, '#ffffff', ROSE)); put(sh, 160, -10, .96, () => parasol(sh, 0, 0, '#ffffff', BLUE)); }
     blanket(sh, -130, 8, 146, ROSE); basket(sh, -130, 2, .74); dish(sh, -154, 24, .42, 'Onigiri'); dish(sh, -102, 24, .42, 'Strawberry shortcake');
     blanket(sh, 158, 8, 108, BLUE, 24); basket(sh, 82, 4, .74); dish(sh, 240, 16, .4, 'Egg tart'); 
     flowers(sh, [[262, 76, ROSE], [248, 84, '#fff', 14], [38, 40, YEL, 14], [30, 34, '#fff'], [-268, 88, PINK], [-256, 94, YEL, 14]]); [[-40, 78], [110, 70], [-180, 88], [190, 92], [28, -2]].forEach(([x, y]) => tuft(sh, x, y));
@@ -148,7 +179,7 @@ const SCENE = {
   Park(sh, night) {
     // a winding path, the pond, the trees
     grove(sh, [[-262, .66, 1], [-130, .7, 0], [-70, .6, 1], [96, .74, 1], [206, .64, 0]]);
-    sh.fill([[300, -48, 1], [180, -44], [40, -30], [-90, -34], [-200, -46], [-320, -40, 1], [-320, -12, 1], [-200, -18], [-80, 6], [60, 16], [170, 36], [250, 58], [330, 66, 1]], '#efe3cf');
+    sh.fill([[300, -48, 1], [180, -44], [40, -30], [-90, -34], [-200, -46], [-320, -40, 1], [-320, -12, 1], [-200, -18], [-80, 6], [60, 16], [170, 36], [250, 58], [330, 66, 1]], path());
     tree(sh, -206, -52, 1.12); tree(sh, 34, -62, .82, '#9ad68a', '#6fb673', ROSE); bush(sh, -84, -58, .9); bush(sh, 116, -60, .74, '#9ad68a'); lamp(sh, 262, -34); tree(sh, 238, -56, .96, '#8ccf80', '#5fae6a'); bench(sh, 158, -22);
     const W = [[-252, 58], [-236, 34], [-178, 20], [-104, 22], [-54, 36], [-46, 60], [-84, 82], [-156, 92], [-224, 82]]; sh.shape(W.map(p => [-150 + (p[0] + 150) * 1.09, 56 + (p[1] - 56) * 1.16]), '#e4ddd0'); sh.fill(W, night ? '#4f78c4' : '#8fd0ea'); sh.inside(W, () => { [[-200, 48], [-120, 40], [-96, 66], [-176, 76]].forEach(([x, y]) => sh.line([[x - 14, y], [x, y - 4], [x + 14, y]], { col: '#ffffff', w: .9 })); }); sh.line(W, { closed: true });
     fishy(sh, -122, 74, .46); fishy(sh, -176, 76, .38, '#fff'); [[-240, 48, 15], [-204, 45, 17], [-164, 47, 16], [-124, 45, 17], [-84, 47, 16], [-52, 46, 12]].forEach(([x, y, r]) => { sh.blob(x, y + 5, r, 5, '#00000022'); sh.oval(x, y, r, 6.4, '#d6d0c6'); }); sh.shape([[-226, 62], [-214, 53], [-198, 56], [-206, 62, 1], [-198, 68], [-214, 71]], GREEN, { w: .8 }); each(5, i => sh.dot(-216 + Math.cos(i / 5 * TAU) * 5, 58 + Math.sin(i / 5 * TAU) * 4, 4, PINK));
@@ -173,7 +204,7 @@ const SCENE = {
     lamp(sh, 276, 2);
   },
   Arcade(sh, night) {
-    const a = -262, b = 150, C = '#7f9ff0'; tree(sh, 226, -58, .98, '#8ccf80', '#5fae6a'); bush(sh, 172, -52, .62); sh.shape(box(a, -452, b, BASE), C); bricks(sh, a, b, -446, -318, '#5f80d8'); sh.shape(box(a - 10, -470, b + 10, -448), YEL);
+    const a = -262, b = 150, C = '#7f9ff0'; tree(sh, 226, -58, .98, '#8ccf80', '#5fae6a'); bush(sh, 172, -52, .62); sh.shape(box(a, -452, b, BASE), C); bricks(sh, a, b, -446, -318, '#5f80d8'); sh.shape(box(a - 10, -470, b + 10, -448), YEL); cap(sh, a - 10, b + 10, -470, 13);
     // the sign on the roof, with bulbs that light up after dark
     const S = [[-216, -474, 1], [-216, -536], [-196, -560], [-56, -574], [84, -560], [104, -536], [104, -474, 1]], bulbs = [...Array(15).keys()].map(i => { const k = i / 14; return [lerp(-196, 84, k), -548 - 12 * Math.sin(k * Math.PI)]; }), sign = () => { sh.fill(star(-150, -508, 20), YEL); sh.fill(heart(38, -508, 18), PINK); paw(sh, -56, -506, 27, '#ffffff'); };
     [-160, 48].forEach(x => sh.shape(box(x - 5, -482, x + 5, -466), DARK, { w: .8 })); sh.shape(S, PURPLE); sign(); bulbs.forEach(([x, y]) => sh.oval(x, y, 5, 5, CREAM, { w: .6 })); lights.push(() => { haze(sh, -56, -512, 150); sh.shape(S, '#8a74e0'); sign(); bulbs.forEach(([x, y], i) => sh.oval(x, y, 5.4, 5.4, i % 2 ? '#fff3b8' : '#ffb7cf', { w: .6 })); });
@@ -186,7 +217,7 @@ const SCENE = {
     put(sh, 176, -30, .92, () => { sh.shape([[-20, 0, 1], [-7, -10], [-7, -52, 1], [7, -52, 1], [7, -10], [20, 0, 1]], DARK, { w: .9 }); sh.shape([[-22, -50, 1], [22, -50, 1], [17, -82, 1], [-17, -82, 1]], RED); sh.shape(box(-7, -68, 7, -57), CREAM, { w: .6 }); sh.oval(0, -106, 27, 27, '#eaf7fc'); [[-12, -94, ROSE], [2, -90, YEL], [14, -97, BLUE], [-4, -105, GREEN], [-17, -107, YEL], [9, -111, PINK], [-8, -118, BLUE]].forEach(([x, y, c]) => sh.oval(x, y, 6, 6, c, { w: .5 })); sh.shape(box(-12, -138, 12, -130), RED, { w: .8 }); }); lamp(sh, 284, 2);
   },
   'Café'(sh, night) {
-    const a = -262, b = 26; chimney(sh, -200, -496, 52); sh.shape(box(a, -484, b, BASE), '#9fd3c0'); bricks(sh, a, b, -478, -300, '#7db9a4'); sh.shape(box(a - 10, -500, b + 10, -480), CREAM); each(9, i => sh.shape(box(a + 6 + i * 32, -480, a + 20 + i * 32, -470), CREAM, { w: .7 }));
+    const a = -262, b = 26; chimney(sh, -200, -496, 52); sh.shape(box(a, -484, b, BASE), '#9fd3c0'); bricks(sh, a, b, -478, -300, '#7db9a4'); sh.shape(box(a - 10, -500, b + 10, -480), CREAM); cap(sh, a - 10, b + 10, -500, 13); each(9, i => sh.shape(box(a + 6 + i * 32, -480, a + 20 + i * 32, -470), CREAM, { w: .7 }));
     [[-240, -174], [-150, -84], [-60, 6]].forEach(([p, q], i) => { win(sh, p, -440, q, -346, { nx: 2, ny: 2, out: i === 2, in: () => drapes(sh, p, -440, q, -346, [YEL, CORAL, YEL][i]) }); blooms(sh, p - 2, q + 2, -334, CORAL); });
     board(sh, a + 8, b - 8, -304, -262, DWOOD, (x, y) => { sh.oval(x, y + 9, 26, 6, CREAM, { w: .7 }); mug(sh, x - 2, y + 9, '#fff', 1.05); [[-8, 0], [4, 3]].forEach(([p, q]) => sh.line([[x + p, y - 17 - q * .4], [x + p + 4, y - 20], [x + p, y - 23]], { col: '#fff', w: .8 })); [-84, 84].forEach(k => { sh.oval(x + k, y, 9, 13, '#6b3f24', { w: .7, rot: .4 }); sh.line([[x + k + 3, y - 9], [x + k, y], [x + k - 3, y + 9]], { col: '#d9a477', w: .8 }); }); });
     win(sh, -248, -200, -100, -92, { trim: DWOOD, nx: 3, in: () => { sh.line([[-200, -210], [-200, -180]], { w: .7 }); sh.shape([[-216, -166, 1], [-206, -182], [-194, -182], [-184, -166, 1]], YEL, { w: .8 }); sh.shape(box(-250, -112, -98, -90), WOOD, { w: .8 }); [[-236, ROSE], [-172, SKY], [-122, YEL]].forEach(([x, c]) => mug(sh, x, -112, c, .9)); }, sill: false }); sh.shape(box(-248, -78, -100, -54), '#7db9a4', { w: .8 });
@@ -198,15 +229,15 @@ const SCENE = {
   },
   'Front yard'(sh, night) {
     // a lawn behind the pavement
-    sh.fill([[-262, -74, 1], [300, -74, 1], [300, -18, 1], [-262, -18, 1]], '#8ecf8b'); sh.line([[-262, -18], [300, -18]], { w: .8 }); tree(sh, -150, -62, .86); picket(sh, -262, 2, -52);
+    sh.fill([[-262, -74, 1], [300, -74, 1], [300, -18, 1], [-262, -18, 1]], snow() ? '#eaf2f7' : '#8ecf8b'); sh.line([[-262, -18], [300, -18]], { w: .8 }); tree(sh, -150, -62, .86); picket(sh, -262, 2, -52);
     sh.shape(box(-34, -296, -26, -40), '#fff', { w: .8 }); sh.shape(box(-52, -292, -8, -284), '#fff', { w: .8 }); sh.shape(box(-256, -296, -248, -40), '#fff', { w: .8 }); sh.shape(box(-274, -292, -230, -284), '#fff', { w: .8 }); washing(sh, -250, -30, -282);
     // our house. The rooms carry on from here to the right.
     const a = 22; sh.shape(box(a, -800, 330, BASE), '#fff1cf'); boards(sh, a, 330, -800, -60, '#ecd7a6'); sh.shape(box(a - 6, -800, a + 12, BASE), WOOD); sh.shape(box(a, -374, 330, -356), WOOD); 
     win(sh, 58, -330, 136, -226, { trim: WOOD, nx: 2, ny: 2, in: () => drapes(sh, 58, -330, 136, -226, CORAL) }); blooms(sh, 56, 138, -214, RED); win(sh, 58, -500, 136, -408, { trim: WOOD, nx: 2, ny: 2, in: () => drapes(sh, 58, -500, 136, -408, LILAC) }); win(sh, 186, -500, 264, -408, { trim: WOOD, nx: 2, ny: 2, in: () => drapes(sh, 186, -500, 264, -408, LILAC) });
-    sh.shape([[150, -262, 1], [212, -312, 1], [274, -262, 1], [262, -250, 1], [212, -290, 1], [162, -250, 1]], RED); door(sh, 212, 92, 186, CORAL, { round: 1, trim: WOOD, low: .42, flap: YEL }); catHead(sh, 212, -112, .8, '#fff'); 
+    sh.shape([[150, -262, 1], [212, -312, 1], [274, -262, 1], [262, -250, 1], [212, -290, 1], [162, -250, 1]], RED); rim(sh, [[152, -266], [212, -314, 1], [272, -266]]); door(sh, 212, 92, 186, CORAL, { round: 1, trim: WOOD, low: .42, flap: YEL }); catHead(sh, 212, -112, .8, '#fff');
     const L = () => sh.shape([[150, -204, 1], [146, -224, 1], [166, -224, 1], [162, -204, 1]], YEL, { w: .8 }); L(); lights.push(() => { haze(sh, 156, -214, 46); L(); });
     sh.fill([[164, -42, 1], [260, -42, 1], [274, -18, 1], [150, -18, 1]], '#e4ddd0'); sh.line([[164, -42], [150, -18]], { w: .8 }); sh.line([[260, -42], [274, -18]], { w: .8 });
-    wheelie(sh, 62, -26, '#5f9e78', '#4f8a67'); wheelie(sh, 118, -28, '#5f7fb8', '#4c6aa3'); letterbox(sh, -118, -6); plant(sh, 'tulips', 278, -30, .8, BLUE); flowers(sh, [[-72, -26, '#fff'], [-56, -24, ROSE, 22], [-40, -26, YEL], [-22, -26, PINK]]);
+    wheelie(sh, 62, -26, '#5f9e78', '#4f8a67'); wheelie(sh, 118, -28, '#5f7fb8', '#4c6aa3'); letterbox(sh, -118, -6); if (snow()) snowcat(sh, -74, 6, .9); plant(sh, 'tulips', 278, -30, .8, BLUE); flowers(sh, [[-72, -26, '#fff'], [-56, -24, ROSE, 22], [-40, -26, YEL], [-22, -26, PINK]]);
   },
 };
 
@@ -248,8 +279,23 @@ const by = cat => FOLK.find(f => f.cat === cat), NIGHT = [
   { ...by('Blueberry'), fits: ['Holiday shirt', 'Dungarees', 'Striped tee'], days: [[['play', 'Guitar', 14.4], ['action', 'Sit', 8]], [['play', 'Headphones', 16], ['action', 'Sit', 8]]] },
 ];
 const about = late => late ? NIGHT : FOLK;
+// What people wear when it rains or snows, and what some of them do then instead. Nobody lies down on wet grass, and there are no stars to look at.
+const WET = ['Raincoat', 'Trench coat', 'Hoodie', '+Denim jacket+Black jeans+Red wellies', '+Raincoat+Jeans+Red wellies', 'Puffer', '+Hoodie+Jeans+Red wellies'], COLD = ['Snow day', '+Bobble hat+Hoodie+Black joggers+Brown boots', '+Trench coat+Brown cords+Brown boots', '+Bobble hat+Puffer vest+Jeans+Brown boots', '+Jumper and scarf+Black jeans+Red wellies', '+Hoodie+Brown cords+Brown boots', '+Bobble hat+Denim jacket+Black jeans+Brown boots'];
+const INSTEAD = { rain: { Watermelon: [['life', 'Fish', 24], ['action', 'Sit', 8]], Tabby: [['action', 'Sit', 12], ['action', 'Look around', 5.2]], Pickle: [['life', 'Dance', 9.6], ['action', 'Look around', 5.2]], Miso: [['action', 'Look around', 10.4], ['action', 'Sit', 6]], Blueberry: [['life', 'Splash', 6.4], ['action', 'Look around', 5.2], ['action', 'Sit', 6]] }, snow: { Tabby: [['life', 'Belly up', 20], ['action', 'Sit', 12]] } };
+const dull = s => grey() && s.name === 'Stargaze' ? { ...s, name: 'Sip coffee' } : s, inside_ = f => !!f.clip;
+// Umbrellas, for everybody who has nothing over them. Frogs like the rain.
+const BROLLIES = [BLUE, YEL, MINT, LILAC, CORAL, '#8ccf80', PINK], dry = f => inside_(f) || ['Biscuit', 'Olive', 'Siamese'].includes(f.cat) || f.cat === 'Pickle' && f.place === 'Arcade';
+// Held over a cat that is at 0, 0. It is drawn first, so the cat is in front of the stick.
+function umbrella(sh, c, t = 0) {
+  const a = Math.sin(t * 1.7) * 1.2; put(sh, 60, -66, 1, () => { sh.line([[4, 14], [0, -40], [-36, -232]], { w: 3 }); sh.line([[4, 14], [0, -40], [-36, -232]], { w: 1.5, col: WOOD });
+    const X = -38, P = [[X - 132, -166, 1], [X - 104, -216], [X - 52, -248], [X, -258], [X + 52, -248], [X + 104, -216], [X + 132, -166, 1], [X + 88, -178], [X + 44, -164, 1], [X, -178], [X - 44, -164, 1], [X - 88, -178]]; sh.fill(P, c);
+    sh.inside(P, () => { [[-90, -44], [0, 44], [88, 134]].forEach(([l, r], i) => sh.fill([[X, -262, 1], [X + l - 2, -160, 1], [X + r, -160, 1]], '#ffffff' + (i === 1 ? '55' : '33'))); }); sh.line(P, { closed: true }); [-44, 44].forEach(d => sh.line([[X, -258], [X + d * .8, -214], [X + d, -164]], { w: .7 })); sh.line([[X, -258], [X, -272]], { w: 1.8 }); }, a);
+}
 // Everyone has a few outfits and a few ways to spend a day, and each day it is the next one of each. The lists are of different lengths, so it is a long time before a whole day comes round again.
-const today = (f, day) => { const i = Math.max(FOLK.indexOf(f), NIGHT.indexOf(f)); return { fit: nth(f.fits, day + i), does: nth(f.days, day + i) }; };
+const today = (f, day, w = 'sun', mine = 'None') => {
+  const i = Math.max(FOLK.indexOf(f), NIGHT.indexOf(f)), out = { fit: nth(f.fits, day + i), does: nth(f.days, day + i) }, l = !inside_(f) && (w === 'rain' ? WET : w === 'snow' ? COLD : null); if (!l) return out;
+  const n = (day + i) % l.length, own = INSTEAD[w][f.cat]; out.fit = w === 'rain' && f.cat === 'Pickle' && !alike('Frog', mine) ? 'Frog' : [...l.slice(n), ...l.slice(0, n)].find(x => !alike(x, mine)); if (own) out.does = own; return out;
+};
 // The cloth of the hammock hangs in front of whoever is in it.
 function hammock(sh) {
   [[116, -186], [258, -186]].forEach(([x, y], i) => { const d = i ? -1 : 1; [0, 1, 2].forEach(q => sh.line([[x - d * 4, y - 6], [x + d * 16, -146 + q * 12]], { w: .7 })); });
@@ -291,11 +337,11 @@ const trip = (t, long, v, gap, off) => { const T = long / v + gap, n = Math.floo
 const unlike = (fit, mine) => alike(fit, mine) ? 'None' : fit;
 // The clocks of the ones on their way somewhere can be behind, because they stop for somebody. clocks has one for each of the two walkers and one for Soot.
 const nth = (l, i) => l[((i % l.length) + l.length) % l.length];
-function movers(t, me, late, mine, clocks, day = 0) {
-  const out = [], half = (l, i) => l.filter((_, j) => j % 2 === i), pool = i => half(PASSERS, i).filter(c => c !== me), wear = i => half(WEAR, i).filter(f => !alike(f, mine));   // each walker has half of the cats and half of the clothes, so the two never look the same
-  WALKERS.forEach((w, i) => { if (late && !w.late) return; const T = clocks ? clocks[i] : t, p = trip(T, END - START, w.v, w.gap, w.off); if (p) out.push({ id: 'walker' + i, x: START + p.d, y: w.y, k: w.k, back: p.back, front: !!w.front, cat: nth(pool(i), p.n + day), fit: nth(wear(i), p.n + Math.floor(p.n / 3) + day * 2), kind: 'action', name: 'Walk', t: T * w.v / (123 * w.k) }); });
+function movers(t, me, late, mine, clocks, day = 0, w_ = 'sun') {
+  const out = [], half = (l, i) => l.filter((_, j) => j % 2 === i), pool = i => half(PASSERS, i).filter(c => c !== me), wear = i => half(w_ === 'rain' ? WET : w_ === 'snow' ? COLD : WEAR, i).filter(f => !alike(f, mine));   // each walker has half of the cats and half of the clothes, so the two never look the same
+  WALKERS.forEach((w, i) => { if (late && !w.late) return; const T = clocks ? clocks[i] : t, p = trip(T, END - START, w.v, w.gap, w.off); if (p) out.push({ id: 'walker' + i, x: START + p.d, y: w.y, k: w.k, back: p.back, front: !!w.front, cat: nth(pool(i), p.n + day), fit: nth(wear(i), p.n + Math.floor(p.n / 3) + day * 2), brolly: w_ === 'rain' ? nth(BROLLIES, p.n * 2 + i * 3) : null, kind: 'action', name: 'Walk', t: T * w.v / (123 * w.k) }); });
   const p = late ? null : trip(clocks ? clocks[2] : t, END - SKATER.turn + SKATER.down, SKATER.v, SKATER.gap, SKATER.off);
-  if (p) { const R = nth(RIDERS, Math.floor(p.n / 2) + day), low = Math.max(0, SKATER.down - p.d) / SKATER.down; out.push({ id: 'skater', x: SKATER.turn - 72 * low + Math.max(0, p.d - SKATER.down), y: SKATER.y + 390 * low, k: SKATER.k, back: p.back, front: true, cat: me === R.cat ? 'Popsicle' : R.cat, fit: unlike(R.fit, mine), kind: R.kind, name: R.name, t }); }
+  if (p) { const R = nth(RIDERS, Math.floor(p.n / 2) + day), low = Math.max(0, SKATER.down - p.d) / SKATER.down; out.push({ id: 'skater', x: SKATER.turn - 72 * low + Math.max(0, p.d - SKATER.down), y: SKATER.y + 390 * low, k: SKATER.k, back: p.back, front: true, cat: me === R.cat ? 'Popsicle' : R.cat, fit: unlike(w_ === 'rain' ? 'Raincoat' : w_ === 'snow' ? 'Scarf' : R.fit, mine), kind: R.kind, name: R.name, t }); }
   return out;
 }
 // ---------- your cat and another one ----------
@@ -354,7 +400,7 @@ function bubble(sh, x, y, icon, t, from, to, draw, own) {
   const k = ease(span(t, from, from + .18)) * (1 - ease(span(t, to - .16, to))) * (1 + .12 * Math.sin(span(t, from, from + .4) * Math.PI)); if (k < .05) return;
   put(sh, x, y, k, () => { sh.shape([[-9, 18, 1], [10, 18, 1], [1, 38, 1]], '#fff', { w: .9 }); sh.oval(0, 0, 34, 27, '#fff'); sh.fill([[-7, 15, 1], [8, 15, 1], [5, 27, 1], [-3, 27, 1]], '#fff'); if (own) own(sh); else if (ICON[icon]) put(sh, 0, 0, .78, () => ICON[icon](sh)); else sh.add(draw({ kind: 'bit', name: icon, at: [0, 0, .74] })); });
 }
-const says = (sh, m, who, at, t, draw) => m.says.filter(s => s[0] === who).forEach(([, icon, from, to, [dx, dy]]) => bubble(sh, at[0] + dx, at[1] + dy, icon, t, from, to, draw));
+const says = (sh, m, who, at, t, draw) => m.says.filter(s => s[0] === who).forEach(([, icon, from, to, [dx, dy]]) => bubble(sh, at[0] + dx, at[1] + dy, grey() && (icon === 'sun' || icon === 'moon') ? 'mug' : icon, t, from, to, draw));
 // Where the paws touch, from yours (which looks right) and from the other one.
 const touch = (m, w) => { const [dx, y] = m.five, [, my, mk] = m.mine.at; return { mine: [(m.gap - dx) / mk, (y - my) / mk, 1], theirs: [dx / w.k, (y - w.y) / w.k] }; };
 // How your cat says hello can be picked. Whoever it says hello to does the same. This gives the two halves of it, or nothing when it is a wave.
@@ -373,7 +419,8 @@ const greets = (hi, a, b, t) => ({ kind: 'life', name: hi, t, to: hi === 'Fist b
 const MIRROR = new Set(['Pickle', 'Ragdoll', 'Tabby', 'Tuxedo']), LEFT = new Set(['guest', 'Miso', 'Siamese', 'Blueberry', 'Watermelon', 'Sorbet']), TURNS = new Set(['Wave', 'Laugh', 'Listen', 'Take']);   // and these are on the left of it
 // Your cat's half. It is drawn round its own feet, so the bubble is made as big as it would be on the street. side is -1 when the other one is on its left.
 function meet(sh, o, draw) {
-  const m = met(o.name, o.late), k = m.mine.at[2], w = /^walker/.test(o.name) ? WALKERS[+o.name[6]] : null, s = now(m.does, o.t || 0);
+  air = o.weather || 'sun';
+  const m = met(o.name, o.late), k = m.mine.at[2], w = /^walker/.test(o.name) ? WALKERS[+o.name[6]] : null, s = dull(now(m.does, o.t || 0));
   if (s.name === 'Take') { const [x, y] = o.name === 'Sorbet' ? [-108, -104] : [142, -94]; s.to = [Math.abs(x - m.mine.at[0]) / k, (y - m.mine.at[1]) / k]; if (o.name === 'Sorbet') s.item = 'skewer'; } if (s.name === 'High five') s.to = touch(m, w).mine;
   const f = !w && about(o.late).find(f => f.cat === o.name), it = o.name === 'guest' ? o.seat || [-168, -88, .72] : w ? [m.mine.at[0] + (o.side < 0 ? -1 : 1) * m.gap, w.y, w.k] : f ? m.at || f.at : [m.mine.at[0] + (o.side < 0 ? -200 : 200), 94, .62];
   if (other(o.hello) && (s.name === 'Wave' || s.name === 'High five')) sh.add(draw({ cat: o.cat, fit: o.fit, chair: !!m.mine.chair, still: o.still, ...greets(o.hello, m.mine.at, it, s.name === 'Wave' ? s.t : s.t * 1.2) }));
@@ -388,26 +435,26 @@ const envelope = (sh, [x, y, k], t, draw) => bubble(sh, x, y - 262 * k - 26 + Ma
 // A friend in your house. o.who is who it is and o.seat where it sits.
 const CALLS = [[['life', 'Relax', 12], ['life', 'Sip coffee', 11.2]], [['life', 'Read', 21], ['life', 'Relax', 12]], [['eat', 'Cinnamon roll', 6.4], ['life', 'Relax', 12], ['life', 'Read', 14]], [['play', 'Game console', 18], ['life', 'Relax', 12]]];
 function guest(sh, o, draw) {
-  const f = FOLK.find(f => f.cat === o.who); if (!f) return; const day = o.day || 0, does = nth(CALLS, day + FOLK.indexOf(f)), m = o.meet && o.meet.who === 'guest' ? MEET.guest : null, all = long(does); let q = (o.t || 0) % all, k = 0; while (q >= does[k][2]) q -= does[k++][2];
+  air = 'sun';   const f = FOLK.find(f => f.cat === o.who); if (!f) return; const day = o.day || 0, does = nth(CALLS, day + FOLK.indexOf(f)), m = o.meet && o.meet.who === 'guest' ? MEET.guest : null, all = long(does); let q = (o.t || 0) % all, k = 0; while (q >= does[k][2]) q -= does[k++][2];
   const g = m && other(o.hello) && now(m.does, o.meet.t), s = g && g.name === 'Wave' ? greets(o.hello, o.seat, m.mine.at, g.t) : m ? now(m.theirs, o.meet.t) : o.wait && o.wait.who === 'guest' ? { kind: 'face', name: 'Happy', t: o.wait.t } : { kind: does[k][0], name: does[k][1], t: q };
   sh.add(draw({ ...s, sit: true, chair: true, cat: resident(f.cat, o.me), fit: unlike(nth(f.fits, day), o.mine), at: o.seat, still: o.still })); if (m) says(sh, m, 'theirs', o.seat, o.meet.t, draw); else if (o.note) envelope(sh, o.seat, o.t || 0, draw);
 }
 function regulars(sh, o, draw) {
-  const X = PLACES[o.name], t = o.t || 0, near = !!o.front;
+  air = o.weather || 'sun'; const X = PLACES[o.name], t = o.t || 0, near = !!o.front;
   about(o.late).filter(f => f.place === o.name && !!f.front === near && f.cat !== o.away).forEach((f, i) => {
-    const D = today(f, o.day || 0), all = long(D.does); let q = (t + (f.off ?? i * 7) + X * .013) % all, k = 0; while (q >= D.does[k][2]) q -= D.does[k++][2];
-    const [kind, name] = D.does[k], cat = resident(f.cat, o.me), who = { cat, fit: unlike(D.fit, o.mine), at: f.at, chair: !!f.chair, still: o.still }, m = with_(o.meet, f.cat, o.late), T = m ? o.meet.t : 0, g = m && o.meet.who === f.cat && other(o.hello) && now(m.does, T), hey = g && g.name === 'Wave', all2 = m ? long(m.theirs) : 0;
+    const D = today(f, o.day || 0, air, o.mine), all = long(D.does); let q = (t + (f.off ?? i * 7) + X * .013) % all, k = 0; while (q >= D.does[k][2]) q -= D.does[k++][2];
+    const [kind, was] = D.does[k], { name } = dull({ name: was }), cat = resident(f.cat, o.me), who = { cat, fit: unlike(D.fit, o.mine), at: f.at, chair: !!f.chair, still: o.still, umbrella: air === 'rain' && !dry(f) ? nth(BROLLIES, i + FOLK.findIndex(q => q.cat === f.cat)) : null }, m = with_(o.meet, f.cat, o.late), T = m ? o.meet.t : 0, g = m && o.meet.who === f.cat && other(o.hello) && now(m.does, T), hey = g && g.name === 'Wave', all2 = m ? long(m.theirs) : 0;
     if (m && m.at) who.at = m.at.map((v, j) => lerp(f.at[j], v, ease(span(T, 0, m.slow || .45)) * (1 - ease(span(T, all2 - (m.slow || .45), all2)))));
-    const low = f.chair || kind === 'eat' || ['Belly up', 'Loaf', 'Doze', 'Stargaze', 'Sit', 'Fish'].includes(name), seen = hey ? 'Happy' : m ? now(m.theirs, T).name : o.greet === f.cat ? 'Happy' : name, DOWN = ['Tabby', 'Biscuit', 'Olive', 'Pickle', 'Waffle'].includes(f.cat), spec = hey ? { ...who, low: DOWN && !f.chair, ...greets(o.hello, m.at || f.at, m.mine.at, g.t) } : m ? { ...who, ...now(m.theirs, T), ...(now(m.theirs, T).kind === 'face' ? { sit: !!f.chair || DOWN } : {}), aim: [-.8, .3], flip: now(m.theirs, T).name === 'Walk' ? T > 2 : MIRROR.has(f.cat) && !m.left && now(m.theirs, T).name !== 'Headphones' } : o.greet === f.cat ? { ...who, kind: 'face', name: 'Happy', sit: !!low, t } : { ...who, kind, name, t: q, aim: [Math.sin(t * .4) * .5, .1] };
+    const low = f.chair || kind === 'eat' || ['Belly up', 'Loaf', 'Doze', 'Stargaze', 'Sit', 'Fish'].includes(name), seen = hey ? 'Happy' : m ? dull(now(m.theirs, T)).name : o.greet === f.cat ? 'Happy' : name, DOWN = ['Tabby', 'Biscuit', 'Olive', 'Pickle', 'Waffle'].includes(f.cat), spec = hey ? { ...who, low: DOWN && !f.chair, ...greets(o.hello, m.at || f.at, m.mine.at, g.t) } : m ? { ...who, ...dull(now(m.theirs, T)), ...(now(m.theirs, T).kind === 'face' ? { sit: !!f.chair || DOWN } : {}), aim: [-.8, .3], flip: now(m.theirs, T).name === 'Walk' ? T > 2 : MIRROR.has(f.cat) && !m.left && now(m.theirs, T).name !== 'Headphones' } : o.greet === f.cat ? { ...who, kind: 'face', name: 'Happy', sit: !!low, t } : { ...who, kind, name, t: q, aim: [Math.sin(t * .4) * .5, .1] };
     if (f.clip) { sh.inside(box(...f.clip), () => sh.add(draw(spec))); if (f.over) f.over(sh, seen, t, spec.t); else sh.line(box(...f.clip), { closed: true, w: 1.1 }); } else { sh.add(draw(spec)); if (f.over) f.over(sh, seen, t, spec.t); }
     if (m) { if (f.cat === 'Calico' && T > 1.9 && T < 3.05) { const q = ease(span(T, 2, 2.6)); croissant(sh, lerp(176, 150, q), lerp(-134, -86, q) - Math.sin(q * Math.PI) * 14, .7); } says(sh, m, 'theirs', who.at, T, draw); }
-    else if (o.note === f.cat) envelope(sh, f.aside ? [f.at[0] + f.aside[0], f.at[1] + f.aside[1], f.at[2]] : f.at, t, draw);   // beside a high window, so that it is not behind the buttons
+    else if (o.note === f.cat) envelope(sh, who.umbrella ? [f.at[0], f.at[1] - 70 * f.at[2], f.at[2]] : f.aside ? [f.at[0] + f.aside[0], f.at[1] + f.aside[1], f.at[2]] : f.at, t, draw);   // beside a high window, so that it is not behind the buttons
   });
 }
 // The ones on their way somewhere, who are between lo and hi on the whole street. X is what counts as the middle.
 function passers(sh, o, draw, X, lo, hi) {
-  movers(o.t || 0, o.me, o.late, o.mine, o.clocks, o.day).filter(m => m.front === !!o.front && m.x > lo && m.x < hi).sort((a, b) => a.y - b.y).forEach(w => {
-    const at = [w.x - X, w.y, w.k], base = { kind: w.kind, name: w.name, cat: w.cat, fit: w.fit, t: w.t, flip: w.back, still: o.still, at }, who = o.meet && o.meet.who === w.id ? o.meet : null, i = +w.id.slice(-1), m = who ? MEET[w.id] : null;
+  air = o.weather || 'sun'; movers(o.t || 0, o.me, o.late, o.mine, o.clocks, o.day, air).filter(m => m.front === !!o.front && m.x > lo && m.x < hi).sort((a, b) => a.y - b.y).forEach(w => {
+    const at = [w.x - X, w.y, w.k], base = { kind: w.kind, name: w.name, cat: w.cat, fit: w.fit, t: w.t, flip: w.back, still: o.still, umbrella: w.brolly, at }, who = o.meet && o.meet.who === w.id ? o.meet : null, i = +w.id.slice(-1), m = who ? MEET[w.id] : null;
     if (who && w.id !== 'skater') { const s = now(m.theirs, who.t); if (s.name === 'High five') s.to = touch(m, w).theirs; const g = other(o.hello) && s.name === 'High five' ? greets(o.hello, at, [at[0] - (who.side < 0 ? -1 : 1) * m.gap, m.mine.at[1], m.mine.at[2]], s.t * 1.2) : null; sh.add(draw({ ...base, ...s, flip: who.side > 0, ...g })); says(sh, m, 'theirs', at, who.t, draw); }
     else if (who) sh.add(draw({ ...base, wave: true }));
     else if (o.wait && o.wait.who === w.id) sh.add(draw({ ...base, ...(o.wait.t < 2.4 ? { kind: 'life', name: 'Wave' } : { kind: 'life', name: 'Listen' }), t: o.wait.t, flip: o.wait.side > 0 }));
@@ -433,14 +480,15 @@ const SIGHTS = {
 };
 // Where your cat sits at the cafe.
 const SEAT = [-58, -44, .7];
-root.Town = { greets, other, HELLOS, kit: { win, drapes, blooms, croissant, loaf, fishy, table, seat, flags, basket, mushroom, bubble, PAINT, PASSERS, WEAR, nth, unlike, now, long, box }, outfits: (long, me, mine) => { const out = new Set([...FOLK, ...NIGHT].flatMap(f => f.fits.map(x => unlike(x, mine)))); for (let day = 0; day < 6; day++) for (let t = 0; t < long; t += 3) movers(t, me, false, mine, null, day).forEach(x => out.add(x.fit)); return [...out]; }, today, PLACES, FOLK, NIGHT, met, called, resident, guest, SIGHTS, SEAT, movers, folk, crowd, meet, MEET, CHAT,
+root.Town = { greets, other, HELLOS, kit: { win, drapes, blooms, croissant, loaf, fishy, table, seat, flags, basket, mushroom, bubble, PAINT, PASSERS, WEAR, nth, unlike, now, long, box }, outfits: (long, me, mine) => { const out = new Set([...FOLK, ...NIGHT].flatMap(f => f.fits.map(x => unlike(x, mine)))); for (const w of ['sun', 'rain', 'snow']) for (let day = 0; day < 7; day++) { for (const f of [...FOLK, ...NIGHT]) out.add(unlike(today(f, day, w, mine).fit, mine)); for (let t = 0; t < long; t += 3) movers(t, me, false, mine, null, day, w).forEach(x => out.add(x.fit)); } return [...out]; }, umbrella, today, PLACES, FOLK, NIGHT, met, called, resident, guest, SIGHTS, SEAT, movers, folk, crowd, meet, MEET, CHAT,
   // One place without any cats. The ground and the hills are always drawn all the way along, so that they meet exactly at the edges.
-  street(sh, name, night) {
-    const X = PLACES[name], x0 = -1820, x1 = 2960; lights = []; group(sh, `translate(${-X} 0)`, () => {
+  street(sh, name, night, weather) {
+    air = weather || 'sun'; const X = PLACES[name], x0 = -1820, x1 = 2960; lights = []; group(sh, `translate(${-X} 0)`, () => {
       sh.k = 0; backdrop(sh, x0, x1, night); sh.k = 2000; ground(sh, x0, x1);
-      Object.entries(PLACES).forEach(([n, x], i) => { if (Math.abs(x - X) < 600) { sh.k = 5000 * (i + 1); at(sh, x, () => SCENE[n](sh, night)); } });
+      Object.entries(PLACES).forEach(([n, x], i) => { if (Math.abs(x - X) < 600) { sh.k = 5000 * (i + 1); at(sh, x, () => { if (air === 'rain' && PUDDLES[n]) puddle(sh, ...PUDDLES[n]); SCENE[n](sh, night); }); } });
+      if (air === 'rain' && !night) sh.add(`<path d="M${x0} -960L${x1} -960L${x1} 360L${x0} 360Z" fill="#3b4c6b" opacity="0.14"/>`);
       if (night) { sh.add(`<path d="M${x0} -960L${x1} -960L${x1} 360L${x0} 360Z" fill="${NAVY}" opacity="0.5"/>`); lights.forEach(f => f()); }
     });
   },
-  lists: () => ({ hellos: HELLOS, called: Object.fromEntries(FOLK.map(f => [f.cat, called(f.cat)])), street: { start: START, end: END, walkers: WALKERS.map(w => ({ ...w, late: !!w.late, front: !!w.front })), skater: SKATER, chat: CHAT.long }, meets: [...Object.entries(MEET), ...Object.entries(MEET2).map(e => [...e, true])].map(([who, m, late]) => ({ who, late: !!late, at: m.mine.at, chair: !!m.mine.chair, long: long(m.does), gap: m.gap || 0, says: m.says.filter(s => s[0] === 'mine').map(s => [s[2], s[3]]), low: who === 'Tabby' || m.does[1] && m.does[1][1] === 'Doze' ? m.does[0][2] : 0 })), places: Object.keys(PLACES), sights: SIGHTS, seat: SEAT, west: PLACES.Woods - 280, folk: [false, true].flatMap(late => about(late).map(f => ({ place: f.place, cat: f.cat, at: f.at, clip: f.clip || [], late, front: !!f.front }))) }) };
+  lists: () => ({ hellos: HELLOS, called: Object.fromEntries(FOLK.map(f => [f.cat, called(f.cat)])), street: { start: START, end: END, walkers: WALKERS.map(w => ({ ...w, late: !!w.late, front: !!w.front })), skater: SKATER, chat: CHAT.long }, meets: [...Object.entries(MEET), ...Object.entries(MEET2).map(e => [...e, true])].map(([who, m, late]) => ({ who, late: !!late, at: m.mine.at, chair: !!m.mine.chair, long: long(m.does), gap: m.gap || 0, says: m.says.filter(s => s[0] === 'mine').map(s => [s[2], s[3]]), low: who === 'Tabby' || m.does[1] && m.does[1][1] === 'Doze' ? m.does[0][2] : 0 })), places: Object.keys(PLACES), sights: SIGHTS, wet: Object.fromEntries(Object.entries(PUDDLES).map(([n, [x, y, w]]) => [n, { puddle: [x - w, y - 14, w * 2, 28] }])), white: { 'Front yard': { snowcat: [-124, -154, 100, 164] } }, seat: SEAT, west: PLACES.Woods - 280, folk: [false, true].flatMap(late => about(late).map(f => ({ place: f.place, cat: f.cat, at: f.at, clip: f.clip || [], late, front: !!f.front }))) }) };
 })(typeof module !== 'undefined' ? module.exports : window);

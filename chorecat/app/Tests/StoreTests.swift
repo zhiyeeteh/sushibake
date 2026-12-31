@@ -230,6 +230,34 @@ import XCTest
                 for _ in 0..<3000 { now += 0.05; let p = cat.picture(now: now, order: nil, walking: false, left: false, calm: false, chair: chair), at = p["at"] as! [Double]; XCTAssertTrue(abs(at[0]) <= 190 && at[1] > -90 && at[1] < 20, "\(o.name) \(k ?? "ground") \(at)"); if p["kind"] as? String != "face", let n = p["name"] as? String, n != "Walk", seen.last != n { seen.append(n) } }
                 XCTAssertEqual(Array(seen.prefix(d.count)), d.map { $0.kind == "door" ? "Look out" : $0.name }, "\(o.name) \(k ?? "ground")"); XCTAssertGreaterThan(Set(seen).count, 2) } }
     }
+    /// Every day has its own weather, it is the same whenever you ask, and it only snows in winter.
+    func testEveryDayHasItsWeather() {
+        for (month, snows) in [(1, true), (2, true), (12, true), (3, false), (7, false), (11, false)] {
+            let days = (-40..<4000).map { Weather.on(day: $0, month: month) }; XCTAssertEqual(days, (-40..<4000).map { Weather.on(day: $0, month: month) }); XCTAssertEqual(days.contains(.snow), snows)
+            for w in [Weather.sun, .wind, .rain] { XCTAssertTrue(days.contains(w)); let on = days.indices.filter { days[$0] == w }; XCTAssertLessThan(zip(on, on.dropFirst()).map { $1 - $0 }.max()!, 16, "never away for long") }
+            XCTAssertGreaterThan(Set(stride(from: 0, to: 800, by: 8).map { days[$0..<$0 + 8].map(\.rawValue).joined() }).count, 40, "the weeks are not all alike")
+        }
+    }
+    /// A snowflake keeps its place on the street when you swipe, when the list is put away and the picture grows, and at every size in between. There is weather everywhere you can look.
+    func testTheWeatherKeepsItsPlaceOnTheStreet() {
+        let small = (unit: 0.718, ground: 344.0, door: 2412.0), big = (unit: 0.75, ground: 612.0, door: 2511.0)
+        for x in stride(from: 3.0, to: 1600, by: 41) { for y in stride(from: -890.0, to: 390, by: 97) { for k in stride(from: 0.0, through: 1, by: 0.1) { for by in [-402.0, -13, 0, 55] {
+            func at(_ a: Double, _ b: Double) -> Double { a + (b - a) * k }
+            let u = at(small.unit, big.unit), g = at(small.ground, big.ground), d = at(small.door, big.door) + by, p = WeatherView.spot(x, y, unit: u, ground: g, door: d), laps = ((p.x - d) / u - x) / WeatherView.along
+            XCTAssertEqual(laps, laps.rounded(), accuracy: 1e-6); XCTAssertEqual((p.y - g) / u, y, accuracy: 1e-6); XCTAssertTrue(p.x >= -200.001 * u && p.x < 1400.001 * u)
+        } } } }
+        for s in [CGSize(width: 402, height: 874), CGSize(width: 440, height: 956), CGSize(width: 375, height: 667)] { for full in [false, true] { let (u, low) = HouseView.scale(s, full: full), under = low + 44
+            XCTAssertLessThan(under, WeatherView.sky + WeatherView.tall); if full { XCTAssertLessThan(s.height / u - under, -WeatherView.sky) } } }
+        XCTAssertGreaterThan(WeatherView.along - 200, HouseView.wideHeight * 956 / 440)
+    }
+    /// In any weather the cat keeps itself busy where it can be seen. It has puddles to jump in, and it does not lie down in the rain.
+    func testTheCatKnowsWhatToDoInAnyWeather() {
+        let h = Catalog.shared.house; XCTAssertEqual(h.wet.count, 5); XCTAssertEqual(h.white.keys.sorted(), ["Front yard"]); XCTAssertNil(h.sights("Shops", .sun)["puddle"]); XCTAssertNotNil(h.sights("Shops", .rain)["puddle"]); XCTAssertNotNil(h.sights("Shops", .rain)["bakery"])
+        for w in Weather.allCases { for o in h.outdoors { let plan = CatLife.plan(room: o.name, seat: nil, open: true, sleepy: false, bed: true, baked: nil, done: false, plush: "Bear", weather: w); XCTAssertGreaterThan(Set(plan.map(\.name)).count, 2, "\(w) \(o.name)")
+            if w == .rain { XCTAssertFalse(plan.contains { ["Loaf", "Belly up"].contains($0.name) && !CatLife.sheltered($0.at, in: o.name) }, o.name); XCTAssertEqual(plan.contains { $0.name == "Splash" }, h.wet[o.name] != nil) }
+            for k in [nil] + h.sights(o.name, w).keys.map(Optional.some) { for d in plan + CatLife.outside(k, room: o.name, not: nil, weather: w) { XCTAssertTrue(abs(d.at.x) <= 190 && d.at.y > -90 && d.at.y < 20, "\(w) \(o.name) \(d.name)") }; if let k { XCTAssertNotNil(CatLife.sightNames[k], k); if k != "door" { XCTAssertFalse(CatLife.outside(k, room: o.name, not: nil, weather: w).isEmpty, k) } } } } }
+        XCTAssertFalse(CatLife.plan(room: "Kitchen", seat: nil, open: true, sleepy: false, bed: true, baked: nil, done: false, plush: "Bear", weather: .rain).contains { $0.name == "Splash" })
+    }
     /// With the phone on its side the whole street is one picture, and the cat walks from one place to another without jumping.
     func testTheWholeStreetDrawsAndTheCatWalksAcrossIt() async {
         for front in [false, true] { for t in stride(from: 0.0, to: 90, by: 9) {

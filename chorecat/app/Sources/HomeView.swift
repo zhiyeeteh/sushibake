@@ -147,7 +147,14 @@ struct HomeView: View {
         .buttonStyle(.plain).padding(full ? 0 : -6).accessibilityLabel(full ? shop != nil ? "Show the menu" : "Show today's list" : "Hide the list and see the whole room")
         .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { v in if v.translation.height > 20 && !full { show(list: false) } else if v.translation.height < -20 && full { show(list: true) } })
     }
-    private func show(list: Bool) { guard full == list else { return }; Buzz.hit(.soft); withAnimation(.smooth(duration: 0.45)) { full = !list } }
+    private func show(list: Bool) { guard full == list else { return }; Buzz.hit(.soft); withAnimation(.smooth(duration: Self.fold)) { full = !list } }
+    /// How long it takes. -fold 6 is slow enough to look at.
+    private static var fold: Double {
+        #if DEBUG
+        if let s = UserDefaults.standard.string(forKey: "fold").flatMap(Double.init) { return s }
+        #endif
+        return 0.45
+    }
 
     // MARK: Friends
     /// Whether nothing else is open or going on.

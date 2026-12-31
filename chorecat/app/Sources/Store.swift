@@ -48,6 +48,9 @@ struct House {
     let rooms: [Room], spots: [String], places: [String: Place], views: [String: CGRect]
     /// The street outside, from the park to the front yard. It is open to everyone. `sights` are the things to tap in each place, nearest first.
     let outdoors: [Room], sights: [String: [String: CGRect]], neighbours: [Neighbour]
+    /// The puddles there are when it rains, and what somebody has made when it snows.
+    let wet: [String: [String: CGRect]], white: [String: [String: CGRect]]
+    func sights(_ place: String, _ w: Weather) -> [String: CGRect] { (sights[place] ?? [:]).merging((w == .rain ? wet : w == .snow ? white : [:])[place] ?? [:]) { $1 } }
     func meet(_ who: String, late: Bool) -> Meet? { late ? nightMeets[who] ?? meets[who] : meets[who] }
     /// Who is there, by day or late at night.
     func about(late: Bool) -> [Neighbour] { neighbours.filter { $0.late == late } }
@@ -78,7 +81,8 @@ struct House {
         }
         func rect(_ n: [NSNumber]) -> CGRect { CGRect(x: n[0].doubleValue, y: n[1].doubleValue, width: n[2].doubleValue, height: n[3].doubleValue) }
         outdoors = (town["places"] as? [String] ?? []).map { Room(name: $0, price: 0, labels: [], start: [:], things: [:]) }
-        sights = (town["sights"] as? [String: [String: [NSNumber]]] ?? [:]).mapValues { $0.mapValues(rect) }
+        func areas(_ k: String) -> [String: [String: CGRect]] { (town[k] as? [String: [String: [NSNumber]]] ?? [:]).mapValues { $0.mapValues(rect) } }
+        sights = areas("sights"); wet = areas("wet"); white = areas("white")
         neighbours = (town["folk"] as? [[String: Any]] ?? []).map { f in
             let a = (f["at"] as! [NSNumber]).map(\.doubleValue), c = (f["clip"] as? [NSNumber] ?? []).map(\.doubleValue)
             return Neighbour(place: f["place"] as! String, cat: f["cat"] as! String, at: SIMD3(a[0], a[1], a[2]), clip: c.count == 4 ? CGRect(x: c[0], y: c[1], width: c[2] - c[0], height: c[3] - c[1]) : nil, late: f["late"] as? Bool ?? false)

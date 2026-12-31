@@ -90,10 +90,12 @@ struct HouseView: View {
                 HStack(spacing: 0) { ForEach(Array(rooms.enumerated()), id: \.element.name) { i, r in room(r, i == at, box, u, near: abs(i - at) <= 1).frame(width: one, height: box.height * u) } }
                     .offset(x: left - CGFloat(at) * one + drag, y: high).frame(width: w, height: g.size.height, alignment: .topLeading).allowsHitTesting(false)
                 if wide { crowd(u, left, high, w, ends, front: false) }
+                weather(far: true, u, left, high, g.size)
                 cat.frame(width: one, height: 420 * u).offset(x: left + drag, y: high + (-390 - box.minY) * u).frame(width: w, height: g.size.height, alignment: .topLeading).allowsHitTesting(false)
                 HStack(spacing: 0) { ForEach(rooms, id: \.name) { r in floor(r, box, u).frame(width: one, height: box.height * u) } }.offset(x: left - CGFloat(at) * one + drag, y: high).frame(width: w, height: g.size.height, alignment: .topLeading).allowsHitTesting(false)
                 if wide { crowd(u, left, high, w, ends, front: true) }
-                if outside { NameTag(life: life, unit: u, left: left + drag, high: high) }
+                weather(far: false, u, left, high, g.size)
+                if outside { NameTag(life: life, unit: u, left: left + drag, high: high, place: rooms[at].name) }
                 Color.clear.contentShape(.rect).gesture(wide ? nil : swipe(w)).gesture(wide ? look(u, ends) : nil).simultaneousGesture(MagnifyGesture().onEnded { v in if !outside, v.magnification < 0.85 { withAnimation(.snappy) { drag = 0 }; zoomOut() } }).onTapGesture(coordinateSpace: .local) { p in tap(CGPoint(x: (p.x - left) / u - 280, y: (p.y - high) / u + box.minY)) }.accessibilityHidden(true)
                 if let ring { RingView().id(ring.id).position(x: left + (ring.at.x + 280) * u, y: high + (ring.at.y - box.minY) * u) }
                 if !wide { HStack(spacing: 8) { Coins(amount: store.save.coins).animation(.snappy, value: store.save.coins); Spacer(minLength: 0)
@@ -135,7 +137,7 @@ struct HouseView: View {
     private func room(_ r: House.Room, _ here: Bool, _ box: CGRect, _ u: CGFloat, near: Bool) -> some View {
         let set = store.decor(r.name).merging(here ? trying : [:]) { $1 }
         return ZStack(alignment: .topLeading) {
-            if store.house.isOutside(r.name) { street(r.name, box, u, near: near || wide) } else if wide { Color.clear } else { InkStill(spec: store.hung(["kind": "room", "name": r.name, "night": Self.night, "set": set, "desk": store.onDesk(in: r.name, except: playing?.toy)]), box: box, detail: near ? 1 : 0.4)
+            if store.house.isOutside(r.name) { street(r.name, box, u, near: near || wide) } else if wide { Color.clear } else { InkStill(spec: store.hung(["kind": "room", "name": r.name, "night": Self.night, "weather": Weather.today.rawValue, "set": set, "desk": store.onDesk(in: r.name, except: playing?.toy)]), box: box, detail: near ? 1 : 0.4)
                 if near, r.name == Self.parlour, let who = store.visitor { guest(who, seat: set["left"], here, box, u) } }
             if !store.owns(room: r.name) { Color(red: 0.12, green: 0.13, blue: 0.3).opacity(0.72).transition(.opacity) }
         }
@@ -175,16 +177,22 @@ struct HouseView: View {
     // MARK: The street
     /// One place on the street. It is drawn a little wider than it is, so it runs on into the next one without a gap. Places far away are left out until the cat comes nearer.
     @ViewBuilder private func street(_ n: String, _ box: CGRect, _ u: CGFloat, near: Bool) -> some View {
-        if near { InkStill(spec: ["kind": "street", "name": n, "night": Self.night], box: box.insetBy(dx: -3, dy: 0)).frame(width: (box.width + 6) * u, height: box.height * u).background(Self.sky).padding(.horizontal, -3 * u); if !wide { folk(n, box, u, front: false) } }
+        if near { InkStill(spec: ["kind": "street", "name": n, "night": Self.night, "weather": Weather.today.rawValue], box: box.insetBy(dx: -3, dy: 0)).frame(width: (box.width + 6) * u, height: box.height * u).background(Self.sky).padding(.horizontal, -3 * u); if !wide { folk(n, box, u, front: false) } }
         else { Self.sky }
     }
+    /// Rain, snow or leaves over the part of the picture that is outdoors, which ends at the front door.
+    @ViewBuilder private func weather(far: Bool, _ u: CGFloat, _ left: CGFloat, _ high: CGFloat, _ size: CGSize) -> some View {
+        let door = left - CGFloat(at) * 560 * u + drag + CGFloat(store.house.outdoors.count) * 560 * u
+        // One stop past the door it is still there, so that it slides out of sight with the street.
+        if at <= store.house.outdoors.count { WeatherView(kind: Weather.today, night: Self.night, far: far, unit: u, ground: high + (-44 - Self.page.minY) * u, door: door).frame(width: size.width, height: size.height) }
+    }
     /// What shows until a place has been drawn.
-    private static var sky: Color { night ? Color(red: 0.2, green: 0.24, blue: 0.46) : Color(red: 0.75, green: 0.9, blue: 0.97) }
+    private static var sky: Color { Weather.today.sky(night: night) }
     /// The other cats there. The clock is the same everywhere, so somebody walking out of one place walks into the next.
     @ViewBuilder private func folk(_ n: String, _ box: CGRect, _ u: CGFloat, front: Bool) -> some View {
-        let b = front ? Box.folkNear : Box.folk, me = store.breed, mine = store.save.outfit, here = rooms[at].name == n, moving = drag != 0, hi = greeted, late = Self.sleepy, day = Self.day, life = life, traffic = traffic, note = store.save.note?.who ?? "", away = store.visitor ?? "", hello = store.save.hello
+        let b = front ? Box.folkNear : Box.folk, me = store.breed, mine = store.save.outfit, here = rooms[at].name == n, moving = drag != 0, hi = greeted, late = Self.sleepy, day = Self.day, life = life, traffic = traffic, note = store.save.note?.who ?? "", away = store.visitor ?? "", hello = store.save.hello, weather = Weather.today.rawValue
         InkLive(box: b, fps: here || moving ? 10 : 2, sharp: 2 / 3) { _ in
-            let now = Self.now(); var s: [String: Any] = ["kind": "folk", "name": n, "front": front, "me": me, "mine": mine, "late": late, "day": day, "note": note, "away": away, "hello": hello, "t": now.truncatingRemainder(dividingBy: 86400)]
+            let now = Self.now(); var s: [String: Any] = ["kind": "folk", "name": n, "weather": weather, "front": front, "me": me, "mine": mine, "late": late, "day": day, "note": note, "away": away, "hello": hello, "t": now.truncatingRemainder(dividingBy: 86400)]
             s.merge(traffic.step(now, with: life.meeting, late: late)) { $1 }; if let hi, now - hi.at < 1.8 { s["greet"] = hi.cat }; return s
         }.frame(width: b.width * u, height: b.height * u).offset(x: (b.minX - box.minX) * u, y: (b.minY - box.minY) * u).allowsHitTesting(false).accessibilityHidden(true)
     }
@@ -216,10 +224,10 @@ struct HouseView: View {
         Buzz.hit(.light); stopPlaying(); petted = 0
         if i == at { life.ask(d, now: Self.now()) } else { life.later = d; life.moved(by: -by); eye -= by; at = i }
     }
-    private func sight(at p: CGPoint, in place: String) -> String? { (store.house.sights[place] ?? [:]).filter { $0.value.contains(p) }.min { $0.value.width * $0.value.height < $1.value.width * $1.value.height }?.key }
+    private func sight(at p: CGPoint, in place: String) -> String? { store.house.sights(place, Weather.today).filter { $0.value.contains(p) }.min { $0.value.width * $0.value.height < $1.value.width * $1.value.height }?.key }
     private func visit(_ sight: String?) {
         if sight == "door" { go(store.house.outdoors.count); return }
-        let d = CatLife.outside(sight, room: rooms[at].name, not: life.doing?.name); guard !d.isEmpty, meal == nil else { return }
+        let d = CatLife.outside(sight, room: rooms[at].name, not: life.doing?.name, weather: Weather.today); guard !d.isEmpty, meal == nil else { return }
         Buzz.hit(.light); stopPlaying(); petted = 0; life.ask(d, now: Self.now())
     }
     // MARK: The whole street, with the phone on its side
@@ -227,9 +235,9 @@ struct HouseView: View {
     private func ends(_ across: CGFloat) -> ClosedRange<CGFloat> { let a = CGFloat(at) * 560, lo = across / 2 - 280 - a; return lo...max(lo, CGFloat(store.house.outdoors.count) * 560 - 280 - across / 2 - a) }
     /// Every other cat on the street in one picture, so that nobody is cut in two between places. Only the ones that can be seen are drawn.
     private func crowd(_ u: CGFloat, _ left: CGFloat, _ high: CGFloat, _ w: CGFloat, _ ends: ClosedRange<CGFloat>, front: Bool) -> some View {
-        let b = front ? Box.crowdNear : Box.crowd, me = store.breed, mine = store.save.outfit, hi = greeted, late = Self.sleepy, mid = store.house.middle(at) + min(max(eye, ends.lowerBound), ends.upperBound), half = w / 2 / u, gliding = held, west = store.house.west, day = Self.day, life = life, traffic = traffic, note = store.save.note?.who ?? "", away = store.visitor ?? "", hello = store.save.hello
+        let b = front ? Box.crowdNear : Box.crowd, me = store.breed, mine = store.save.outfit, hi = greeted, late = Self.sleepy, mid = store.house.middle(at) + min(max(eye, ends.lowerBound), ends.upperBound), half = w / 2 / u, gliding = held, west = store.house.west, day = Self.day, life = life, traffic = traffic, note = store.save.note?.who ?? "", away = store.visitor ?? "", hello = store.save.hello, weather = Weather.today.rawValue
         return InkLive(box: b, fps: 10, sharp: 2 / 3) { _ in
-            let now = Self.now(), all = now < gliding; var s: [String: Any] = ["kind": "crowd", "front": front, "me": me, "mine": mine, "late": late, "day": day, "note": note, "away": away, "hello": hello, "t": now.truncatingRemainder(dividingBy: 86400), "lo": all ? west : Double(mid - half), "hi": all ? west + Double(store.house.outdoors.count) * 560 : Double(mid + half)]
+            let now = Self.now(), all = now < gliding; var s: [String: Any] = ["kind": "crowd", "weather": weather, "front": front, "me": me, "mine": mine, "late": late, "day": day, "note": note, "away": away, "hello": hello, "t": now.truncatingRemainder(dividingBy: 86400), "lo": all ? west : Double(mid - half), "hi": all ? west + Double(store.house.outdoors.count) * 560 : Double(mid + half)]
             s.merge(traffic.step(now, with: life.meeting, late: late)) { $1 }; if let hi, now - hi.at < 1.8 { s["greet"] = hi.cat }; return s
         }.frame(width: b.width * u, height: b.height * u).offset(x: left - CGFloat(at) * 560 * u, y: high + (b.minY - Self.page.minY) * u).frame(width: w, height: 1, alignment: .topLeading).allowsHitTesting(false).accessibilityHidden(true)
     }
@@ -324,20 +332,21 @@ struct HouseView: View {
         let js = store.catJS, fit = store.save.outfit, dressed = fit == "None" ? "Auto" : fit, w = walk, here = rooms[at].name, open = store.owns(room: here), done = store.allDone, bed = store.owns(room: "Bedroom"), seat = store.decor(here)["left"], baked = store.bakedToday, plush = store.save.plush, hello = store.save.hello, guest = company, now = Self.now()
         let order: CatLife.Order? = now - petted < 1.6 ? .init(spec: ["kind": "face", "name": petFace], since: petted) : playing.map { .init(spec: ["kind": "play", "name": $0.toy], since: $0.since) } ?? meal.map { .init(spec: ["kind": "eat", "name": $0.food], since: $0.since, length: Catalog.shared.eatSeconds - 0.05) }
         let life = life, calm = calm, sleepy = Self.sleepy, chair = open && guest == nil ? CatLife.chair(room: here, seat: seat) : nil   // the seat is taken when there is a guest
-        let things = store.onDesk(in: here, except: playing?.toy), wide = wide
+        let things = store.onDesk(in: here, except: playing?.toy), wide = wide, weather = Weather.today, out = outside
         return InkLive(box: Box.stroll) { _ in
-            life.enter("\(here)\(open)\(done)\(bed)\(sleepy)\(seat ?? "")\(baked ?? "")\(plush)\(guest ?? "")") { CatLife.plan(room: here, seat: seat, open: open, sleepy: sleepy, bed: bed, baked: baked, done: done, plush: plush, guest: guest != nil) }
+            life.enter("\(here)\(open)\(done)\(bed)\(sleepy)\(seat ?? "")\(baked ?? "")\(plush)\(guest ?? "")\(out ? weather.rawValue : "")") { CatLife.plan(room: here, seat: seat, open: open, sleepy: sleepy, bed: bed, baked: baked, done: done, plush: plush, guest: guest != nil, weather: weather) }
             let now = Self.now(); var pic = life.picture(now: now, order: order.flatMap { $0.spec["kind"] as? String == "face" && now - $0.since > 1.6 ? nil : $0 }, walking: now < w.until, left: w.left, calm: calm, chair: chair)
             if wide, let a = pic["at"] as? [Double] { pic["at"] = [0, a[1], a[2]]; pic["shift"] = a[0] }   // it can be far from its own place, so the picture goes along with it
+            if out { pic["weather"] = weather.rawValue; if weather == .rain, !CatLife.sheltered(life.spot, in: here) { pic["umbrella"] = "#ef5160" } }
             if here == Store.study && life.up > 0.5 { pic["desk"] = things }   // behind the desk, so the desk is drawn in front of it
             if here == "Bedroom", pic["kind"] as? String == "sleep" { pic["bed"] = seat ?? "" }
             if pic["name"] as? String == "Make coffee" { pic["machine"] = seat ?? "" }
             if pic["kind"] as? String == "meet" { pic["hello"] = hello; if guest != nil { let p = Self.seat(seat); pic["seat"] = [p.x, p.y, p.z] } }
             return pic.merging(["cat": js, "fit": pic["kind"] as? String != "face" && pic["name"] as? String == life.doing?.name && life.doing?.dress == true ? dressed : fit]) { a, _ in a }
         }
-        .accessibilityElement().accessibilityLabel("\(store.catName) \(["Café", "Shops", "Arcade"].contains(here) ? "at" : here == "Picnic lawn" ? "on" : "in") the \(here.lowercased())").accessibilityHint("Double tap to pet").accessibilityAction { petCat() }
+        .accessibilityElement().accessibilityLabel("\(store.catName) \(["Café", "Shops", "Arcade"].contains(here) ? "at" : here == "Picnic lawn" ? "on" : "in") the \(here.lowercased())\(outside ? ". " + Weather.today.words : "")").accessibilityHint("Double tap to pet").accessibilityAction { petCat() }
         .accessibilityActions { ForEach(store.toys(in: here).filter { !$0.isEmpty && open }, id: \.self) { n in Button("Play with the \(n.lowercased())") { play(n) } }
-            if outside { ForEach((store.house.sights[here] ?? [:]).keys.sorted(), id: \.self) { k in if let l = CatLife.sightNames[k] { Button(l) { visit(k) } } }
+            if outside { ForEach(store.house.sights(here, Weather.today).keys.sorted(), id: \.self) { k in if let l = CatLife.sightNames[k] { Button(l) { visit(k) } } }
                 ForEach(around.filter { $0.place == here }, id: \.cat) { f in Button("Go and see \(store.called(f.cat))") { see(f.cat, x: f.at.x, in: at) } } }
             else if open { if let g = company { Button("Go and see \(store.called(g))") { seeGuest() } }; ForEach(CatLife.Thing.allCases, id: \.self) { t in if let l = CatLife.label(t, room: here, set: store.decor(here)), t != .table || here == "Living room" { Button(l) { send(to: t) } } } } }
         // Left alone, the cat now and then picks up a toy, but only between two other things.

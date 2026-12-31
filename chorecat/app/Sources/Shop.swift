@@ -53,7 +53,7 @@ struct ShopView: View {
                 else if life.free { bought = nil } }
         }
     }
-    private func part(_ p: String, _ u: CGFloat) -> some View { InkStill(spec: ["kind": "shop", "part": p, "name": shop.name, "night": HouseView.night, "late": HouseView.sleepy, "day": HouseView.day], box: HouseView.page).frame(width: HouseView.page.width * u, height: HouseView.page.height * u).allowsHitTesting(false).accessibilityHidden(true) }
+    private func part(_ p: String, _ u: CGFloat) -> some View { InkStill(spec: ["kind": "shop", "part": p, "name": shop.name, "night": HouseView.night, "weather": Weather.today.rawValue, "late": HouseView.sleepy, "day": HouseView.day], box: HouseView.page).frame(width: HouseView.page.width * u, height: HouseView.page.height * u).allowsHitTesting(false).accessibilityHidden(true) }
     /// Everybody else in the shop: the one behind the counter, or with `front` the customer, who is nearer than your cat.
     private func staff(_ b: CGRect, front: Bool, _ u: CGFloat) -> some View {
         let me = store.breed, mine = store.save.outfit, late = HouseView.sleepy, day = HouseView.day, life = life, name = shop.name, hello = store.save.hello
@@ -149,11 +149,13 @@ extension CatLife {
 /// The cat's name over its head. It follows the cat, so it looks at where the cat is as often as the cat is drawn.
 struct NameTag: View {
     let life: CatLife, unit: CGFloat, left: CGFloat, high: CGFloat
+    /// Where on the street it is, when it is out there.
+    var place: String? = nil
     @Environment(Store.self) private var store
     var body: some View {
         let hat = -Catalog.shared.tall(store.save.outfit)
         TimelineView(.animation(minimumInterval: 1 / 20)) { _ in
-            let s = life.spot, top = life.tall < 240 ? life.tall : max(life.tall, hat)
+            let s = life.spot, top = Weather.today == .rain && place.map({ !CatLife.sheltered(s, in: $0) }) == true ? 334 : life.tall < 240 ? life.tall : max(life.tall, hat)   // above the umbrella
             Text(store.catName).font(.footnote.weight(.bold)).lineLimit(1).fixedSize().padding(.horizontal, 10).padding(.vertical, 4).background(.white, in: .capsule).overlay(Capsule().stroke(Pen.ink, lineWidth: Pen.line))
                 .position(x: left + (s.x + 280) * unit, y: high + (s.y - (top + 6) * s.z - HouseView.page.minY) * unit - 12).opacity(life.speaking ? 0 : 1)
         }.allowsHitTesting(false).accessibilityHidden(true)

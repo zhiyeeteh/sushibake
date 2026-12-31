@@ -241,22 +241,22 @@ function draw(o) {
     case 'monster': monster(sh, o.name, o.mood || 'idle', t, o.boss); break;
     case 'pack': pack(sh, o.part, o.name, o.wrap); break;
     case 'bit': BITS[o.name](sh); break;
-    case 'room': House.room(sh, o.name, o.night, o.set, o.mini, o.desk, snap(o.photo)); break;
-    case 'loft': House.loft(sh, o.night, o.set, o.roof, o.desk); break;
-    case 'street': Town.street(sh, o.name, o.night); break;
+    case 'room': House.weather(o.weather); House.room(sh, o.name, o.night, o.set, o.mini, o.desk, snap(o.photo)); break;
+    case 'loft': House.weather(o.weather); House.loft(sh, o.night, o.set, o.roof, o.desk); break;
+    case 'street': Town.street(sh, o.name, o.night, o.weather); break;
     case 'folk': Town.folk(sh, o, flipped); break;
     case 'guest': Town.guest(sh, o, flipped); break;
     case 'local': M.kit.drawCat(sh, local(o.name, o.me), o.fit || 'None', t, { blink: false, face: o.face || 'Bored' }); break;
     case 'photo': House.photo(sh, snap(o.photo)); break;
     case 'gift': gift(sh, o.part); break;
     case 'crowd': Town.crowd(sh, o, flipped); break;
-    case 'shop': Shops.room(sh, o, flipped); break;
+    case 'shop': House.weather(o.weather); Shops.room(sh, o, flipped); break;
     case 'claw': Shops.claw(sh, o); break;
     case 'staff': Shops.staff(sh, o, flipped); break;
     case 'order': Shops.order(sh, o, flipped); break;
     case 'hello': Shops.hello(sh, o, flipped); break;
-    case 'garden': House.garden(sh, o.w, o.h, o.y, o.night); break;
-    case 'outside': House.outside(sh, o); break;
+    case 'garden': House.weather(o.weather); House.garden(sh, o.w, o.h, o.y, o.night); break;
+    case 'outside': House.weather(o.weather); House.outside(sh, o); break;
     case 'mess': House.mess(sh, o.name); break;
     case 'wall': House.wall(sh, o.name); break;
     case 'thing': House.thing(sh, o.room, o.spot, o.name); break;
@@ -276,7 +276,9 @@ function draw(o) {
   return sh.out.join('');
 }
 // flip turns the picture round; at [x, y, size] moves it, for a cat that is somewhere else in the room.
-const flipped = o => { const s = o.flip ? `<g transform="scale(-1 1)">${draw(o)}</g>` : draw(o); return o.at ? `<g transform="translate(${f1(o.at[0])} ${f1(o.at[1])}) scale(${o.at[2]})">${s}</g>` : s; };
+// umbrella is its colour. It goes behind the cat, and up with it when it jumps.
+const brolly = o => { const t = o.t || 0, sh = sheet(t, o.still); sh.k = 900; group(sh, `translate(0 ${f1(o.name === 'Splash' ? -Life.hop(t % 1.6) : 0)})`, () => Town.umbrella(sh, o.umbrella, t)); return sh.out.join(''); };
+const flipped = o => { const d = (o.umbrella ? brolly(o) : '') + draw(o), s = o.flip ? `<g transform="scale(-1 1)">${d}</g>` : d; return o.at ? `<g transform="translate(${f1(o.at[0])} ${f1(o.at[1])}) scale(${o.at[2]})">${s}</g>` : s; };
 root.Game = { draw: flipped, WINDOW, MONSTERS: Object.keys(MONSTERS), PACKS: Object.keys(PACK), BITS: Object.keys(BITS),
   lists: () => ({ extras: Object.keys(M.EXTRAS), extraSlots: Object.fromEntries(Object.entries(M.EXTRAS).map(([n, e]) => [n, e.slot])), house: House.lists(), town: Town.lists(), shops: Shops.lists(), lives: Life.SECONDS, seats: { ...House.SEATS, 'Café': Town.SEAT }, plushes: Life.PLUSHES, prizes: Life.PRIZES, foods: Food.NAMES, foodSorts: Food.SORT, foodTall: Food.TALL, sips: Food.SIPS, eatSeconds: Food.LEN, toys: Toys.NAMES, lapToys: Toys.LAP, rareToys: Toys.RARE, toySizes: Toys.SIZE, toyTall: Toys.TALL, toySeconds: Toys.SECONDS, windows: WINDOW, cats: Object.keys(M.CATS), funky: M.FUNKY, pieces: Object.entries(M.PIECES).map(([slot, P]) => ({ slot, names: Object.keys(P) })), sets: Object.entries(M.SETS).filter(([n]) => n !== 'None').map(([name, pieces]) => ({ name, pieces, costume: !M.CLOTHES.includes(name) })).sort((a, b) => a.costume - b.costume), hues: { White: '#ffffff', ...M.HUES }, patterns: Object.keys(M.PATTERNS), tall: Object.fromEntries(Object.entries(M.PIECES.Hat).map(([k, v]) => [k, v.tall || 0])) }) };
 })(typeof module !== 'undefined' ? module.exports : window);

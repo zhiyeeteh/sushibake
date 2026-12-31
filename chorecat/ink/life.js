@@ -118,6 +118,8 @@ function brew(sh, c, fit, t) {
 function stoveFry(sh, c, fit, t) { stepUp(sh, 1); group(sh, 'translate(0 -40)', () => M.kit.fry(sh, c, fit, t, -112)); }
 // Turns to something beside it and reaches in: the fridge, the washer, the cakes.
 const WAVE = (t, a, b) => ease(span(t, a, a + .2)) * (1 - ease(span(t, b - .2, b)));
+// How far off the ground it is while it jumps.
+const hop = t => t > .28 && t < .9 ? Math.sin(span(t, .28, .9) * Math.PI) * 60 : 0;
 const reach = left => (sh, c, fit, t) => {
   const arm = t => keys(t, [[0, [70, 54]], [.2, [70, 54]], [.42, [94, 50]], [.78, [-25, 58]], [.96, [-14, 55]], [1.5, [-14, 55]], [1.64, [-20, 50]], [1.98, [77, 53]], [2.2, [70, 54]]]);
   const b = keys(t, [[0, 0], [.14, 0], [.36, -.35], [.7, 1.08], [.9, 1], [1.46, 1], [1.88, -.08], [2.1, 0]]), feel = WAVE(t, .9, 1.55), [d, r] = arm(t), v = d - arm(t - .07)[0], w = Math.sin(t * 13) * feel; shadow(sh, 5 * b, 86);
@@ -229,6 +231,13 @@ const LIFE = {
     const s = Math.sin(t / 1.6 * TAU), b = Math.abs(Math.sin(t / .8 * TAU / 2)), S = [[-76, -78], [76, -78]], up = d => arcTo(S[d < 0 ? 0 : 1], [d * 92, -44], [d * 112, -136], (1 + d * s) / 2); shadow(sh, 0, 86);
     drawn(sh, c, fit, t, { face: 'Bored', blink: false, turn: s * .35, look: [s * .8, .2], lean: s * .07, sy: 1 - .04 * b, L: up(-1), R: up(1), S, elbow: [[-1, .4, 13], [1, .4, 13]], sway: s, legs: [[-24, -Math.max(0, -s) * 9], [24, -Math.max(0, s) * 9]] });
   }],
+  // Jumps up and lands in a puddle, and the water goes everywhere.
+  'Splash': [1.6, (sh, c, fit, t) => {
+    const up = hop(t), low = t > .9 ? 1 - ease(span(t, .9, 1.2)) : ease(span(t, .08, .26)) * (1 - ease(span(t, .26, .38))), wet = span(t, .86, 1.5), arms = 1 - low * .6; shadow(sh, 0, 86 - up * .5);
+    if (wet > 0 && wet < 1) sh.line(Array.from({ length: 17 }, (_, i) => [Math.cos(i / 16 * TAU) * (50 + wet * 62), 3 + Math.sin(i / 16 * TAU) * (6 + wet * 9)]), { w: 1.4 * (1 - wet), col: '#ffffff' });
+    group(sh, `translate(0 ${f1(-up)})`, () => drawn(sh, c, fit, t, { face: up > 14 ? 'Happy' : wet > 0 && wet < .6 ? 'Happy' : 'Bored', blink: false, sy: 1 - .1 * low, L: [-104, lerp(-48, -112, up / 60 * arms)], R: [104, lerp(-48, -112, up / 60 * arms)], S: [[-76, -78], [76, -78]], elbow: [[-1, .4, 13], [1, .4, 13]], legs: [[-24, 0], [24, 0]] }));
+    if (wet > 0 && wet < 1) each(10, i => { const a = -Math.PI * (.06 + .88 * i / 9), v = 82 + (i * 37 % 40), x = Math.cos(a) * (48 + v * wet), y = 2 + Math.sin(a) * v * 1.35 * wet + 150 * wet * wet; if (y < 12) sh.oval(x, y, 5.6 - 2.4 * wet, 7 - 3 * wet, '#bfe0f2', { w: .7 }); });
+  }],
   'Make coffee': [8.4, brew], 'Fry a fish': [7.2, stoveFry], 'Reach left': [2.2, reach(true)], 'Reach right': [2.2, reach(false)],
   'Loaf': [12, loaf], 'Belly up': [10, belly], 'Doze': [4.8, doze],
   // Looks up at the night sky. Near the end it sees something, and points.
@@ -288,5 +297,5 @@ function sleep(sh, cat, fit, t, toy, bed) {
   sh.oval(16 + r * .8, -92 + r * .5, r, r, '#d6effb', { w: .6 }); sh.dot(16 + r * .5, -96 + r * .3, r * .2, '#fff');
 }
 const dressed = f => f === 'Auto' || !f ? 'None' : f;
-root.Life = { draw(sh, n, c, fit, t, chair, which, to, waves, item, low) { const [len, f] = LIFE[n]; CHAIR = !!chair; MACHINE = which; TO = to || null; WAVES = !!waves; ITEM = item || ''; LOW = !!low; f(sh, c, n === 'Fry a fish' && fit === 'Auto' ? 'Chef' : dressed(fit), ((t % len) + len) % len); }, sleep: (sh, c, fit, t, toy, bed) => sleep(sh, c, fit === 'Auto' || !fit ? 'Pyjamas' : fit, ((t % 4.8) + 4.8) % 4.8, toy, bed), plush: (sh, n) => plush(sh, n, 0, 0, 1), friends: f => { friend = f; }, NAMES: Object.keys(LIFE), SECONDS: Object.fromEntries(Object.entries(LIFE).map(([n, l]) => [n, l[0]])), PLUSHES: Object.keys(PLUSH).filter(n => !PRIZES[n]), PRIZES: Object.keys(PRIZES) };
+root.Life = { hop, draw(sh, n, c, fit, t, chair, which, to, waves, item, low) { const [len, f] = LIFE[n]; CHAIR = !!chair; MACHINE = which; TO = to || null; WAVES = !!waves; ITEM = item || ''; LOW = !!low; f(sh, c, n === 'Fry a fish' && fit === 'Auto' ? 'Chef' : dressed(fit), ((t % len) + len) % len); }, sleep: (sh, c, fit, t, toy, bed) => sleep(sh, c, fit === 'Auto' || !fit ? 'Pyjamas' : fit, ((t % 4.8) + 4.8) % 4.8, toy, bed), plush: (sh, n) => plush(sh, n, 0, 0, 1), friends: f => { friend = f; }, NAMES: Object.keys(LIFE), SECONDS: Object.fromEntries(Object.entries(LIFE).map(([n, l]) => [n, l[0]])), PLUSHES: Object.keys(PLUSH).filter(n => !PRIZES[n]), PRIZES: Object.keys(PRIZES) };
 })(typeof module !== 'undefined' ? module.exports : window);
