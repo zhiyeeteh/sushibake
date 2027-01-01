@@ -44,7 +44,7 @@ final class Traffic {
         if let held { lag[held] += gap }
         if let c = chat {
             if held != nil || now - c.since > rules.chat { chat = nil; rested = now } else { lag[0] += gap; lag[1] += gap }
-        } else if held == nil, now - rested > 40, let a = x(0, now, late: late), let b = x(1, now, late: late), (160...190).contains(abs(a - b)), min(a, b) > rules.west + 80, max(a, b) < 1880 { chat = (now, b > a ? 1 : -1) }
+        } else if held == nil, now - rested > 40, let a = x(0, now, late: late), let b = x(1, now, late: late), (160...190).contains(abs(a - b)), min(a, b) > rules.west + 80, max(a, b) < rules.end - 800 { chat = (now, b > a ? 1 : -1) }
         var s: [String: Any] = ["clocks": (0..<3).map { clock($0, now) }]
         if let c = chat { s["chat"] = ["t": now - c.since, "side": c.side]; s["fps"] = 15.0 }
         if let m { s["fps"] = 15.0; if let since = m.since { s["meet"] = ["who": m.who, "t": now - since, "side": m.side] as [String: Any] } else { s["wait"] = ["who": m.who, "t": max(0, now - m.asked), "side": m.side] as [String: Any] } }

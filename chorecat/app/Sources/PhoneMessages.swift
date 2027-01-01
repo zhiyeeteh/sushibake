@@ -65,7 +65,7 @@ extension Store {
     private func choreMessage(on day: String) -> Message? {
         guard save.choreMessage else { return nil }; let now = day == today
         let n = now ? chores.filter { !isDone($0) }.count : save.chores.filter { $0.linked ? $0.doneOn == nil : $0.daily || $0.doneOn == nil }.count + coming.filter { $0.due <= day }.count
-        let workout = hasWorkout && !(now && workoutDone), some = "\(n) \(n == 1 ? "chore" : "chores")"; guard n > 0 || workout else { return nil }
+        let workout = now ? hasWorkout && !workoutDone : !save.exercises.isEmpty, some = "\(n) \(n == 1 ? "chore" : "chores")"; guard n > 0 || workout else { return nil }
         return Message(about: .chores, day: day, at: save.choreAt, title: n == 0 ? "Your workout is left today" : workout ? "\(some) and a workout left" : "\(some) left today", body: "\(catName) is ready when you are.")
     }
 }

@@ -344,7 +344,7 @@ struct HouseView: View {
             if pic["kind"] as? String == "meet" { pic["hello"] = hello; if guest != nil { let p = Self.seat(seat); pic["seat"] = [p.x, p.y, p.z] } }
             return pic.merging(["cat": js, "fit": pic["kind"] as? String != "face" && pic["name"] as? String == life.doing?.name && life.doing?.dress == true ? dressed : fit]) { a, _ in a }
         }
-        .accessibilityElement().accessibilityLabel("\(store.catName) \(["Café", "Shops", "Arcade"].contains(here) ? "at" : here == "Picnic lawn" ? "on" : "in") the \(here.lowercased())\(outside ? ". " + Weather.today.words : "")").accessibilityHint("Double tap to pet").accessibilityAction { petCat() }
+        .accessibilityElement().accessibilityLabel("\(store.catName) \(["Café", "Shops", "Arcade", "Chocolate shop"].contains(here) ? "at" : here == "Picnic lawn" ? "on" : "in") the \(here.lowercased())\(outside ? ". " + Weather.today.words : "")").accessibilityHint("Double tap to pet").accessibilityAction { petCat() }
         .accessibilityActions { ForEach(store.toys(in: here).filter { !$0.isEmpty && open }, id: \.self) { n in Button("Play with the \(n.lowercased())") { play(n) } }
             if outside { ForEach(store.house.sights(here, Weather.today).keys.sorted(), id: \.self) { k in if let l = CatLife.sightNames[k] { Button(l) { visit(k) } } }
                 ForEach(around.filter { $0.place == here }, id: \.cat) { f in Button("Go and see \(store.called(f.cat))") { see(f.cat, x: f.at.x, in: at) } } }

@@ -40,10 +40,15 @@ targets:
       properties:
         CFBundleDisplayName: Chorecat
         NSRemindersFullAccessUsageDescription: Chorecat shows the reminders that are due today as chores, and ticks them off when you finish them. Nothing leaves your phone.
+        NSHealthShareUsageDescription: Chorecat looks at today's workouts, so that one you have already done counts as your workout here. It only reads them, and nothing leaves your phone.
         UILaunchScreen: {}
         UIUserInterfaceStyle: Light
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIStatusBarStyle: UIStatusBarStyleDarkContent
+    entitlements:
+      path: Chorecat.entitlements
+      properties:
+        com.apple.developer.healthkit: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zhiyeeteh.chorecat

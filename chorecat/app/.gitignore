@@ -1,4 +1,5 @@
 build/
 Chorecat.xcodeproj/
 Info.plist
+Chorecat.entitlements
 Local.xcconfig

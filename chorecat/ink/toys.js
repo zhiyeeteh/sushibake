@@ -82,7 +82,7 @@ const DRAW = {
       const y = -126 + drop * 44, w = o.grab ? 4 : 10; [[-28, -54, PINK], [-8, -56, YEL], [14, -54, MINT], [31, -56, LILAC], [-18, -66, ORANGE], [22, -67, BLUE]].forEach(([x, q, c]) => { sh.oval(x, q, 11, 10, c, { w: .8 }); sh.dot(x - 3, q - 2, 1.5); sh.dot(x + 4, q - 2, 1.5); });
       sh.line([[cx, -140], [cx, y]], { w: 1.1 }); if (o.grab) { sh.oval(cx, y + 18, 10, 9, YEL, { w: .8 }); sh.dot(cx - 3, y + 16, 1.5); sh.dot(cx + 4, y + 16, 1.5); } sh.shape(box(cx - 9, y - 3, cx + 9, y + 5), GREY, { w: .8 }); [-1, 1].forEach(d => sh.line([[cx + d * 7, y + 5], [cx + d * (w + 4), y + 13], [cx + d * w * .5, y + 23]], { w: 1.2 }));
     }); sh.line(G, { closed: true }); sh.line([[-28, -128], [-28, -100]], { col: '#ffffff', w: 1.6 });
-    sh.shape([[-50, -46, 1], [50, -46, 1], [54, -30, 1], [-54, -30, 1]], YEL); sh.line([[-22, -38], [-22 + (o.stick || 0) * 7, -56]], { w: 1.3 }); sh.oval(-22 + (o.stick || 0) * 7, -58, 6, 6, BLUE, { w: .8 }); sh.oval(18, -39, 8, 4, ROSE, { w: .8 }); sh.shape(box(-2, -23, 34, -4), DARK, { w: .8 });
+    sh.shape([[-50, -46, 1], [50, -46, 1], [54, -30, 1], [-54, -30, 1]], YEL); sh.line([[-22, -38], [-22 + (o.stick || 0) * 7, -56]], { w: 1.3 }); sh.oval(-22 + (o.stick || 0) * 7, -59, 7.4, 7.4, '#ea3330', { w: .8 }); sh.oval(18, -39, 8, 4, GREEN, { w: .8 }); sh.shape(box(-2, -23, 34, -4), DARK, { w: .8 });
   },
 };
 // How big each one is when it stands on the floor of a room.

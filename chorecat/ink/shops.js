@@ -3,7 +3,7 @@
 (function (root) {
 'use strict';
 const Ink = root.Ink || require('./ink.js').Ink, M = root.Marker || require('./marker.js').Marker, House = root.House || require('./house.js').House, Food = root.Food || require('./food.js').Food, Toys = root.Toys || require('./toys.js').Toys, Town = root.Town || require('./town.js').Town, Life = root.Life || require('./life.js').Life;
-const { lerp, TAU, ease, span } = Ink.kit, { star, heart } = M.kit, { put, mug } = House, { box, each, plant, hang, slab, sky, paw, machine, dome, jar, floor, shopWindow, spots } = House.kit, { croissant, loaf, fishy, table, seat, flags, bubble, PASSERS, WEAR, nth, unlike, now, long } = Town.kit, { greets, other } = Town;
+const { lerp, TAU, ease, span } = Ink.kit, { star, heart } = M.kit, { put, mug } = House, { box, each, plant, hang, slab, sky, paw, machine, dome, jar, floor, shopWindow, spots } = House.kit, { croissant, loaf, fishy, table, seat, flags, bubble, drip, PASSERS, WEAR, nth, unlike, now, long } = Town.kit, { greets, other } = Town;
 const RED = '#e2543a', CORAL = '#f07a5e', PINK = '#f7a6c2', ROSE = '#ef5160', BLUE = '#5a8dee', SKY = '#bfe6f7', YEL = '#ffd84a', CREAM = '#fff6e6', WOOD = '#c98b52', DWOOD = '#a9693c', GREEN = '#4f9d62', MINT = '#8fd6bd', LILAC = '#b9a5ec', PURPLE = '#6f5cc0', GREY = '#c9d2d8', DARK = '#4b4a57', NAVY = '#2c3568';
 const FLOOR = -48, TOP = -136;   // TOP is the top of a counter
 
@@ -31,22 +31,24 @@ const beanbag = (sh, x, y, c) => { sh.blob(x, y + 2, 78, 9, '#00000018'); sh.sha
 
 // ---------- what is for sale at the two counters. x is its place in the case or on the board, y the shelf it stands on. ----------
 const CASE = { Croissant: [58, 5], 'Egg tart': [104, 5], 'Cinnamon roll': [150, 5], 'Strawberry shortcake': [197, 8], Cheesecake: [243, 8] };
+const SWEETS = { Truffles: [58, 6], 'Chocolate bar': [104, 6], 'Chocolate sticks': [150, 6], 'Chocolate cake': [197, 10], 'Hot chocolate': [243, 6] };
 const BOARD = { Milk: [4, 4], 'Strawberry milk': [58, 4], 'Iced coffee': [112, 6], 'Bubble tea': [166, 6] };
 
 // ---------- the big claw machine ----------
 // It is drawn in parts, so that real toys can move about between the back and the front of it. x is counted from its middle, and it stands on y=0.
 // GLASS is what you see into. The toys that fall left of WALL are out of the machine, and the claw starts and ends above there.
-const GLASS = [-145, -480, 145, -140], WALL = -58, PEN = 74, HOME_X = -101;
+const GLASS = [-145, -480, 145, -140], WALL = -58, PEN = 74, HOME_X = -101, DEEP = 40;   // DEEP is how much higher the back row of toys stands
 const CLAW = {
   // The wall and the floor behind it, for when it fills the screen.
   room(sh) { wall(sh, '#5b6bb5'); spots(sh, 86, 62, (x, y) => sh.fill(star(x, y, 9), '#6f80ca')); floor(sh, 'blue'); skirting(sh, YEL); sh.blob(0, 2, 196, 12, '#00000022'); },
   back(sh) {
-    const [x0, y0, x1, y1] = GLASS; sh.fill(box(x0 - 4, y0 - 4, x1 + 4, y1 + 4), '#d6ecfa'); sh.inside(box(x0, y0, x1, y1), () => { for (let r = 0; r < 6; r++) for (let i = 0; i < 6; i++) { const x = x0 + 24 + i * 56 + (r % 2) * 28, y = y0 + 52 + r * 58; if ((r + i) % 3) sh.fill(star(x, y, 8), '#bcdcf2'); else sh.fill(heart(x, y, 7), '#f6cfe0'); } sh.fill(box(x0, y1 - 26, x1, y1 + 4), '#a9cfe8'); sh.line([[x0, y1 - 26], [x1, y1 - 26]], { w: .8 });
+    const [x0, y0, x1, y1] = GLASS; sh.fill(box(x0 - 4, y0 - 4, x1 + 4, y1 + 4), '#d6ecfa'); sh.inside(box(x0, y0, x1, y1), () => { for (let r = 0; r < 6; r++) for (let i = 0; i < 6; i++) { const x = x0 + 24 + i * 56 + (r % 2) * 28, y = y0 + 52 + r * 58; if ((r + i) % 3) sh.fill(star(x, y, 8), '#bcdcf2'); else sh.fill(heart(x, y, 7), '#f6cfe0'); } sh.fill(box(x0, y1 - DEEP - 6, x1, y1 + 4), '#a9cfe8'); sh.line([[x0, y1 - DEEP - 6], [x1, y1 - DEEP - 6]], { w: .8 });
       // where the prizes come down
       sh.fill(box(x0, y1 - PEN - 16, WALL, y1 + 4), '#5c6cb0'); sh.line([[x0, y1 - PEN - 16], [WALL, y1 - PEN - 16]], { w: .8 }); sh.shape([[HOME_X - 9, y1 - 74, 1], [HOME_X + 9, y1 - 74, 1], [HOME_X + 9, y1 - 50, 1], [HOME_X + 21, y1 - 50, 1], [HOME_X, y1 - 26, 1], [HOME_X - 21, y1 - 50, 1], [HOME_X - 9, y1 - 50, 1]], YEL, { w: .9 }); });
     sh.shape(box(x0, y0 + 8, x1, y0 + 18), GREY, { w: .9 });
   },
-  front(sh) {
+  // bare leaves out the stick and the button, for when they are big ones you can hold.
+  front(sh, o = {}) {
     const [x0, y0, x1, y1] = GLASS, w = WALL;
     sh.fill(box(x0, y1 - PEN, w, y1), '#ffffff44'); sh.shape(box(w - 4, y1 - PEN - 4, w + 4, y1), '#ffffff', { w: .9 }); sh.line([[x0, y1 - PEN], [w, y1 - PEN]], { w: 1.2 });
     [[x0 + 16, y0 + 46, x0 + 16, y0 + 128], [x0 + 28, y0 + 46, x0 + 28, y0 + 88], [x1 - 16, y1 - 104, x1 - 16, y1 - 40]].forEach(([a, b, c, d]) => sh.line([[a, b], [c, d]], { col: '#ffffff', w: 2.4 }));
@@ -56,7 +58,7 @@ const CLAW = {
     each(11, i => { const x = -150 + i * 30; sh.dot(x, y0 - 3, 4.6, i % 2 ? '#fff' : ROSE); }); paw(sh, 0, y0 - 40, 26, '#ffffff'); [-1, 1].forEach(d => { sh.fill(star(d * 62, y0 - 42, 17), YEL); sh.fill(heart(d * 106, y0 - 40, 12), PINK); });
     // the part you stand at: a stick, a button, the slot, and the flap where the prize ends up
     sh.shape(box(-167, -132, 167, 0), ROSE); sh.shape([[-172, -142, 1], [172, -142, 1], [184, -108, 1], [-184, -108, 1]], YEL); sh.fill(box(-167, -100, 167, -92), '#c93f4d');
-    sh.oval(16, -120, 17, 6, DARK, { w: .9 }); sh.line([[16, -122], [16, -158]], { w: 3.4 }); sh.oval(16, -164, 13, 13, BLUE); sh.shape(box(62, -128, 104, -117), DARK, { w: .7 }); sh.oval(83, -127, 17, 8, '#5fc27e');
+    if (!o.bare) { sh.oval(16, -120, 17, 6, DARK, { w: .9 }); sh.line([[16, -122], [16, -156]], { w: 3.4 }); sh.oval(16, -164, 15, 15, '#ea3330'); sh.fill([[6, -168], [10, -175], [17, -175], [11, -169]], '#ffffffcc'); sh.shape(box(62, -128, 104, -117), DARK, { w: .7 }), sh.oval(83, -127, 17, 8, '#5fc27e'); }
     sh.shape(box(-150, -86, -52, -14), DARK); sh.shape([[-142, -78, 1], [-60, -78, 1], [-64, -26, 1], [-138, -26, 1]], '#7d7b8c', { w: .8 }); sh.fill(heart(-101, -52, 13), PINK); sh.shape(box(66, -82, 130, -34), GREY, { w: .9 }); sh.shape(box(103, -74, 110, -42), DARK, { w: .7 }); sh.oval(86, -58, 11, 11, YEL, { w: .8 }); sh.oval(86, -58, 4.6, 4.8, '#ffe88f', { w: .5 }); [[-20, -50], [26, -50]].forEach(([x, y]) => sh.fill(star(x, y, 13), '#ffb3ba')); sh.shape(box(-172, -12, 172, 0), DARK, { w: .9 });
   },
   // The claw itself, hanging from 0,0. open runs from 0, shut, to 1.
@@ -64,6 +66,10 @@ const CLAW = {
     const k = o.open ?? 1; [-1, 1].forEach(d => { const a = lerp(20, 34, k) * d, b = lerp(15, 43, k) * d, c = lerp(3, 27, k) * d, P = [[8 * d, 20], [a, 30], [b, 52], [c, 70]]; sh.line(P, { w: 5.4 }); sh.line(P, { w: 2.8, col: '#e8edf1' }); sh.oval(a, 30, 4.6, 4.6, GREY, { w: .8 }); });
     sh.shape([[-15, -2, 1], [15, -2, 1], [20, 16], [12, 27], [-12, 27], [-20, 16]], YEL); sh.shape(box(-7, -14, 7, 0), GREY, { w: .9 }); sh.fill(heart(0, 12, 6), ROSE);
   },
+  // The big stick, in three parts that move by themselves: the plate it comes out of, the rod from 0,0 up to 0,-60, and the red ball round 0,0.
+  plate(sh) { sh.blob(0, 9, 62, 34, '#00000026'); sh.oval(0, 0, 58, 33, GREY); sh.oval(0, -2, 46, 25, '#e8edf1', { w: .8 }); [[-50, 0], [50, 0], [0, -28], [0, 28]].forEach(([x, y]) => sh.dot(x, y, 2.6)); sh.oval(0, -3, 27, 15, DARK); sh.oval(0, -7, 18, 9, '#5a5666', { w: .8 }); sh.oval(0, -10, 10, 5, DARK, { w: .7 }); },
+  rod(sh) { sh.shape(box(-5, -60, 5, 0), GREY); sh.line([[-1.6, -54], [-1.6, -6]], { w: 1.4, col: '#ffffff' }); },
+  ball(sh) { sh.oval(0, 0, 31, 31, '#ea3330'); sh.inside(Array.from({ length: 24 }, (_, i) => [Math.cos(i / 24 * TAU) * 29, Math.sin(i / 24 * TAU) * 29]), () => sh.fill([[-34, 6], [-16, 20], [6, 22], [24, 10], [34, -8], [34, 34], [-34, 34]], '#b8232d')); sh.fill([[-20, -4], [-18, -16], [-6, -23], [4, -22], [-6, -15], [-13, -6]], '#ffffffdd'); sh.dot(12, -17, 2.6, '#ffffffdd'); },
 };
 const PILE = [['Duck', -22, 0, .56, 0], ['Mushroom', 40, 0, .56, 0], ['Shark', 102, 0, .56, 0], ['Penguin', 12, 46, .56, -12], ['Strawberry', 74, 44, .56, 9], ['Avocado', 114, 42, .52, -20]];
 function machineWithToys(sh, x, y, k) { put(sh, x, y, k, () => { CLAW.back(sh); PILE.forEach(([n, a, up, q, r]) => put(sh, a, GLASS[3] - up, q, () => Life.plush(sh, n), r)); sh.line([[-6, GLASS[1] + 18], [-6, GLASS[1] + 74]], { w: 1.2 }); put(sh, -6, GLASS[1] + 86, 1, () => CLAW.grab(sh, {})); CLAW.front(sh); }); }
@@ -122,6 +128,26 @@ const SHOPS = {
       table(sh, -168, 12); mug(sh, -168, -68, YEL, .8); seat(sh, -92, 22, GREEN);
       counter(sh, 40, 268, '#9fd3c0', DWOOD, () => { [70, 112, 154, 196, 238].forEach(x => sh.line([[x, TOP + 18], [x, -18]], { w: .7, col: '#7db9a4' })); sh.oval(154, -66, 30, 30, CREAM); mug(sh, 152, -53, GREEN, 1.1); });
       sh.add(`<g transform="translate(386 -14)">`); machine(sh, RED, '#ffd9a0'); sh.add('</g>'); put(sh, 62, TOP, .78, () => { dome(sh, 0, 0); slab(sh, 0, -1, '#ffd9a0', PINK); });
+    },
+  },
+  'Chocolate shop': {
+    place: 'Chocolate shop', sight: 'chocolate', door: [-36, -30, .7], order: [-14, 10, .72], hand: [96, -142], seat: [-92, -38, .68], menu: Object.fromEntries(Object.entries(SWEETS).map(([n, s]) => [n, s[1]])), stock: SWEETS,
+    keeper: { cat: 'Praline', paint: { fur: '#8a5a3c', pattern: 'Patches', a: '#fff6e6', b: '#d9a477', eye: '#8fd6bd', collar: '#f7a6c2' }, fits: ['Chef', 'Dungarees', 'Scarf'], at: [150, -98, .6], does: [['stand', '', 7], ['life', 'Wave', 2.4], ['action', 'Look around', 5.2]] },
+    guests: [{ at: [216, 82, .56], does: [['eat', 'Chocolate cake', 6.4], ['action', 'Sit', 7]] }, { at: [-196, 84, .56], does: [['eat', 'Hot chocolate', 6.4], ['life', 'Loaf', 12]] }, { at: [216, 82, .56], does: [['eat', 'Truffles', 6.4], ['action', 'Sit', 7]] }],
+    back(sh, night) {
+      wall(sh, '#ffe3d3'); spots(sh, 80, 64, (x, y) => sh.dot(x, y, 5, '#f7cdb6')); panel(sh, '#7a4a2c', '#5d3620'); floor(sh, 'cream'); skirting(sh, '#fff'); wayOut(sh, night, '#7a4a2c'); shopWindow(sh, night, -146, -330, -26, -214); drip(sh, -312, 312, -520, 44, '#7a4a2c');
+      // the pot the chocolate is melted in: it runs out of the tap into a bowl, and the paddle goes round on top
+      sh.shape(box(40, -196, 152, FLOOR), '#d8d3e2'); sh.line([[40, -112], [152, -112]], { w: .7 }); [62, 130].forEach(x => sh.oval(x, -84, 7, 7, ROSE, { w: .8 })); sh.shape([[30, -286, 1], [162, -286, 1], [156, -226], [134, -200], [96, -194], [58, -200], [36, -226]], '#d98a55'); sh.line([[44, -268], [48, -232]], { w: 2.4, col: '#ffffff99' }); sh.oval(96, -287, 68, 15, '#e9a878'); sh.oval(96, -287, 56, 10, '#5a3420', { w: .8 }); sh.line([[74, -288], [96, -284], [118, -289]], { w: 1.2, col: '#a87048' });
+      sh.line([[96, -290], [96, -352]], { w: 4 }); sh.line([[96, -290], [96, -352]], { w: 1.8, col: '#c9d2d8' }); sh.shape(box(74, -368, 118, -348), ROSE); [-1, 1].forEach(d => { const x = 96 + d * 62; sh.line([[x, -266], [x + d * 17, -262], [x + d * 17, -242], [x - d * 2, -238]], { w: 3 }); });
+      sh.shape(box(86, -204, 106, -188), GREY, { w: .9 }); sh.fill(box(92, -188, 100, -156), '#5a3420'); sh.shape([[70, -158, 1], [122, -158, 1], [114, -134], [96, -130], [78, -134]], '#fff');
+      [-292, -216].forEach((y, i) => { plank(sh, 188, 280, y, '#5d3620'); if (i) { [204, 222, 240, 258].forEach((x, j) => sh.oval(x, y - 9, 10, 9, ['#7a4a2c', '#f3dcc0', PINK, '#7a4a2c'][j], { w: .7 })); [213, 231, 249].forEach((x, j) => sh.oval(x, y - 24, 10, 9, ['#f3dcc0', '#7a4a2c', '#f3dcc0'][j], { w: .7 })); } else { jar(sh, 208, y, 24, 40, '#7a4a2c', CREAM); jar(sh, 236, y, 24, 40, PINK, CREAM); sh.shape(heart(264, y - 16, 15), ROSE, { w: .8 }); } });
+      pendant(sh, -86, -386, MINT); pendant(sh, 212, -366, MINT);
+    },
+    front(sh) {
+      table(sh, -168, 12); mug(sh, -178, -68, ROSE, .8); sh.oval(-146, -70, 7, 6.4, '#7a4a2c', { w: .7 }); seat(sh, -92, 22, ROSE);
+      counter(sh, 30, 268, PINK, '#7a4a2c', () => { const G = box(36, TOP + 15, 262, -40); sh.fill(G, '#fdf1e2'); Object.entries(SWEETS).forEach(([n, [x]]) => { sh.oval(x - 1, -52, 23, 5, '#fff', { w: .7 }); put(sh, x - 1, -53, .4, () => Food.draw(sh, n)); }); sh.inside(G, () => { sh.fill([[60, -30, 1], [110, TOP, 1], [126, TOP, 1], [76, -30, 1]], '#ffffff66'); sh.fill([[196, -30, 1], [246, TOP, 1], [254, TOP, 1], [204, -30, 1]], '#ffffff66'); }); sh.line(G, { closed: true, w: .9 }); });
+      // a tall stand with truffles on it
+      sh.line([[66, TOP], [66, TOP - 66]], { w: 2.4 }); [[0, 27], [-26, 19], [-50, 12]].forEach(([d, w], i) => { const y = TOP - 6 + d; sh.oval(66, y, w, 4.6, '#fff', { w: .8 }); for (let j = 0; j < 4 - i; j++) sh.oval(66 + (j - (3 - i) / 2) * 12, y - 8, 6.6, 6.2, ['#7a4a2c', '#f3dcc0', PINK][(i + j) % 3], { w: .7 }); }); till(sh, 240, TOP, .62, MINT);
     },
   },
   Arcade: {

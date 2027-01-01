@@ -6,7 +6,7 @@
 const Ink = root.Ink || require('./ink.js').Ink, M = root.Marker || require('./marker.js').Marker, House = root.House || require('./house.js').House, Food = root.Food || require('./food.js').Food;
 const { alike } = M, { lerp, TAU, rotAt, f1, ease, span } = Ink.kit, { star, heart, group, drawCat, shadow } = M.kit, { put, mug } = House, { box, each, plant, sock, slab, sky, paw } = House.kit;
 const RED = '#e2543a', CORAL = '#f07a5e', PINK = '#f7a6c2', ROSE = '#ef5160', BLUE = '#5a8dee', SKY = '#bfe6f7', YEL = '#ffd84a', CREAM = '#fff6e6', WOOD = '#c98b52', DWOOD = '#a9693c', GREEN = '#4f9d62', LGREEN = '#7cc47f', MINT = '#8fd6bd', LILAC = '#b9a5ec', PURPLE = '#6f5cc0', GREY = '#c9d2d8', DARK = '#4b4a57', GLASS = '#d8f0f8', GLOW = '#ffe08a', NAVY = '#2c3568';
-const PLACES = { Woods: -1120, 'Picnic lawn': -560, Park: 0, Shops: 560, Arcade: 1120, 'Café': 1680, 'Front yard': 2240 }, BASE = -48, KERB = 62;
+const PLACES = { Woods: -1120, 'Picnic lawn': -560, Park: 0, Shops: 560, Arcade: 1120, 'Café': 1680, 'Chocolate shop': 2240, 'Front yard': 2800 }, BASE = -48, KERB = 62;
 
 // The weather, which is the same all along the street: sun, wind, rain or snow.
 let air = 'sun'; const grey = () => air === 'rain' || air === 'snow', snow = () => air === 'snow', SNOW = '#f7fbfe';
@@ -17,7 +17,7 @@ const cap = (sh, x0, x1, y, h = 9) => { if (!snow()) return; const n = Math.max(
 const rim = (sh, P, w = 5) => { if (snow()) { sh.line(P, { w: w + 1.4 }); sh.line(P, { w, col: SNOW }); } };
 // A puddle on the pavement. The cat can jump in the big ones.
 const puddle = (sh, x, y, w) => { const P = [[-1, 0], [-.7, -.13], [-.15, -.17], [.4, -.14], [.95, -.06], [1, .05], [.55, .14], [0, .17], [-.6, .13]].map(([a, b]) => [x + a * w, y + b * w]); sh.fill(P.map(([a, b]) => [a, b + 2]), '#00000018'); sh.fill(P, '#93bcd8'); sh.inside(P, () => { sh.fill([[x - w * .7, y - 2], [x - w * .1, y - w * .1], [x + w * .3, y - w * .09], [x - w * .2, y + 1]], '#cfe6f3'); }); sh.line(P, { closed: true, w: .6, col: '#5f8fb0' }); };
-const PUDDLES = { Park: [84, 16, 50], Shops: [24, 18, 56], Arcade: [-124, 20, 58], 'Café': [112, 20, 56], 'Front yard': [-40, 20, 52] };
+const PUDDLES = { Park: [84, 16, 50], Shops: [24, 18, 56], Arcade: [-124, 20, 58], 'Café': [112, 20, 56], 'Chocolate shop': [84, 20, 54], 'Front yard': [-40, 20, 52] };
 
 // Things that shine at night. They are drawn after everything else has been darkened.
 let lights = [];
@@ -111,7 +111,7 @@ function backdrop(sh, x0, x1, night) {
   if (night && !grey()) for (let i = Math.floor(x0 / 47); i * 47 < x1; i++) { const h = Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1, g = Math.abs(Math.sin(i * 78.2) * 1258.5) % 1; if (i % 5) sh.dot(i * 47 + g * 30, -740 + h * 400, 1.6 + g * 1.8, '#fff3b0'); else sh.fill(star(i * 47, -740 + h * 380, 6), '#fff3b0'); }
   if (x0 < 260 && x1 > 0 && !grey()) { if (night) lights.push(() => sh.fill([[132, -482, 1], [108, -474], [98, -452], [108, -428], [132, -421], [154, -434, 1], [132, -437], [118, -454], [122, -472]], '#fff3b0')); else sh.oval(128, -452, 30, 30, YEL); }
   const cloud = (x, y, k) => sh.fill([[-58, 10], [-46, -8], [-24, -12], [-10, -30], [16, -28], [28, -12], [50, -10], [60, 10], [0, 15]].map(p => [x + p[0] * k * (grey() ? 1.5 : 1), y + p[1] * k * (grey() ? 1.25 : 1)]), air === 'rain' ? night ? '#465289' : '#94a7b6' : snow() ? night ? '#6d79ad' : '#eef3f7' : night ? '#5564a4' : '#ffffff');
-  [[-460, -600, 1], [-700, -500, .8], [-930, -640, 1.1], [-1180, -540, .9], [-1400, -600, 1], [-600, -780, 1], [-1040, -810, .9], [-1560, -520, 1.1], [-190, -560, 1.1], [60, -640, .8], [330, -520, .9], [640, -600, 1.2], [820, -500, .7], [1010, -610, 1], [1290, -540, .9], [1500, -480, 1.1], [1770, -600, .9], [-120, -790, .9], [420, -730, 1.1], [900, -800, .8], [1190, -740, 1], [1620, -780, 1.1], [2060, -520, 1], [2330, -600, 1.1], [1960, -780, .9], [2400, -790, 1]].forEach(c => c[0] > x0 - 90 && c[0] < x1 + 90 && cloud(...c));
+  [[-460, -600, 1], [-700, -500, .8], [-930, -640, 1.1], [-1180, -540, .9], [-1400, -600, 1], [-600, -780, 1], [-1040, -810, .9], [-1560, -520, 1.1], [-190, -560, 1.1], [60, -640, .8], [330, -520, .9], [640, -600, 1.2], [820, -500, .7], [1010, -610, 1], [1290, -540, .9], [1500, -480, 1.1], [1770, -600, .9], [-120, -790, .9], [420, -730, 1.1], [900, -800, .8], [1190, -740, 1], [1620, -780, 1.1], [2060, -520, 1], [2330, -600, 1.1], [1960, -780, .9], [2400, -790, 1], [2620, -540, .9], [2900, -610, 1.1], [2720, -760, 1], [3160, -520, 1]].forEach(c => c[0] > x0 - 90 && c[0] < x1 + 90 && cloud(...c));
   const wave = (y, a, w, p, c) => { const P = [[x0 - 10, 0, 1]]; for (let x = x0 - 10; x <= x1 + 40; x += 40) P.push([x, y + Math.sin(x / w + p) * a + Math.sin(x / w * 2.3 + p) * a * .4]); P.push([x1 + 40, 0, 1]); sh.fill(P, c); };
   wave(-196, 34, 150, 1, snow() ? night ? '#6f86b4' : '#dfeaf1' : night ? '#35568a' : '#a9dcc9');
   // far-off houses
@@ -151,6 +151,17 @@ const snowcat = (sh, x, y, k) => put(sh, x, y, k, () => {
   sh.blob(0, 0, 66, 9, '#00000016'); sh.shape([[-54, 0, 1], [-66, -34], [-50, -72], [0, -84], [50, -72], [66, -34], [54, 0, 1]], '#ffffff'); [[-58, -46, -104, -84], [58, -46, 102, -92]].forEach(([a, b, c, d]) => { sh.line([[a, b], [c, d]], { w: 2.2, col: DWOOD }); sh.line([[lerp(a, c, .7), lerp(b, d, .7)], [lerp(a, c, .8), d - 8]], { w: 1.6, col: DWOOD }); });
   sh.shape([[-46, -84], [-48, -122], [-42, -168, 1], [-18, -146], [18, -146], [42, -168, 1], [48, -122], [46, -84], [0, -74]], '#ffffff'); sh.fill([[-46, -90], [-44, -110], [-34, -88], [0, -80], [0, -75]], '#dce8f1'); [-19, 19].forEach(d => sh.dot(d, -118, 4.6)); sh.shape([[-3, -110, 1], [34, -101, 1], [-2, -98, 1]], '#ff9a3c', { w: .8 }); sh.line([[-14, -91], [0, -87], [14, -91]], { w: .8 });
   sh.shape([[-47, -84], [0, -74], [47, -84], [48, -70], [0, -60], [-48, -70]], ROSE); sh.shape([[22, -68, 1], [38, -70, 1], [42, -36, 1], [26, -34, 1]], ROSE); [-46, -30, -14].forEach(b => sh.dot(-4, b, 3.6));
+});
+const COCOA = '#7a4a2c';
+// Melted chocolate that runs down from an edge. y is the top of it and h how thick it is before the drops.
+const drip = (sh, x0, x1, y, h, c) => { const D = [22, 50, 14, 38, 60, 18, 44, 26, 54, 16], n = Math.max(3, Math.round((x1 - x0) / 34)), P = [[x0, y + h, 1], [x0 + 2, y + 6], [x0 + 12, y], [x1 - 12, y], [x1 - 2, y + 6], [x1, y + h, 1]]; for (let i = n - 1; i >= 0; i--) { const l = lerp(x0, x1, i / n), r = lerp(x0, x1, (i + 1) / n), m = (l + r) / 2, d = y + h + D[i % D.length]; P.push([r - 5, y + h + 2], [m + 8, d - 8], [m, d], [m - 8, d - 8], [l + 5, y + h + 2]); } sh.shape(P, c); sh.line([[x0 + 22, y + 11], [lerp(x0, x1, .4), y + 11]], { w: 2, col: '#ffffff66' }); };
+// A chocolate in its paper cup.
+const bonbon = (sh, x, y, k) => put(sh, x, y, k, () => { sh.shape([[-44, -26], [-42, -58], [-22, -80], [0, -86], [22, -80], [42, -58], [44, -26]], COCOA); sh.line([[-34, -44], [-22, -68], [-10, -44], [4, -72], [14, -44], [28, -62], [36, -42]], { w: 2.4, col: PINK }); if (snow()) sh.shape([[-36, -66], [-18, -86], [0, -92], [20, -86], [36, -66], [20, -70], [4, -64], [-14, -71]], SNOW, { w: .9 }); sh.shape([[-50, -36, 1], [-38, -28], [-25, -36, 1], [-12, -28], [0, -36, 1], [12, -28], [25, -36, 1], [38, -28], [50, -36, 1], [40, 2, 1], [-40, 2, 1]], '#fff3d6'); [-26, -9, 9, 26].forEach(d => sh.line([[d * 1.1, -26], [d * .9, 0]], { w: .6 })); });
+// A fountain with a fish on top, which spouts when it is not freezing.
+const fountain = (sh, x, y) => put(sh, x, y, 1, () => {
+  const W = '#8fd0ea', S = '#d8d3e2'; sh.blob(0, 2, 96, 9, '#00000018'); sh.oval(0, -44, 84, 15, S); sh.oval(0, -44, 72, 10, snow() ? '#dff0f8' : W, { w: .8 }); sh.shape([[-9, -42, 1], [-7, -118, 1], [7, -118, 1], [9, -42, 1]], S); sh.oval(0, -120, 38, 9, S); sh.oval(0, -122, 30, 5.6, snow() ? '#dff0f8' : W, { w: .8 }); put(sh, 0, -148, .62, () => fishy(sh, 0, 0, 1, YEL), -70);
+  if (!snow()) { [-1, 1].forEach(d => { [[14, 40, -168], [10, 26, -180]].forEach(([m, e, t]) => sh.line([[0, -164], [d * m, t], [d * e, -150], [d * (e + 4), -124]], { w: 1.8, col: '#ffffff' })); sh.line([[d * 36, -118], [d * 46, -92], [d * 49, -50]], { w: 2.4, col: '#ffffff' }); sh.oval(d * 49, -45, 10, 3, null, { w: .7, col: '#ffffff' }); }); } else [-24, 0, 24].forEach((a, i) => sh.shape([[a - 5, -112, 1], [a + 5, -112, 1], [a, -92 - i % 2 * 8, 1]], '#eaf6fb', { w: .7 }));
+  sh.shape([[-84, -44], [-60, -35], [0, -30], [60, -35], [84, -44], [76, 0, 1], [-76, 0, 1]], S); sh.shape(box(-84, -8, 84, 4), '#c3bcd3', { w: .9 }); [-44, 0, 44].forEach(a => sh.fill(heart(a, -19 + Math.abs(a) * -.03, 8), '#b6aecb')); if (snow()) { cap(sh, -36, 36, -124, 6); sh.shape([[-86, -44], [-60, -56], [-50, -45], [-66, -40]], SNOW, { w: .8 }); sh.shape([[86, -44], [60, -56], [50, -45], [66, -40]], SNOW, { w: .8 }); }
 });
 const SCENE = {
   Woods(sh, night) {
@@ -227,6 +238,20 @@ const SCENE = {
     win(sh, 84, -302, 166, -206, { trim: '#fff', in: () => {} }); door(sh, 214, 66, 158, BLUE, { trim: '#fff', round: 1, glass: false, flap: '#8fb4fb' }); sh.fill(heart(214, -150, 10), '#fff'); blooms(sh, 82, 168, -194, '#fff'); bush(sh, 108, -46, .7); flowers(sh, [[142, -44, ROSE], [156, -42, YEL, 22], [168, -46, '#fff']]); lamp(sh, 282, 2);
     put(sh, -138, 14, .8, () => parasol(sh, 0, 0, '#ffffff', ROSE)); table(sh, -142, 8); seat(sh, -222, 18, ROSE); seat(sh, -58, 18, BLUE);
   },
+  'Chocolate shop'(sh, night) {
+    const a = -262, b = 36; tree(sh, 104, -60, .84, '#9ad68a', '#6fb673'); tree(sh, 250, -58, 1, '#8ccf80', '#5fae6a'); bush(sh, 60, -52, .66);
+    // chocolate runs down from the roof, and there is a big one on top
+    bonbon(sh, -113, -480, 1.25); sh.shape(box(a, -466, b, BASE), '#fbdcc8'); bricks(sh, a, b, -440, -300, '#eec0a4'); drip(sh, a - 12, b + 12, -492, 30, COCOA); cap(sh, a - 12, b + 12, -492, 13);
+    [[-240, -174], [-146, -80], [-52, 14]].forEach(([p, q], i) => { win(sh, p, -412, q, -334, { nx: 2, ny: 2, out: i === 1, in: () => drapes(sh, p, -412, q, -334, [MINT, ROSE, MINT][i]) }); });
+    board(sh, a + 8, b - 8, -310, -264, ROSE, (x, y) => { sh.shape(rotAt(box(-34, -13, 34, 13), x, y, -.06), COCOA, { w: .9 }); [-17, 0, 17].forEach(d => sh.line([[x + d - 1, y - 12 - d * .06], [x + d + 1, y + 12 - d * .06]], { w: .6, col: '#a87048' })); [-88, 88].forEach(d => { sh.fill(heart(x + d, y, 17), CREAM); }); });
+    // in the window: a cat made of chocolate, with a ribbon, a heart-shaped box and a pile of truffles
+    win(sh, -248, -200, -104, -92, { trim: '#fff', sill: false, in: () => {
+      sh.shape(box(-250, -104, -102, -88), WOOD, { w: .8 }); put(sh, -214, -104, .5, () => { sh.shape([[-34, 0, 1], [-38, -44], [-40, -90], [-38, -136, 1], [-16, -118], [16, -118], [38, -136, 1], [40, -90], [38, -44], [34, 0, 1]], COCOA); [-14, 14].forEach(d => sh.dot(d, -92, 4, '#f3dcc0')); sh.line([[-6, -78], [0, -75], [6, -78]], { w: 1, col: '#f3dcc0' }); sh.shape(box(-40, -62, 40, -50), ROSE, { w: .9 }); [-1, 1].forEach(d => sh.shape([[0, -56], [d * 16, -68], [d * 20, -50], [d * 6, -48]], ROSE, { w: .9 })); });
+      sh.shape(heart(-168, -124, 24), ROSE, { w: .9 }); sh.fill(heart(-168, -125, 13), PINK); [[-136, 0], [-122, 1], [-129, 2]].forEach(([x], i) => sh.oval(x, i === 2 ? -122 : -111, 7.6, 7, i === 1 ? '#f3dcc0' : COCOA, { w: .7 }));
+    } }); sh.shape(box(-248, -78, -104, -54), '#eec0a4', { w: .8 });
+    door(sh, -36, 88, 162, COCOA, { trim: '#fff', sign: (x, y) => { sh.oval(x, y, 16, 15, '#fff', { w: .7 }); sh.fill(heart(x, y + 1, 9), ROSE); } }); awning(sh, a - 6, b + 6, -262, COCOA, '#ffe9dc', 9, 38);
+    fountain(sh, 178, -22); lamp(sh, 284, 2); flowers(sh, [[74, -34, ROSE], [88, -32, '#fff', 22], [268, -30, YEL], [256, -34, PINK, 22]]);
+  },
   'Front yard'(sh, night) {
     // a lawn behind the pavement
     sh.fill([[-262, -74, 1], [300, -74, 1], [300, -18, 1], [-262, -18, 1]], snow() ? '#eaf2f7' : '#8ecf8b'); sh.line([[-262, -18], [300, -18]], { w: .8 }); tree(sh, -150, -62, .86); picket(sh, -262, 2, -52);
@@ -245,7 +270,7 @@ const SCENE = {
 // Everyone who lives here: where they are, what they are wearing, and what they do there in turn, each with its seconds. x is counted from the middle of the place.
 // clip: they are behind this window. front: they are nearer than your cat.
 // The new ones are painted for the street, so they never look like a cat that comes out of a pack.
-const PAINT = { Biscuit: { fur: '#fff6e6', pattern: 'Patches', a: '#f6a04a', b: '#ffd45e', eye: '#8fd6bd', collar: '#5b93f0' }, Olive: { fur: '#75737f', pattern: 'Mask', a: '#fff6e6', b: '#ffffff', eye: '#ffd84a', collar: '#ef5160' }, Pickle: { fur: '#a6e2c8', pattern: 'Stripes', a: '#62b872', b: '#ffffff', eye: '#ffd84a', collar: '#ea5f9e' }, Waffle: { fur: '#ffd45e', pattern: 'Bands', a: '#f6a04a', b: '#fff6e6', eye: '#8fd6bd', collar: '#5b66a6' }, Miso: { fur: '#cfbbf3', pattern: 'Dipped', a: '#9b73dc', b: '#ffffff', eye: '#ffd84a', collar: '#ffd45e' } };
+const PAINT = { Biscuit: { fur: '#fff6e6', pattern: 'Patches', a: '#f6a04a', b: '#ffd45e', eye: '#8fd6bd', collar: '#5b93f0' }, Olive: { fur: '#75737f', pattern: 'Mask', a: '#fff6e6', b: '#ffffff', eye: '#ffd84a', collar: '#ef5160' }, Pickle: { fur: '#a6e2c8', pattern: 'Stripes', a: '#62b872', b: '#ffffff', eye: '#ffd84a', collar: '#ea5f9e' }, Waffle: { fur: '#ffd45e', pattern: 'Bands', a: '#f6a04a', b: '#fff6e6', eye: '#8fd6bd', collar: '#5b66a6' }, Miso: { fur: '#cfbbf3', pattern: 'Dipped', a: '#9b73dc', b: '#ffffff', eye: '#ffd84a', collar: '#ffd45e' }, Cocoa: { fur: '#7a4a2c', pattern: 'Stripes', a: '#54301b', b: '#fff6e6', eye: '#8fd6bd', collar: '#ffd45e' } };
 const FOLK = [
   { place: 'Woods', cat: 'Waffle', fits: ['Holiday shirt', 'Striped tee', 'None'], at: [186, -96, .54], over: hammock, days: [[['life', 'Loaf', 24], ['life', 'Relax', 12]], [['life', 'Read', 21], ['life', 'Loaf', 12]], [['life', 'Relax', 12], ['eat', 'Bubble tea', 6.4], ['life', 'Loaf', 12]]] },
   { place: 'Woods', cat: 'Miso', fits: ['Green cap', 'Raincoat', 'Dungarees', 'Hoodie'], at: [-206, 12, .56], days: [[['play', 'Film camera', 12], ['action', 'Look around', 5.2]], [['play', 'Journal', 18], ['action', 'Sit', 6]]] },
@@ -260,6 +285,7 @@ const FOLK = [
   { place: 'Café', cat: 'Siamese', fits: ['Trench coat', 'Office', 'Hoodie'], at: [-222, -44, .6], chair: true, days: [[['play', 'Laptop', 20], ['life', 'Sip coffee', 5.6], ['play', 'Laptop', 10], ['life', 'Relax', 12]], [['play', 'Laptop', 15], ['eat', 'Cinnamon roll', 6.4], ['life', 'Sip coffee', 11.2]], [['life', 'Read', 14], ['play', 'Laptop', 20], ['eat', 'Egg tart', 6.4]]] },
   { place: 'Café', cat: 'Tuxedo', fits: ['None'], at: [125, -200, .4], clip: [84, -302, 166, -206], aside: [-76, 62], days: [[['stand', '', 14], ['action', 'Look around', 10.4]], [['life', 'Loaf', 24], ['stand', '', 9]], [['life', 'Look out', 12], ['action', 'Look around', 5.2], ['eat', 'Milk', 6.4]]] },
   { place: 'Front yard', cat: 'Blueberry', fits: ['Dungarees', 'Striped tee', 'Holiday shirt', 'Hoodie'], at: [-206, 4, .58], days: [[['action', 'Look around', 10.4], ['action', 'Sit', 12], ['play', 'Headphones', 9.6]], [['play', 'Guitar', 14.4], ['action', 'Sit', 12]], [['play', 'Yo-yo', 12], ['action', 'Look around', 5.2]], [['play', 'Film camera', 12], ['action', 'Sit', 12]]] },
+  { place: 'Chocolate shop', cat: 'Cocoa', fits: ['Scarf', 'Striped tee', 'Dungarees', 'Hoodie'], at: [214, 12, .56], days: [[['eat', 'Hot chocolate', 6.4], ['action', 'Sit', 8]], [['play', 'Journal', 18], ['eat', 'Truffles', 6.4], ['action', 'Sit', 6]], [['eat', 'Chocolate cake', 6.4], ['life', 'Loaf', 12], ['action', 'Look around', 5.2]]] },
 ];
 // What everybody is called. The ones that are only a breed in the drawings have a name of their own here.
 const NAMED = { Ragdoll: 'Clover', Tabby: 'Pumpkin', Calico: 'Peaches', Siamese: 'Cleo', Tuxedo: 'Domino' }, called = cat => NAMED[cat] || cat;
@@ -277,11 +303,12 @@ const by = cat => FOLK.find(f => f.cat === cat), NIGHT = [
   { ...by('Siamese'), days: [[['play', 'Laptop', 20], ['life', 'Sip coffee', 5.6], ['play', 'Laptop', 10]], [['play', 'Laptop', 25], ['life', 'Relax', 12]]] },
   by('Tuxedo'),
   { ...by('Blueberry'), fits: ['Holiday shirt', 'Dungarees', 'Striped tee'], days: [[['play', 'Guitar', 14.4], ['action', 'Sit', 8]], [['play', 'Headphones', 16], ['action', 'Sit', 8]]] },
+  { ...by('Cocoa'), fits: ['Hoodie', 'Pyjamas', 'Scarf'], days: [[['eat', 'Hot chocolate', 6.4], ['life', 'Stargaze', 12], ['action', 'Sit', 6]], [['play', 'Headphones', 9.6], ['eat', 'Hot chocolate', 6.4], ['action', 'Sit', 8]]] },
 ];
 const about = late => late ? NIGHT : FOLK;
 // What people wear when it rains or snows, and what some of them do then instead. Nobody lies down on wet grass, and there are no stars to look at.
 const WET = ['Raincoat', 'Trench coat', 'Hoodie', '+Denim jacket+Black jeans+Red wellies', '+Raincoat+Jeans+Red wellies', 'Puffer', '+Hoodie+Jeans+Red wellies'], COLD = ['Snow day', '+Bobble hat+Hoodie+Black joggers+Brown boots', '+Trench coat+Brown cords+Brown boots', '+Bobble hat+Puffer vest+Jeans+Brown boots', '+Jumper and scarf+Black jeans+Red wellies', '+Hoodie+Brown cords+Brown boots', '+Bobble hat+Denim jacket+Black jeans+Brown boots'];
-const INSTEAD = { rain: { Watermelon: [['life', 'Fish', 24], ['action', 'Sit', 8]], Tabby: [['action', 'Sit', 12], ['action', 'Look around', 5.2]], Pickle: [['life', 'Dance', 9.6], ['action', 'Look around', 5.2]], Miso: [['action', 'Look around', 10.4], ['action', 'Sit', 6]], Blueberry: [['life', 'Splash', 6.4], ['action', 'Look around', 5.2], ['action', 'Sit', 6]] }, snow: { Tabby: [['life', 'Belly up', 20], ['action', 'Sit', 12]] } };
+const INSTEAD = { rain: { Cocoa: [['action', 'Sit', 8], ['action', 'Look around', 5.2]], Watermelon: [['life', 'Fish', 24], ['action', 'Sit', 8]], Tabby: [['action', 'Sit', 12], ['action', 'Look around', 5.2]], Pickle: [['life', 'Dance', 9.6], ['action', 'Look around', 5.2]], Miso: [['action', 'Look around', 10.4], ['action', 'Sit', 6]], Blueberry: [['life', 'Splash', 6.4], ['action', 'Look around', 5.2], ['action', 'Sit', 6]] }, snow: { Tabby: [['life', 'Belly up', 20], ['action', 'Sit', 12]] } };
 const dull = s => grey() && s.name === 'Stargaze' ? { ...s, name: 'Sip coffee' } : s, inside_ = f => !!f.clip;
 // Umbrellas, for everybody who has nothing over them. Frogs like the rain.
 const BROLLIES = [BLUE, YEL, MINT, LILAC, CORAL, '#8ccf80', PINK], dry = f => inside_(f) || ['Biscuit', 'Olive', 'Siamese'].includes(f.cat) || f.cat === 'Pickle' && f.place === 'Arcade';
@@ -326,7 +353,7 @@ const stick3 = sh => { sh.line([[0, 34], [0, -36]], { w: 1.8, col: '#d9a566' });
 function bakes(sh, name) { sh.shape(box(128, -112, 256, -94), WOOD, { w: .8 }); croissant(sh, 150, -118, .72); if (name !== 'Knead') put(sh, 192, -112, .62, () => slab(sh, 0, 0, '#ffd9a0', PINK)); loaf(sh, 232, -112, .62); sh.line(box(128, -198, 256, -94), { closed: true, w: 1.1 }); }
 // Cats on their way somewhere: along the far side of the pavement, along the near side, and Soot on the road. They go one way, are gone for a bit, and come back the other way.
 // Whoever walks past is somebody else each time.
-const START = -1580, END = 2680, WALKERS = [{ y: -22, k: .58, v: 72, gap: 9, off: 14, late: true }, { y: 46, k: .72, v: 88, gap: 24, off: 47, front: true, late: true }];
+const START = -1580, END = 3240, WALKERS = [{ y: -22, k: .58, v: 72, gap: 9, off: 14, late: true }, { y: 46, k: .72, v: 96, gap: 16, off: 47, front: true, late: true }];
 const PASSERS = ['Plum', 'Odd socks', 'Bubblegum', 'Galaxy', 'Grape', 'Confetti'], WEAR = ['Hoodie', 'Raincoat', 'Striped tee', 'Holiday shirt', 'Puffer', 'Denim jacket', 'Summer dress', 'None', 'Frog', 'Scarf', 'Bee'];
 // On the road it is Soot on a skateboard and Marmalade on a bicycle by turns, there and back each.
 const RIDERS = [{ cat: 'Soot', fit: 'Green cap', kind: 'play', name: 'Skateboard' }, { cat: 'Marmalade', fit: 'Striped tee', kind: 'life', name: 'Cycle' }];
@@ -369,6 +396,7 @@ const MEET = {
     does: [['life', 'Wave', 2.4], ['life', 'Dance', 8]], theirs: [['life', 'Wave', 2.4], ['play', 'Headphones', 8]] },
   Watermelon: { mine: { at: [-88, 10, .6] }, says: [['mine', 'fish', .3, 1.9, [74, -166]], ['theirs', 'fish', 6.2, 7.8, [-10, -150]]], does: [['life', 'Fish', 8], ['life', 'Laugh', 2]], theirs: [['life', 'Fish', 8, 0], ['life', 'Laugh', 2]] },
   Sorbet: { mine: { at: [-22, 8, .74] }, says: [['mine', 'skewer', .2, 1.7, [66, -212]], ['theirs', 'heart', 5, 7, [6, -186]]], does: [['life', 'Listen', 1.8], ['life', 'Take', 2.6], ['life', 'Eat a skewer', 6]], theirs: [['life', 'Grill', 4.4], ['life', 'Wave', 2.4], ['life', 'Grill', 3.6]] },
+  Cocoa: { mine: { at: [96, 10, .66] }, says: [['theirs', 'mug', .3, 2.2, [0, -172]], ['mine', 'heart', 8.9, 10.8, [-70, -188]]], does: [['face', 'Happy', 2.4], ['eat', 'Hot chocolate', 6.4], ['face', 'Happy', 2.2]], theirs: [['face', 'Happy', 2.4], ['eat', 'Hot chocolate', 6.4], ['face', 'Happy', 2.2]] },
   walker0: { mine: { at: [0, 8, .74] }, gap: 182, five: [82, -84], does: FIVE.mine, theirs: FIVE.theirs, says: [['mine', 'fish', .3, 2, [0, -214]], ['theirs', 'heart', 2.3, 4, [0, -190]]] },
   walker1: { mine: { at: [0, 16, .76] }, gap: 198, five: [95, -60], does: FIVE.mine, theirs: FIVE.theirs, says: [['mine', 'yarn', .3, 2, [0, -220]], ['theirs', 'star', 2.3, 4, [0, -222]]] },
   // A friend who has come to your house, and sits in the armchair on the left.
@@ -416,7 +444,7 @@ function bump(a, b) {
 // One half of saying hello, for a cat at a that says it to one at b. t is counted from the start of it.
 const greets = (hi, a, b, t) => ({ kind: 'life', name: hi, t, to: hi === 'Fist bump' ? bump(a, b)[0] : null, flip: b[0] < a[0] });
 // The ones to the right of yours turn round to face it.
-const MIRROR = new Set(['Pickle', 'Ragdoll', 'Tabby', 'Tuxedo']), LEFT = new Set(['guest', 'Miso', 'Siamese', 'Blueberry', 'Watermelon', 'Sorbet']), TURNS = new Set(['Wave', 'Laugh', 'Listen', 'Take']);   // and these are on the left of it
+const MIRROR = new Set(['Cocoa', 'Pickle', 'Ragdoll', 'Tabby', 'Tuxedo']), LEFT = new Set(['guest', 'Miso', 'Siamese', 'Blueberry', 'Watermelon', 'Sorbet']), TURNS = new Set(['Wave', 'Laugh', 'Listen', 'Take']);   // and these are on the left of it
 // Your cat's half. It is drawn round its own feet, so the bubble is made as big as it would be on the street. side is -1 when the other one is on its left.
 function meet(sh, o, draw) {
   air = o.weather || 'sun';
@@ -445,7 +473,7 @@ function regulars(sh, o, draw) {
     const D = today(f, o.day || 0, air, o.mine), all = long(D.does); let q = (t + (f.off ?? i * 7) + X * .013) % all, k = 0; while (q >= D.does[k][2]) q -= D.does[k++][2];
     const [kind, was] = D.does[k], { name } = dull({ name: was }), cat = resident(f.cat, o.me), who = { cat, fit: unlike(D.fit, o.mine), at: f.at, chair: !!f.chair, still: o.still, umbrella: air === 'rain' && !dry(f) ? nth(BROLLIES, i + FOLK.findIndex(q => q.cat === f.cat)) : null }, m = with_(o.meet, f.cat, o.late), T = m ? o.meet.t : 0, g = m && o.meet.who === f.cat && other(o.hello) && now(m.does, T), hey = g && g.name === 'Wave', all2 = m ? long(m.theirs) : 0;
     if (m && m.at) who.at = m.at.map((v, j) => lerp(f.at[j], v, ease(span(T, 0, m.slow || .45)) * (1 - ease(span(T, all2 - (m.slow || .45), all2)))));
-    const low = f.chair || kind === 'eat' || ['Belly up', 'Loaf', 'Doze', 'Stargaze', 'Sit', 'Fish'].includes(name), seen = hey ? 'Happy' : m ? dull(now(m.theirs, T)).name : o.greet === f.cat ? 'Happy' : name, DOWN = ['Tabby', 'Biscuit', 'Olive', 'Pickle', 'Waffle'].includes(f.cat), spec = hey ? { ...who, low: DOWN && !f.chair, ...greets(o.hello, m.at || f.at, m.mine.at, g.t) } : m ? { ...who, ...dull(now(m.theirs, T)), ...(now(m.theirs, T).kind === 'face' ? { sit: !!f.chair || DOWN } : {}), aim: [-.8, .3], flip: now(m.theirs, T).name === 'Walk' ? T > 2 : MIRROR.has(f.cat) && !m.left && now(m.theirs, T).name !== 'Headphones' } : o.greet === f.cat ? { ...who, kind: 'face', name: 'Happy', sit: !!low, t } : { ...who, kind, name, t: q, aim: [Math.sin(t * .4) * .5, .1] };
+    const low = f.chair || kind === 'eat' || ['Belly up', 'Loaf', 'Doze', 'Stargaze', 'Sit', 'Fish'].includes(name), seen = hey ? 'Happy' : m ? dull(now(m.theirs, T)).name : o.greet === f.cat ? 'Happy' : name, DOWN = ['Cocoa', 'Tabby', 'Biscuit', 'Olive', 'Pickle', 'Waffle'].includes(f.cat), spec = hey ? { ...who, low: DOWN && !f.chair, ...greets(o.hello, m.at || f.at, m.mine.at, g.t) } : m ? { ...who, ...dull(now(m.theirs, T)), ...(now(m.theirs, T).kind === 'face' ? { sit: !!f.chair || DOWN } : {}), aim: [-.8, .3], flip: now(m.theirs, T).name === 'Walk' ? T > 2 : MIRROR.has(f.cat) && !m.left && now(m.theirs, T).name !== 'Headphones' } : o.greet === f.cat ? { ...who, kind: 'face', name: 'Happy', sit: !!low, t } : { ...who, kind, name, t: q, aim: [Math.sin(t * .4) * .5, .1] };
     if (f.clip) { sh.inside(box(...f.clip), () => sh.add(draw(spec))); if (f.over) f.over(sh, seen, t, spec.t); else sh.line(box(...f.clip), { closed: true, w: 1.1 }); } else { sh.add(draw(spec)); if (f.over) f.over(sh, seen, t, spec.t); }
     if (m) { if (f.cat === 'Calico' && T > 1.9 && T < 3.05) { const q = ease(span(T, 2, 2.6)); croissant(sh, lerp(176, 150, q), lerp(-134, -86, q) - Math.sin(q * Math.PI) * 14, .7); } says(sh, m, 'theirs', who.at, T, draw); }
     else if (o.note === f.cat) envelope(sh, who.umbrella ? [f.at[0], f.at[1] - 70 * f.at[2], f.at[2]] : f.aside ? [f.at[0] + f.aside[0], f.at[1] + f.aside[1], f.at[2]] : f.at, t, draw);   // beside a high window, so that it is not behind the buttons
@@ -476,14 +504,15 @@ const SIGHTS = {
   Shops: { postbox: [-302, -150, 66, 156], packs: [-268, -470, 262, 424], bakery: [6, -450, 274, 404] },
   Arcade: { arcade: [-268, -576, 424, 530], sweets: [146, -160, 60, 134] },
   'Café': { table: [-196, -170, 180, 190], neighbours: [56, -460, 214, 414], cafe: [-268, -500, 300, 454] },
+  'Chocolate shop': { fountain: [92, -210, 172, 200], chocolate: [-276, -590, 318, 544] },
   'Front yard': { door: [150, -316, 126, 280], letterbox: [-162, -168, 92, 168], bins: [30, -116, 120, 96], washing: [-262, -300, 232, 122] },
 };
 // Where your cat sits at the cafe.
 const SEAT = [-58, -44, .7];
-root.Town = { greets, other, HELLOS, kit: { win, drapes, blooms, croissant, loaf, fishy, table, seat, flags, basket, mushroom, bubble, PAINT, PASSERS, WEAR, nth, unlike, now, long, box }, outfits: (long, me, mine) => { const out = new Set([...FOLK, ...NIGHT].flatMap(f => f.fits.map(x => unlike(x, mine)))); for (const w of ['sun', 'rain', 'snow']) for (let day = 0; day < 7; day++) { for (const f of [...FOLK, ...NIGHT]) out.add(unlike(today(f, day, w, mine).fit, mine)); for (let t = 0; t < long; t += 3) movers(t, me, false, mine, null, day, w).forEach(x => out.add(x.fit)); } return [...out]; }, umbrella, today, PLACES, FOLK, NIGHT, met, called, resident, guest, SIGHTS, SEAT, movers, folk, crowd, meet, MEET, CHAT,
+root.Town = { greets, other, HELLOS, kit: { win, drapes, blooms, croissant, loaf, fishy, table, seat, flags, basket, mushroom, bubble, drip, bonbon, PAINT, PASSERS, WEAR, nth, unlike, now, long, box }, outfits: (long, me, mine) => { const out = new Set([...FOLK, ...NIGHT].flatMap(f => f.fits.map(x => unlike(x, mine)))); for (const w of ['sun', 'rain', 'snow']) for (let day = 0; day < 7; day++) { for (const f of [...FOLK, ...NIGHT]) out.add(unlike(today(f, day, w, mine).fit, mine)); for (let t = 0; t < long; t += 3) movers(t, me, false, mine, null, day, w).forEach(x => out.add(x.fit)); } return [...out]; }, umbrella, today, PLACES, FOLK, NIGHT, met, called, resident, guest, SIGHTS, SEAT, movers, folk, crowd, meet, MEET, CHAT,
   // One place without any cats. The ground and the hills are always drawn all the way along, so that they meet exactly at the edges.
   street(sh, name, night, weather) {
-    air = weather || 'sun'; const X = PLACES[name], x0 = -1820, x1 = 2960; lights = []; group(sh, `translate(${-X} 0)`, () => {
+    air = weather || 'sun'; const X = PLACES[name], x0 = -1820, x1 = 3520; lights = []; group(sh, `translate(${-X} 0)`, () => {
       sh.k = 0; backdrop(sh, x0, x1, night); sh.k = 2000; ground(sh, x0, x1);
       Object.entries(PLACES).forEach(([n, x], i) => { if (Math.abs(x - X) < 600) { sh.k = 5000 * (i + 1); at(sh, x, () => { if (air === 'rain' && PUDDLES[n]) puddle(sh, ...PUDDLES[n]); SCENE[n](sh, night); }); } });
       if (air === 'rain' && !night) sh.add(`<path d="M${x0} -960L${x1} -960L${x1} 360L${x0} 360Z" fill="#3b4c6b" opacity="0.14"/>`);

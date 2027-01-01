@@ -220,6 +220,9 @@ struct Save: Codable {
     /// The messages on the phone: whether each kind comes, and at how many minutes after midnight.
     var friendMessage = false, friendAt = 10 * 60, choreMessage = false, choreAt = 19 * 60
 
+    /// Whether workouts from Apple Health count, the last day one did, and what it was.
+    var health = false, healthOn: String?, healthNote: String?
+
     /// Reads a saved game. Anything the file does not mention yet, because it is from an older version, keeps its starting value.
     static func read(_ d: Data) -> Save? {
         guard var old = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let fresh = try? JSONEncoder().encode(Save()), let base = try? JSONSerialization.jsonObject(with: fresh) as? [String: Any] else { return nil }
@@ -241,6 +244,7 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
     let now: () -> Date
     @ObservationIgnored let book: ReminderBook?
     @ObservationIgnored let post: Post?
+    @ObservationIgnored let gym: WorkoutBook?
     @ObservationIgnored private var sent: [Message]?
     /// What Apple Reminders has for the days after today.
     private(set) var coming: [Reminder] = []
@@ -248,8 +252,8 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
     var knock: Message.About?
     @ObservationIgnored private var edits = 0   // counts ticks, so an answer from Reminders that is older than a tick is thrown away
 
-    init(file: URL = .documentsDirectory.appending(path: "save.json"), book: ReminderBook? = nil, post: Post? = nil, now: @escaping () -> Date = Date.init) {
-        self.file = file; self.now = now; self.book = book; self.post = post; today = Store.day(now())
+    init(file: URL = .documentsDirectory.appending(path: "save.json"), book: ReminderBook? = nil, post: Post? = nil, gym: WorkoutBook? = nil, now: @escaping () -> Date = Date.init) {
+        self.file = file; self.now = now; self.book = book; self.post = post; self.gym = gym; today = Store.day(now())
         let args = UserDefaults.standard
         if !args.bool(forKey: "fresh"), let d = try? Data(contentsOf: file), let s = Save.read(d) { save = s } else { save = Save() }
         #if DEBUG
@@ -312,9 +316,9 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
     // Chores. A one-off chore leaves the list the day after it is done.
     var chores: [Chore] { save.chores.filter { $0.daily || $0.doneOn == nil || $0.doneOn == today } }
     func isDone(_ c: Chore) -> Bool { c.doneOn == today }
-    var workoutDone: Bool { !save.exercises.isEmpty && save.exercises.allSatisfy { $0.doneOn == today } }
+    var workoutDone: Bool { fromHealth || !save.exercises.isEmpty && save.exercises.allSatisfy { $0.doneOn == today } }
     var workoutCount: Int { save.exercises.filter { $0.doneOn == today }.count }
-    var hasWorkout: Bool { !save.exercises.isEmpty }
+    var hasWorkout: Bool { fromHealth || !save.exercises.isEmpty }
     var doneCount: Int { chores.filter(isDone).count + (workoutDone ? 1 : 0) }
     var totalCount: Int { chores.count + (hasWorkout ? 1 : 0) }
     var allDone: Bool { totalCount > 0 && doneCount == totalCount }
@@ -392,8 +396,8 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
     func deleteExercises(_ i: IndexSet) { change { $0.exercises.remove(atOffsets: i) } }
     func finishWorkout() -> Battle? {
         guard workoutDone, save.workoutPaidOn != today else { return nil }
-        var b: Battle?
-        change { s in s.workoutPaidOn = today; earnHeart(&s); let back = comeback(&s); s.coins += 10 + back; s.packs += 1; b = Battle(title: "Baseline workout", monster: "Kettlebell", coins: 10, comeback: back, pack: true, food: serve(&s)) }
+        var b: Battle?; let title = fromHealth ? save.healthNote ?? "Workout" : "Baseline workout"   // before the change, which nothing else may read the save during
+        change { s in s.workoutPaidOn = today; earnHeart(&s); let back = comeback(&s); s.coins += 10 + back; s.packs += 1; b = Battle(title: title, monster: "Kettlebell", coins: 10, comeback: back, pack: true, food: serve(&s)) }
         bakeIfDone()
         return b
     }
@@ -405,7 +409,7 @@ struct Battle: Identifiable { let id = UUID(); var title: String, monster: Strin
         let all = Catalog.shared.foods, new = all.filter { s.food[$0, default: 0] == 0 }; guard let f = (new.isEmpty ? all : new).randomElement() else { return nil }
         s.food[f, default: 0] += 1; return f
     }
-    private func bakeIfDone() { if allDone && save.bakedOn != today { change { bake(&$0) } } }
+    func bakeIfDone() { if allDone && save.bakedOn != today { change { bake(&$0) } } }
     private func bake(_ s: inout Save) {
         let c = Catalog.shared; guard let f = c.foods.filter({ ["Cake", "Pastry"].contains(c.foodSorts[$0]) && $0 != s.baked }).randomElement() else { return }
         s.food[f, default: 0] += 1; s.baked = f; s.bakedOn = today

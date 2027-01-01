@@ -15,12 +15,18 @@ final class Turning: NSObject, UIApplicationDelegate {
 
 @main struct ChorecatApp: App {
     @UIApplicationDelegateAdaptor(Turning.self) private var turning
-    @State private var store = Store(book: AppleReminders(), post: ApplePost())
+    @State private var store = Store(book: AppleReminders(), post: ApplePost(), gym: Self.gym)
+    private static var gym: WorkoutBook {
+        #if DEBUG
+        if let p = PretendHealth(UserDefaults.standard.string(forKey: "health")) { return p }
+        #endif
+        return AppleHealth()
+    }
     @Environment(\.scenePhase) private var phase
     var body: some Scene {
         WindowGroup {
             Group { if store.save.started { HomeView() } else { PickCatView() } }
-                .modifier(SmallPhone()).environment(store).preferredColorScheme(.light).tint(Pen.ink).onChange(of: phase, initial: true) { store.refreshDay(); if phase == .active { store.post?.clear(); Task { await store.sync() } } }
+                .modifier(SmallPhone()).environment(store).preferredColorScheme(.light).tint(Pen.ink).onChange(of: phase, initial: true) { store.refreshDay(); if phase == .active { store.post?.clear(); Task { await store.sync(); await store.syncHealth() } } }
                 .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in Task { await store.sync() } }
         }
     }
@@ -227,7 +233,8 @@ struct HomeView: View {
                 HStack(alignment: .firstTextBaseline) { Text("Today").font(Pen.title(30)); Spacer(); if store.totalCount > 0 { Text("\(store.doneCount) of \(store.totalCount) done").font(.subheadline.weight(.medium)).monospacedDigit() } }.padding(.top, 6)
                 if let n = store.save.note { NoteRow(note: n, done: kindness).transition(.opacity) }
                 if store.hasWorkout {
-                    Button { workout = true } label: { Row(title: "Baseline workout", note: store.workoutDone ? "Done" : "\(store.workoutCount) of \(store.save.exercises.count) done. Wins a pack.", monster: "Kettlebell", done: store.workoutDone) }.buttonStyle(.plain)
+                    let waiting = store.workoutWaiting
+                    Button { if waiting { fightWorkout() } else { workout = true } } label: { Row(title: "Baseline workout", note: store.workoutNote, monster: "Kettlebell", done: store.workoutDone, waiting: waiting) }.buttonStyle(.plain).accessibilityHint(waiting ? "Starts the fight" : "Opens your workout")
                 }
                 ForEach(store.chores) { c in
                     let done = store.isDone(c), waiting = c.waiting == true
@@ -244,6 +251,11 @@ struct HomeView: View {
             }
             .padding(16)
         }
+    }
+    /// The workout was done away from the app, so all that is left is its fight.
+    private func fightWorkout() {
+        Buzz.hit(.medium); holding = true
+        if let b = withAnimation(.snappy, { store.finishWorkout() }) { Task { try? await Task.sleep(for: .seconds(0.35)); cover = .fight(b); try? await Task.sleep(for: .seconds(0.5)); visit("workout") } } else { holding = false }
     }
     private func tick(_ c: Chore) {
         guard !store.isDone(c) || c.waiting == true else { return }
@@ -320,6 +332,7 @@ struct WorkoutView: View {
                 }.onDelete { store.deleteExercises($0) }
                     HStack { TextField("Add an exercise", text: $new).onSubmit(add); Button("Add", action: add).disabled(new.trimmingCharacters(in: .whitespaces).isEmpty) }
                 } footer: { Text("Tick them all to win a pack. Swipe left on one to delete it.") }
+                HealthSwitch()
             }
             .scrollContentBackground(.hidden).background(Pen.paper).foregroundStyle(Pen.ink)
             .navigationTitle("Baseline workout").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() } } }

@@ -247,7 +247,7 @@ enum Box {
     /// The other cats outside: the ones further off than yours, and the ones nearer.
     static let folk = CGRect(x: -280, y: -330, width: 560, height: 390), folkNear = CGRect(x: -280, y: -230, width: 560, height: 570)
     /// The same for the whole street at once, from the woods to the front door.
-    static let crowd = CGRect(x: -1400, y: -330, width: 3920, height: 390), crowdNear = CGRect(x: -1400, y: -230, width: 3920, height: 370)
+    static let crowd = CGRect(x: -1400, y: -330, width: 4480, height: 390), crowdNear = CGRect(x: -1400, y: -230, width: 4480, height: 370)
     static let tin = CGRect(x: -80, y: -156, width: 160, height: 166)
     /// A cat on its stand. Tall hats need more room.
     static func figure(_ outfit: String) -> CGRect { let top = min(-262, Catalog.shared.tall(outfit) - 38); return CGRect(x: -160, y: top, width: 320, height: 26 - top) }
