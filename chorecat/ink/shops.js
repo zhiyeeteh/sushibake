@@ -3,7 +3,7 @@
 (function (root) {
 'use strict';
 const Ink = root.Ink || require('./ink.js').Ink, M = root.Marker || require('./marker.js').Marker, House = root.House || require('./house.js').House, Food = root.Food || require('./food.js').Food, Toys = root.Toys || require('./toys.js').Toys, Town = root.Town || require('./town.js').Town, Life = root.Life || require('./life.js').Life;
-const { lerp, TAU, ease, span } = Ink.kit, { star, heart } = M.kit, { put, mug } = House, { box, each, plant, hang, slab, sky, paw, machine, dome, jar, floor, shopWindow, spots } = House.kit, { croissant, loaf, fishy, table, seat, flags, bubble, drip, PASSERS, WEAR, nth, unlike, now, long } = Town.kit, { greets, other } = Town;
+const { lerp, TAU, ease, span } = Ink.kit, { star, heart } = M.kit, { put, mug } = House, { box, each, plant, hang, slab, sky, paw, machine, dome, jar, floor, shopWindow, spots } = House.kit, { croissant, loaf, fishy, table, seat, flags, bubble, PASSERS, WEAR, nth, unlike, now, long } = Town.kit, { greets, other } = Town;
 const RED = '#e2543a', CORAL = '#f07a5e', PINK = '#f7a6c2', ROSE = '#ef5160', BLUE = '#5a8dee', SKY = '#bfe6f7', YEL = '#ffd84a', CREAM = '#fff6e6', WOOD = '#c98b52', DWOOD = '#a9693c', GREEN = '#4f9d62', MINT = '#8fd6bd', LILAC = '#b9a5ec', PURPLE = '#6f5cc0', GREY = '#c9d2d8', DARK = '#4b4a57', NAVY = '#2c3568';
 const FLOOR = -48, TOP = -136;   // TOP is the top of a counter
 
@@ -135,7 +135,7 @@ const SHOPS = {
     keeper: { cat: 'Praline', paint: { fur: '#8a5a3c', pattern: 'Patches', a: '#fff6e6', b: '#d9a477', eye: '#8fd6bd', collar: '#f7a6c2' }, fits: ['Chef', 'Dungarees', 'Scarf'], at: [150, -98, .6], does: [['stand', '', 7], ['life', 'Wave', 2.4], ['action', 'Look around', 5.2]] },
     guests: [{ at: [216, 82, .56], does: [['eat', 'Chocolate cake', 6.4], ['action', 'Sit', 7]] }, { at: [-196, 84, .56], does: [['eat', 'Hot chocolate', 6.4], ['life', 'Loaf', 12]] }, { at: [216, 82, .56], does: [['eat', 'Truffles', 6.4], ['action', 'Sit', 7]] }],
     back(sh, night) {
-      wall(sh, '#ffe3d3'); spots(sh, 80, 64, (x, y) => sh.dot(x, y, 5, '#f7cdb6')); panel(sh, '#7a4a2c', '#5d3620'); floor(sh, 'cream'); skirting(sh, '#fff'); wayOut(sh, night, '#7a4a2c'); shopWindow(sh, night, -146, -330, -26, -214); drip(sh, -312, 312, -520, 44, '#7a4a2c');
+      wall(sh, '#ffe3d3'); spots(sh, 80, 64, (x, y) => sh.dot(x, y, 5, '#f7cdb6')); panel(sh, '#7a4a2c', '#5d3620'); floor(sh, 'cream'); skirting(sh, '#fff'); wayOut(sh, night, '#7a4a2c'); shopWindow(sh, night, -146, -330, -26, -214);
       // the pot the chocolate is melted in: it runs out of the tap into a bowl, and the paddle goes round on top
       sh.shape(box(40, -196, 152, FLOOR), '#d8d3e2'); sh.line([[40, -112], [152, -112]], { w: .7 }); [62, 130].forEach(x => sh.oval(x, -84, 7, 7, ROSE, { w: .8 })); sh.shape([[30, -286, 1], [162, -286, 1], [156, -226], [134, -200], [96, -194], [58, -200], [36, -226]], '#d98a55'); sh.line([[44, -268], [48, -232]], { w: 2.4, col: '#ffffff99' }); sh.oval(96, -287, 68, 15, '#e9a878'); sh.oval(96, -287, 56, 10, '#5a3420', { w: .8 }); sh.line([[74, -288], [96, -284], [118, -289]], { w: 1.2, col: '#a87048' });
       sh.line([[96, -290], [96, -352]], { w: 4 }); sh.line([[96, -290], [96, -352]], { w: 1.8, col: '#c9d2d8' }); sh.shape(box(74, -368, 118, -348), ROSE); [-1, 1].forEach(d => { const x = 96 + d * 62; sh.line([[x, -266], [x + d * 17, -262], [x + d * 17, -242], [x - d * 2, -238]], { w: 3 }); });

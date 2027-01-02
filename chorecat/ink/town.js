@@ -153,10 +153,8 @@ const snowcat = (sh, x, y, k) => put(sh, x, y, k, () => {
   sh.shape([[-47, -84], [0, -74], [47, -84], [48, -70], [0, -60], [-48, -70]], ROSE); sh.shape([[22, -68, 1], [38, -70, 1], [42, -36, 1], [26, -34, 1]], ROSE); [-46, -30, -14].forEach(b => sh.dot(-4, b, 3.6));
 });
 const COCOA = '#7a4a2c';
-// Melted chocolate that runs down from an edge. y is the top of it and h how thick it is before the drops.
-const drip = (sh, x0, x1, y, h, c) => { const D = [22, 50, 14, 38, 60, 18, 44, 26, 54, 16], n = Math.max(3, Math.round((x1 - x0) / 34)), P = [[x0, y + h, 1], [x0 + 2, y + 6], [x0 + 12, y], [x1 - 12, y], [x1 - 2, y + 6], [x1, y + h, 1]]; for (let i = n - 1; i >= 0; i--) { const l = lerp(x0, x1, i / n), r = lerp(x0, x1, (i + 1) / n), m = (l + r) / 2, d = y + h + D[i % D.length]; P.push([r - 5, y + h + 2], [m + 8, d - 8], [m, d], [m - 8, d - 8], [l + 5, y + h + 2]); } sh.shape(P, c); sh.line([[x0 + 22, y + 11], [lerp(x0, x1, .4), y + 11]], { w: 2, col: '#ffffff66' }); };
-// A chocolate in its paper cup.
-const bonbon = (sh, x, y, k) => put(sh, x, y, k, () => { sh.shape([[-44, -26], [-42, -58], [-22, -80], [0, -86], [22, -80], [42, -58], [44, -26]], COCOA); sh.line([[-34, -44], [-22, -68], [-10, -44], [4, -72], [14, -44], [28, -62], [36, -42]], { w: 2.4, col: PINK }); if (snow()) sh.shape([[-36, -66], [-18, -86], [0, -92], [20, -86], [36, -66], [20, -70], [4, -64], [-14, -71]], SNOW, { w: .9 }); sh.shape([[-50, -36, 1], [-38, -28], [-25, -36, 1], [-12, -28], [0, -36, 1], [12, -28], [25, -36, 1], [38, -28], [50, -36, 1], [40, 2, 1], [-40, 2, 1]], '#fff3d6'); [-26, -9, 9, 26].forEach(d => sh.line([[d * 1.1, -26], [d * .9, 0]], { w: .6 })); });
+// A thin line of melted chocolate along an edge, with short round drops. y is the top of it.
+const drip = (sh, x0, x1, y, c) => { const D = [5, 10, 3, 8, 12, 4, 9], n = Math.round((x1 - x0) / 42), P = [[x0, y + 12], [x0 + 1, y + 3], [x0 + 9, y], [x1 - 9, y], [x1 - 1, y + 3], [x1, y + 12]]; for (let i = n - 1; i >= 0; i--) { const m = lerp(x0, x1, (i + .5) / n), d = y + 14 + D[i % D.length]; P.push([m + 15, y + 13], [m + 9, d - 5], [m, d], [m - 9, d - 5], [m - 15, y + 13]); } sh.shape(P, c); sh.line([[x0 + 16, y + 6], [x0 + 86, y + 6]], { w: 1.8, col: '#ffffff66' }); };
 // A fountain with a fish on top, which spouts when it is not freezing.
 const fountain = (sh, x, y) => put(sh, x, y, 1, () => {
   const W = '#8fd0ea', S = '#d8d3e2'; sh.blob(0, 2, 96, 9, '#00000018'); sh.oval(0, -44, 84, 15, S); sh.oval(0, -44, 72, 10, snow() ? '#dff0f8' : W, { w: .8 }); sh.shape([[-9, -42, 1], [-7, -118, 1], [7, -118, 1], [9, -42, 1]], S); sh.oval(0, -120, 38, 9, S); sh.oval(0, -122, 30, 5.6, snow() ? '#dff0f8' : W, { w: .8 }); put(sh, 0, -148, .62, () => fishy(sh, 0, 0, 1, YEL), -70);
@@ -240,8 +238,7 @@ const SCENE = {
   },
   'Chocolate shop'(sh, night) {
     const a = -262, b = 36; tree(sh, 104, -60, .84, '#9ad68a', '#6fb673'); tree(sh, 250, -58, 1, '#8ccf80', '#5fae6a'); bush(sh, 60, -52, .66);
-    // chocolate runs down from the roof, and there is a big one on top
-    bonbon(sh, -113, -480, 1.25); sh.shape(box(a, -466, b, BASE), '#fbdcc8'); bricks(sh, a, b, -440, -300, '#eec0a4'); drip(sh, a - 12, b + 12, -492, 30, COCOA); cap(sh, a - 12, b + 12, -492, 13);
+    sh.shape(box(a, -466, b, BASE), '#fbdcc8'); bricks(sh, a, b, -440, -300, '#eec0a4'); sh.shape(box(a - 10, -504, b + 10, -460), CREAM); drip(sh, a - 13, b + 13, -516, COCOA); cap(sh, a - 12, b + 12, -516, 13);
     [[-240, -174], [-146, -80], [-52, 14]].forEach(([p, q], i) => { win(sh, p, -412, q, -334, { nx: 2, ny: 2, out: i === 1, in: () => drapes(sh, p, -412, q, -334, [MINT, ROSE, MINT][i]) }); });
     board(sh, a + 8, b - 8, -310, -264, ROSE, (x, y) => { sh.shape(rotAt(box(-34, -13, 34, 13), x, y, -.06), COCOA, { w: .9 }); [-17, 0, 17].forEach(d => sh.line([[x + d - 1, y - 12 - d * .06], [x + d + 1, y + 12 - d * .06]], { w: .6, col: '#a87048' })); [-88, 88].forEach(d => { sh.fill(heart(x + d, y, 17), CREAM); }); });
     // in the window: a cat made of chocolate, with a ribbon, a heart-shaped box and a pile of truffles
@@ -504,12 +501,12 @@ const SIGHTS = {
   Shops: { postbox: [-302, -150, 66, 156], packs: [-268, -470, 262, 424], bakery: [6, -450, 274, 404] },
   Arcade: { arcade: [-268, -576, 424, 530], sweets: [146, -160, 60, 134] },
   'Café': { table: [-196, -170, 180, 190], neighbours: [56, -460, 214, 414], cafe: [-268, -500, 300, 454] },
-  'Chocolate shop': { fountain: [92, -210, 172, 200], chocolate: [-276, -590, 318, 544] },
+  'Chocolate shop': { fountain: [92, -210, 172, 200], chocolate: [-276, -520, 318, 474] },
   'Front yard': { door: [150, -316, 126, 280], letterbox: [-162, -168, 92, 168], bins: [30, -116, 120, 96], washing: [-262, -300, 232, 122] },
 };
 // Where your cat sits at the cafe.
 const SEAT = [-58, -44, .7];
-root.Town = { greets, other, HELLOS, kit: { win, drapes, blooms, croissant, loaf, fishy, table, seat, flags, basket, mushroom, bubble, drip, bonbon, PAINT, PASSERS, WEAR, nth, unlike, now, long, box }, outfits: (long, me, mine) => { const out = new Set([...FOLK, ...NIGHT].flatMap(f => f.fits.map(x => unlike(x, mine)))); for (const w of ['sun', 'rain', 'snow']) for (let day = 0; day < 7; day++) { for (const f of [...FOLK, ...NIGHT]) out.add(unlike(today(f, day, w, mine).fit, mine)); for (let t = 0; t < long; t += 3) movers(t, me, false, mine, null, day, w).forEach(x => out.add(x.fit)); } return [...out]; }, umbrella, today, PLACES, FOLK, NIGHT, met, called, resident, guest, SIGHTS, SEAT, movers, folk, crowd, meet, MEET, CHAT,
+root.Town = { greets, other, HELLOS, kit: { win, drapes, blooms, croissant, loaf, fishy, table, seat, flags, basket, mushroom, bubble, PAINT, PASSERS, WEAR, nth, unlike, now, long, box }, outfits: (long, me, mine) => { const out = new Set([...FOLK, ...NIGHT].flatMap(f => f.fits.map(x => unlike(x, mine)))); for (const w of ['sun', 'rain', 'snow']) for (let day = 0; day < 7; day++) { for (const f of [...FOLK, ...NIGHT]) out.add(unlike(today(f, day, w, mine).fit, mine)); for (let t = 0; t < long; t += 3) movers(t, me, false, mine, null, day, w).forEach(x => out.add(x.fit)); } return [...out]; }, umbrella, today, PLACES, FOLK, NIGHT, met, called, resident, guest, SIGHTS, SEAT, movers, folk, crowd, meet, MEET, CHAT,
   // One place without any cats. The ground and the hills are always drawn all the way along, so that they meet exactly at the edges.
   street(sh, name, night, weather) {
     air = weather || 'sun'; const X = PLACES[name], x0 = -1820, x1 = 3520; lights = []; group(sh, `translate(${-X} 0)`, () => {
